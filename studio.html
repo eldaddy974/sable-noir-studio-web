@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sable Noir Studio</title>
-  <link rel="stylesheet" href="styles.css?v=1.0.2">
-  <link rel="stylesheet" href="visual-group.css?v=1.0.2">
-  <script defer src="label-pdf.js?v=1.0.2"></script>
-  <script defer src="ad-render.js?v=1.0.2"></script>
-  <script defer src="print-render.js?v=1.0.2"></script>
-  <script defer src="app.js?v=1.0.2"></script>
-  <script defer src="ad-editor.js?v=1.0.2"></script>
-  <script defer src="print-studio.js?v=1.0.2"></script>
-  <script defer src="packshot.js?v=1.0.2"></script>
-  <script defer src="visual-group.js?v=1.0.2"></script>
-  <script defer src="product-finder.js?v=1.0.2"></script>
-  <script defer src="pptx-draft.js?v=1.0.2"></script>
+  <link rel="stylesheet" href="styles.css?v=1.0.4">
+  <link rel="stylesheet" href="visual-group.css?v=1.0.4">
+  <script defer src="label-pdf.js?v=1.0.4"></script>
+  <script defer src="ad-render.js?v=1.0.4"></script>
+  <script defer src="print-render.js?v=1.0.4"></script>
+  <script defer src="app.js?v=1.0.4"></script>
+  <script defer src="ad-editor.js?v=1.0.4"></script>
+  <script defer src="print-studio.js?v=1.0.4"></script>
+  <script defer src="packshot.js?v=1.0.4"></script>
+  <script defer src="visual-group.js?v=1.0.4"></script>
+  <script defer src="product-finder.js?v=1.0.4"></script>
+  <script defer src="pptx-draft.js?v=1.0.4"></script>
 <style id="print-page-style"></style>
 </head>
 <body>
@@ -52,8 +52,9 @@
               <form id="label-form" novalidate>
                 <label for="label-type">Type d’étiquette</label><select id="label-type"><option value="price">Prix produit / promotion</option><option value="banner">Déstockage / message</option></select>
                 <details id="label-pptx-draft" class="visual-group pptx-draft server-nav"></details>
+                <div id="label-pptx-review" class="pptx-review" hidden role="status"><p id="label-pptx-review-message"></p><button id="label-pptx-reviewed" type="button" class="btn secondary">Marquer comme vérifiée</button></div>
                 <section id="label-product-finder" class="product-finder server-nav" aria-label="Recherche du visuel produit">
- <label for="label-product-code">Code produit (EAN / CIP / ACL)</label><div class="product-search-row"><input id="label-product-code" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="Scannez ou saisissez le code"><button type="button" class="btn primary" id="label-product-info">Préremplir la fiche</button></div><p class="helper">EAN : marque, nom et contenance, sans rechercher de photo.</p><div id="label-product-info-results" class="product-results"></div><div class="product-visual-actions"><button type="button" class="btn secondary" id="label-product-search">Chercher un visuel</button><button type="button" class="btn secondary" id="label-product-retry">Relancer</button></div>
+ <label for="label-product-code">Code produit (EAN / CIP / ACL)</label><div class="product-search-row"><input id="label-product-code" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="Scannez ou saisissez le code"><button type="button" class="btn primary" id="label-product-info">Préremplir la fiche</button></div><p class="helper">Remplit uniquement la marque, le nom court et la contenance. Aucun visuel.</p><div id="label-product-info-results" class="product-results"></div><div class="product-visual-actions"><button type="button" class="btn secondary" id="label-product-search">Chercher un visuel</button><button type="button" class="btn secondary" id="label-product-retry">Relancer</button></div>
  <div class="product-import-row"><a id="label-product-web" class="text-btn" href="https://www.google.com/imghp" target="_blank" rel="noopener noreferrer">Chercher chez le fabricant (Web)</a><label class="text-btn" for="label-product-file">Importer et détourer une photo</label><input id="label-product-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden></div>
  <p class="product-status" id="label-product-status" role="status" aria-live="polite"></p><div id="label-product-attached" class="product-attached" hidden><span id="label-product-attached-text"></span><button type="button" class="text-btn danger" id="label-product-remove">Retirer</button></div>
  <div id="label-product-results" class="product-results"></div>

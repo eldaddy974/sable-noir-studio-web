@@ -34,23 +34,23 @@ function makeResults(w,found){
 }
 function applyIdentity(w,c){
  const target=w.target;if(context(w.prefix)!==target)return;
- if(c.brand)target.brand=c.brand.slice(0,45);if(c.name)target.name=c.name.slice(0,100);
- if(c.quantity&&c.unit){target.quantity=c.quantity;target.unit=c.unit;}
+ const sameCode=target.productCode===c.code;
+ if(c.brand||!sameCode)target.brand=(c.brand||'').slice(0,45);if(c.name||!sameCode)target.name=(c.name||'').slice(0,100);
+ if(c.quantity&&c.unit){target.quantity=c.quantity;target.unit=c.unit;}else if(!sameCode){target.quantity='';target.unit='ml';}
  const asset=state.media.find(m=>m.id===target.mediaId),different=asset?.product?.code&&asset.product.code!==c.code;
  if(different){target.mediaId=null;target.photoCredit='';}
  target.productCode=c.code;persistLabels();readSelected();
- message(w,'Fiche préremplie · '+c.provider+'. '+(c.quantity?'Contenance : '+c.quantity+' '+c.unit+'. ':'Contenance à vérifier ou saisir. ')+(different?'Ancien visuel d’un autre EAN retiré de l’étiquette. ':'')+'Prix de vente inchangé.');
+ message(w,'Fiche préremplie : '+[c.brand,c.name,c.quantity&&c.unit?c.quantity+' '+c.unit:''].filter(Boolean).join(' · ')+'. '+(!c.quantity?'Contenance à saisir. ':'')+(different?'Ancien visuel d’un autre EAN retiré. ':''));
 }
 async function lookupInfo(w){
  let code;try{code=codeValue(w.code.value);}catch(e){message(w,e.message);return;}
  resetResult(w);w.code.value=code;const g=w.generation;w.info.disabled=true;message(w,'Recherche de la fiche produit (sans photo)…');
  try{
   const result=await api('/api/product-info?code='+encodeURIComponent(code));if(g!==w.generation)return;
-  const rows=result.candidates||[],notices=result.unavailable?.length?' Sources indisponibles : '+result.unavailable.join(', ')+'.':'';
-  if(!rows.length){message(w,'Aucune fiche trouvée pour ce code. Saisissez les champs manuellement.'+notices);return;}
-  if(rows.length===1){applyIdentity(w,rows[0]);return;}
-  message(w,'Plusieurs fiches trouvées. Choisissez le bon produit et vérifiez sa contenance.'+notices);
-  for(const c of rows){const b=document.createElement('button');b.type='button';b.className='product-result';const span=document.createElement('span');span.className='product-result-text';const strong=document.createElement('strong');strong.textContent=[c.brand,c.name].filter(Boolean).join(' · ')||'Fiche produit';const small=document.createElement('small');small.textContent=[c.quantityText,c.provider].filter(Boolean).join(' · ');span.append(strong,small);const action=document.createElement('span');action.className='product-result-action';action.textContent='Utiliser';b.append(span,action);b.onclick=()=>applyIdentity(w,c);w.infoResults.append(b);}
+  const best=result.best||result.candidates?.[0],notices=result.unavailable?.length?' Sources indisponibles : '+result.unavailable.join(', ')+'.':'';
+  if(!best){message(w,'Aucune fiche trouvée pour ce code. Saisissez les champs manuellement.'+notices);return;}
+  applyIdentity(w,best);
+  if(result.warning)message(w,w.status.textContent+' '+result.warning);
  }catch(e){if(g===w.generation)message(w,e.message+' Vous pouvez remplir les champs manuellement.');}
  finally{w.info.disabled=false;}
 }
@@ -179,7 +179,7 @@ function setup(prefix){
  const root=$(prefix+'-product-finder');if(!root)return;
  const w={prefix,root,generation:0,target:null,candidates:[],objectURL:'',samplePoint:null};
  for(const [key,id] of Object.entries({code:'product-code',search:'product-search',retry:'product-retry',info:'product-info',infoResults:'product-info-results',tolerance:'product-tolerance',toleranceValue:'product-tolerance-value',recut:'product-recut',sample:'product-sample',provenance:'product-provenance',sourceURL:'product-source-url',manufacturer:'product-manufacturer',photoDate:'product-date',status:'product-status',results:'product-results',preview:'product-preview',image:'product-photo',title:'product-title',details:'product-details',sourceLink:'product-source',cutoutStatus:'product-cutout',originalToggle:'product-original',use:'product-use',file:'product-file',attached:'product-attached',attachedText:'product-attached-text',remove:'product-remove'}))w[key]=$(prefix+'-'+id);
- widgets[prefix]=w;setupGroup(w);root.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith('image/'));if(f){e.preventDefault();importFile(w,f);}});w.search.onclick=()=>search(w);w.retry.onclick=()=>search(w,true);if(w.info)w.info.onclick=()=>lookupInfo(w);const web=$(prefix+'-product-web');web.onclick=e=>{let code;try{code=codeValue(w.code.value);}catch(err){e.preventDefault();message(w,err.message);return;}const f=contextFields(w.prefix,w.target);web.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(['"'+code+'"',f.brand,f.name,'site officiel fabricant laboratoire packshot'].filter(Boolean).join(' '));};w.code.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();w.info?lookupInfo(w):search(w);}};w.code.oninput=()=>{resetResult(w);message(w,'');};w.file.onchange=e=>{const f=e.target.files?.[0];e.target.value='';importFile(w,f);};w.originalToggle.onchange=()=>{w.sampling=false;showPreview(w);};w.tolerance.oninput=()=>{w.toleranceValue.textContent=w.tolerance.value;};w.recut.onclick=()=>recut(w,++w.generation);w.sample.onclick=()=>{if(!w.original)return;w.sampling=true;w.originalToggle.checked=true;showPreview(w);w.image.focus();};w.image.onclick=e=>{if(!w.sampling)return;const r=w.image.getBoundingClientRect();if(!r.width||!r.height)return;w.samplePoint={x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))};recut(w,++w.generation);};w.use.onclick=()=>save(w);w.remove.onclick=()=>remove(prefix);sync(prefix);
+ widgets[prefix]=w;setupGroup(w);root.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith('image/'));if(f){e.preventDefault();importFile(w,f);}});w.search.onclick=()=>search(w);w.retry.onclick=()=>search(w,true);if(w.info)w.info.onclick=()=>lookupInfo(w);const web=$(prefix+'-product-web');web.onclick=e=>{let code;try{code=codeValue(w.code.value);}catch(err){e.preventDefault();message(w,err.message);return;}const f=contextFields(w.prefix,w.target);web.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(['"'+code+'"',f.brand,f.name,'site officiel fabricant laboratoire packshot'].filter(Boolean).join(' '));};w.code.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();w.info?lookupInfo(w):search(w);}};w.code.oninput=()=>{resetResult(w);if(w.info)w.info.disabled=false;message(w,'');};w.file.onchange=e=>{const f=e.target.files?.[0];e.target.value='';importFile(w,f);};w.originalToggle.onchange=()=>{w.sampling=false;showPreview(w);};w.tolerance.oninput=()=>{w.toleranceValue.textContent=w.tolerance.value;};w.recut.onclick=()=>recut(w,++w.generation);w.sample.onclick=()=>{if(!w.original)return;w.sampling=true;w.originalToggle.checked=true;showPreview(w);w.image.focus();};w.image.onclick=e=>{if(!w.sampling)return;const r=w.image.getBoundingClientRect();if(!r.width||!r.height)return;w.samplePoint={x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))};recut(w,++w.generation);};w.use.onclick=()=>save(w);w.remove.onclick=()=>remove(prefix);sync(prefix);
 }
 globalThis.ProductFinder={sync};if(!standalone){setup('label');setup('ad');}
 })();
