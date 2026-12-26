@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="fr">
+<head><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://rbuxbkzluqckhvpavcre.supabase.co; media-src 'self' blob: https://rbuxbkzluqckhvpavcre.supabase.co; connect-src 'self' https://rbuxbkzluqckhvpavcre.supabase.co; font-src 'self' data:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'"><script src="cloud-client.js?v=1"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sable Noir Studio</title>
+  <link rel="stylesheet" href="styles.css?v=1.0.0">
+  <link rel="stylesheet" href="visual-group.css?v=1.0.0">
+  <script defer src="label-pdf.js?v=1.0.0"></script>
+  <script defer src="ad-render.js?v=1.0.0"></script>
+  <script defer src="print-render.js?v=1.0.0"></script>
+  <script defer src="app.js?v=1.0.0"></script>
+  <script defer src="ad-editor.js?v=1.0.0"></script>
+  <script defer src="print-studio.js?v=1.0.0"></script>
+  <script defer src="packshot.js?v=1.0.0"></script>
+  <script defer src="visual-group.js?v=1.0.0"></script>
+  <script defer src="product-finder.js?v=1.0.0"></script>
+  <script defer src="pptx-draft.js?v=1.0.0"></script>
+<style id="print-page-style"></style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand"><div class="brand-mark">SN</div><div><strong>Sable Noir</strong><small>Studio pharmacie</small></div></div>
+    <div class="nav-group">
+      <span class="nav-caption">CRÉATION</span>
+      <button class="nav active" data-view="labels" aria-label="Étiquettes jaunes"><span class="nav-icon">▦</span> Étiquettes jaunes</button>
+      <button class="nav" data-view="ads"><span class="nav-icon">✦</span> Publicités écran</button>
+      <button class="nav server-nav" data-view="print"><span class="nav-icon">▤</span> Mes créations</button>
+    </div>
+    <div class="nav-group server-nav">
+      <span class="nav-caption">DIFFUSION</span>
+      <button class="nav" data-view="campaigns"><span class="nav-icon">▶</span> Campagnes</button>
+      <button class="nav" data-view="media"><span class="nav-icon">▧</span> Médiathèque</button>
+      <button class="nav" data-view="hours"><span class="nav-icon">◷</span> Horaires</button>
+    </div>
+    <div class="sidebar-bottom">
+      <a class="player-link server-nav" href="player.html" target="_blank" rel="noopener">Ouvrir le lecteur</a>
+      <div class="account"><div class="avatar">PS</div><div><strong>Pharmacie du Sable Noir</strong><small>Atelier & diffusion</small></div></div><form action="#" method="post" class="logout-form"><button type="submit" class="btn secondary">Déconnexion</button></form>
+    </div>
+  </aside>
+  <main>
+    <header class="topbar"><div id="breadcrumb">Création <span>/</span> Étiquettes jaunes</div><div class="topbar-actions"><div class="status" id="app-status" role="status">Prêt</div><button class="btn secondary server-nav" id="refresh-state" type="button" aria-label="Actualiser les campagnes et les médias">Actualiser</button></div></header>
+    <div class="main-content">
+      <section id="view-labels" class="view">
+        <div class="page-head"><div><h1>Étiquettes jaunes</h1><p>Préparez vos prix, puis imprimez une planche de six étiquettes.</p></div><div class="page-actions"><button class="btn secondary" id="clear-labels">Nouvelle planche</button><button class="btn secondary" id="print-labels">Imprimer</button><button class="btn primary" id="download-pdf">Télécharger le PDF</button></div></div>
+        
+        <div class="label-layout">
+          <div class="editor-column">
+            <section class="panel label-editor">
+              <div class="panel-head"><div><h2>Étiquette <span id="label-number">1</span></h2><p>Le prix est affiché au format 11€99.</p></div><span class="count-pill" id="label-count">1 / 6</span></div>
+              <div id="label-strip" class="label-strip" aria-label="Sélectionner une étiquette"></div>
+              <form id="label-form" novalidate>
+                <label for="label-type">Type d’étiquette</label><select id="label-type"><option value="price">Prix produit / promotion</option><option value="banner">Déstockage / message</option></select>
+                <details id="label-pptx-draft" class="visual-group pptx-draft server-nav"></details>
+                <section id="label-product-finder" class="product-finder server-nav" aria-label="Recherche du visuel produit">
+ <label for="label-product-code">Code produit (EAN / CIP / ACL)</label><div class="product-search-row"><input id="label-product-code" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="Scannez ou saisissez le code"><button type="button" class="btn primary" id="label-product-search">Rechercher</button></div>
+ <div class="product-import-row"><a id="label-product-web" class="text-btn" href="https://www.google.com/imghp" target="_blank" rel="noopener noreferrer">Chercher sur le Web</a><label class="text-btn" for="label-product-file">Importer une photo</label><input id="label-product-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden></div>
+ <p class="product-status" id="label-product-status" role="status" aria-live="polite"></p><div id="label-product-attached" class="product-attached" hidden><span id="label-product-attached-text"></span><button type="button" class="text-btn danger" id="label-product-remove">Retirer</button></div>
+ <div id="label-product-results" class="product-results"></div>
+ <div class="product-preview" id="label-product-preview" hidden><div class="packshot-checker"><img id="label-product-photo" alt="Visuel du produit à vérifier"></div><strong id="label-product-title"></strong><small id="label-product-details"></small><a id="label-product-source" target="_blank" rel="noopener noreferrer" hidden>Consulter la source</a><p class="helper" id="label-product-cutout"></p><label class="product-original"><input type="checkbox" id="label-product-original"> Conserver l’image originale</label><button class="btn primary wide" type="button" id="label-product-use">Utiliser ce visuel</button></div></section>
+                <div id="label-brand-block"><label for="label-brand">Marque <span>facultatif</span></label>
+                <input id="label-brand" maxlength="45" placeholder="Ex. AMILAB"></div>
+                <label for="label-name"><span id="label-name-caption" style="float:none;font-size:13px;font-weight:700;color:inherit">Nom du produit *</span></label>
+                <textarea id="label-name" rows="2" maxlength="100" placeholder="Ex. Sticks x3"></textarea>
+                <div id="label-price-block"><div class="field-grid">
+                  <div><label for="label-price">Prix de vente (€) *</label><input id="label-price" inputmode="decimal" maxlength="12" placeholder="9,90"></div>
+                  <div><label for="label-old">Ancien prix (€) <span>facultatif</span></label><input id="label-old" inputmode="decimal" maxlength="12" placeholder="12,90"></div>
+                </div>
+                <div class="field-grid"><div><label for="label-quantity">Contenance totale <span>optionnel</span></label><input id="label-quantity" inputmode="decimal" maxlength="12" placeholder="Ex. 150"></div><div><label for="label-unit">Unité</label><select id="label-unit"><option value="ml">ml</option><option value="l">L</option><option value="g">g</option><option value="kg">kg</option></select></div></div><div id="unit-price-preview" class="unit-price-preview" aria-live="polite" hidden></div></div>
+                <label for="label-note">Mention complémentaire <span>facultatif</span></label>
+                <input id="label-note" maxlength="85" placeholder="Ex. Offre valable dans la limite des stocks">
+                <div class="creation-save-actions server-nav"><button type="button" class="btn primary" id="label-save-creation">Enregistrer la création</button><button type="button" class="btn secondary" id="label-add-mixed">Ajouter à la planche mixte</button></div><div class="form-actions"><button type="button" class="btn secondary" id="duplicate-label">Dupliquer</button><button type="button" class="btn danger ghost" id="delete-label">Supprimer</button></div>
+              </form>
+            </section>
+            <button id="add-label" class="add-label">+ Ajouter une étiquette</button>
+            <button type="button" class="btn secondary wide server-nav" id="label-save-all">Enregistrer toutes les étiquettes de la planche</button>
+            <p class="helper">Le brouillon est enregistré sur ce navigateur. Les créations enregistrées sont disponibles sur tous les appareils.</p>
+          </div>
+          <section class="panel preview-panel">
+            <div class="panel-head preview-head"><div><h2>Aperçu avant impression</h2><p id="sheet-dimensions">A4 paysage · 297 × 210 mm · 6 par feuille</p></div><span id="page-count" class="count-pill">1 page</span></div>
+            <div class="format-controls"><div><label for="label-layout">Disposition</label><select id="label-layout"><option value="large">Paysage — 2 × 3, grandes</option><option value="compact">Paysage — 3 × 2, compactes</option><option value="portrait">Portrait — 2 × 3</option></select></div><span id="label-size" class="helper"></span></div><div id="sheet-preview" class="preview-scroll"></div>
+            <div class="print-note"><strong>Impression</strong><span>Le PDF est généré au format A4. Imprimez en taille réelle (100 %), sans mise à l’échelle. Le bouton Imprimer utilise le navigateur.</span></div>
+          </section>
+        </div>
+      </section>
+      <section id="view-ads" class="view" hidden>
+        <div class="page-head"><div><h1>Créateur de publicités</h1><p>Choisissez le thème, le type d’annonce et renseignez ses champs.</p></div><div class="page-actions"><button class="btn secondary" id="ad-reset">Nouvelle création</button><button class="btn secondary" id="ad-export-pdf">PDF A4</button><button class="btn primary" id="ad-export-png">Télécharger PNG</button></div></div>
+        <div class="ad-layout">
+          <div class="ad-editor-column">
+            <section class="panel ad-editor">
+              <div class="panel-head"><div><h2>Modèle</h2><p>Deux thèmes, huit types de créations.</p></div></div>
+              <form id="ad-form" novalidate>
+                <label id="ad-theme-label">Thème graphique</label>
+                <div class="theme-options" id="ad-theme-options" role="group" aria-labelledby="ad-theme-label">
+                  <button type="button" class="theme-tile active" data-theme="sable"><span class="theme-swatch sable"><i></i><b></b></span><strong>Sable Noir</strong></button>
+                  <button type="button" class="theme-tile" data-theme="ote2"><span class="theme-swatch ote"><i></i><b></b></span><strong>Oté Promo 2</strong></button>
+                </div>
+                <label for="ad-template">Type de publicité</label><select id="ad-template"></select>
+                <label for="ad-palette">Palette de couleurs</label><select id="ad-palette" aria-label="Palette de couleurs"></select><div class="field-grid"><div><label for="ad-bg">Couleur de fond</label><input id="ad-bg" type="color" value="#344B59"></div><div><label for="ad-accent">Couleur du prix</label><input id="ad-accent" type="color" value="#B4541E"></div></div>
+                <details id="ad-pptx-draft" class="visual-group pptx-draft server-nav"></details>
+                <section id="ad-product-finder" class="product-finder server-nav" aria-label="Recherche du visuel produit">
+ <label for="ad-product-code">Code produit (EAN / CIP / ACL)</label><div class="product-search-row"><input id="ad-product-code" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="Scannez ou saisissez le code"><button type="button" class="btn primary" id="ad-product-search">Rechercher</button></div>
+ <div class="product-import-row"><a id="ad-product-web" class="text-btn" href="https://www.google.com/imghp" target="_blank" rel="noopener noreferrer">Chercher sur le Web</a><label class="text-btn" for="ad-product-file">Importer une photo</label><input id="ad-product-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden></div>
+ <p class="product-status" id="ad-product-status" role="status" aria-live="polite"></p><div id="ad-product-attached" class="product-attached" hidden><span id="ad-product-attached-text"></span><button type="button" class="text-btn danger" id="ad-product-remove">Retirer</button></div>
+ <div id="ad-product-results" class="product-results"></div>
+ <div class="product-preview" id="ad-product-preview" hidden><div class="packshot-checker"><img id="ad-product-photo" alt="Visuel du produit à vérifier"></div><strong id="ad-product-title"></strong><small id="ad-product-details"></small><a id="ad-product-source" target="_blank" rel="noopener noreferrer" hidden>Consulter la source</a><p class="helper" id="ad-product-cutout"></p><label class="product-original"><input type="checkbox" id="ad-product-original"> Conserver l’image originale</label><button class="btn primary wide" type="button" id="ad-product-use">Utiliser ce visuel</button></div></section>
+                <div id="ad-fields" class="ad-dynamic-fields"></div>
+                <div id="ad-image-block"><label for="ad-image-upload">Image du produit ou visuel <span>facultatif</span></label>
+                <div id="ad-media-picker" class="server-nav"><select id="ad-media"><option value="">Aucun visuel</option></select></div>
+                <div class="image-input-row"><label class="btn secondary" for="ad-image-upload">Importer une image</label><input hidden type="file" id="ad-image-upload" accept="image/png,image/jpeg,image/webp,image/gif"><button type="button" id="ad-image-clear" class="text-btn">Retirer</button></div><small id="ad-image-name" class="helper"></small>
+                </div><div class="creation-save-actions server-nav"><button type="button" id="ad-save-creation" class="btn primary">Enregistrer la création</button><button type="button" class="btn secondary" id="ad-add-mixed">Ajouter à la planche mixte</button></div>
+              </form>
+            </section>
+          </div>
+          <div class="ad-preview-column">
+            <section class="panel ad-preview-panel"><div class="panel-head"><div><h2>Aperçu en direct</h2><p>Format écran Full HD · 1920 × 1080</p></div><span class="count-pill">16:9</span></div>
+              <div class="ad-canvas-wrap"><canvas id="ad-preview" width="1920" height="1080" aria-label="Aperçu de la publicité"></canvas></div>
+              <div class="print-note"><strong>Personnalisation</strong><span>Chaque champ est modifiable. Laissez les champs facultatifs vides pour les retirer.</span></div>
+            </section>
+            <section class="panel ad-schedule server-nav">
+              <div class="panel-head"><div><h2>Diffusion</h2><p>Enregistrez le modèle dans le brouillon de campagne.</p></div></div>
+              <div class="ad-schedule-form"><label for="ad-name">Nom de campagne</label><input id="ad-name" maxlength="100" placeholder="Nom pour retrouver la publicité"><div class="field-grid"><div><label for="ad-start">Date de début</label><input id="ad-start" type="date"></div><div><label for="ad-end">Date de fin</label><input id="ad-end" type="date"></div></div><label for="ad-duration">Durée à l'écran (secondes)</label><input id="ad-duration" type="number" min="2" max="180" value="10"><button id="ad-save" type="button" class="btn primary wide">Ajouter à la playlist</button><button id="ad-cancel" type="button" class="btn secondary wide" hidden>Annuler la modification</button></div>
+            </section>
+          </div>
+        </div>
+      </section>
+      <section id="view-print" class="view" hidden>
+        <div class="page-head"><div><h1>Mes créations &amp; planche mixte</h1><p>Enregistrez, réutilisez et mélangez vos étiquettes sur une feuille A4 paysage.</p></div><div class="page-actions"><button class="btn secondary" id="mix-new-yellow">Créer une étiquette jaune</button><button class="btn secondary" id="mix-new-ad">Créer une publicité</button><button class="btn primary" id="mix-plan-jump">Voir la planche (0/6)</button></div></div>
+        <div class="mix-layout">
+          <section class="panel mix-library">
+            <div class="panel-head"><div><h2>Bibliothèque de créations</h2><p>Les créations enregistrées restent modifiables.</p></div><span class="count-pill" id="mix-library-count">0 création</span></div>
+            <div class="mix-filters"><input type="search" id="mix-search" placeholder="Rechercher une création…" aria-label="Rechercher une création"><select id="mix-filter" aria-label="Filtrer par modèle"><option value="">Tous les modèles</option><option value="yellow">Étiquettes jaunes</option><option value="sable">Sable Noir</option><option value="ote2">Oté Promo 2</option></select></div>
+            <div id="mix-library" class="mix-cards"></div><div class="mix-pagination" id="mix-pagination"></div>
+          </section>
+          <div class="mix-side">
+            <section class="panel mix-plan">
+              <div class="panel-head"><div><h2>Planche à imprimer</h2><p>A4 paysage · six emplacements · modèles mélangés</p></div><span class="count-pill" id="mix-plan-count">0 / 6</span></div>
+              <div class="mix-plan-controls"><label for="mix-layout">Disposition</label><select id="mix-layout"><option value="large">2 × 3, grandes</option><option value="compact">3 × 2, compactes</option></select><button class="btn secondary" id="mix-clear">Vider la planche</button></div>
+              <div class="mix-sheet-wrap"><div class="mix-sheet" data-layout="large" id="mix-sheet"></div></div>
+              <div class="mix-plan-list" id="mix-plan-list"></div>
+              <div class="mix-export"><button class="btn secondary" id="mix-print">Imprimer</button><button class="btn primary" id="mix-pdf">Télécharger le PDF A4</button></div>
+              <p class="mix-tip">La planche est sauvegardée après chaque ajout, retrait ou changement d’ordre. Les places non utilisées restent blanches.</p>
+            </section>
+          </div>
+        </div>
+        <section class="panel backup-panel">
+          <div class="panel-head"><div><h2>Sauvegarde des créations</h2><p>Bibliothèque, planche mixte et images associées.</p></div><span class="count-pill" id="backup-storage-state">En ligne</span></div>
+          <div class="backup-body"><div><p>Les créations et la planche sont enregistrées dans le studio partagé. Téléchargez une copie sur votre ordinateur pour conserver une sauvegarde indépendante.</p><p id="backup-status" role="status">Aucune sauvegarde locale activée sur cet appareil.</p></div><div class="backup-actions"><button class="btn secondary" id="backup-download">Télécharger la sauvegarde</button><button class="btn secondary" id="backup-restore">Restaurer une sauvegarde</button><input id="backup-input" type="file" accept=".json,application/json" hidden><button class="btn primary" id="backup-auto" hidden>Activer la sauvegarde disque automatique</button><button class="btn secondary" id="backup-stop" hidden>Arrêter la sauvegarde disque</button></div></div>
+        </section>
+      </section>
+      <section id="view-campaigns" class="view" hidden>
+        <div class="page-head"><div><h1>Campagnes</h1><p>Préparez votre playlist puis publiez-la vers le lecteur.</p></div><div class="page-actions"><button class="btn secondary" id="new-ad-from-campaigns">Créer une publicité</button><a class="btn secondary" href="player.html?preview=1" target="_blank" rel="noopener">Tester le lecteur</a><button class="btn primary" id="publish">Publier la playlist</button></div></div>
+        <div class="publish-summary" id="publish-summary"></div>
+        <div class="campaign-layout">
+          <section class="panel"><div class="panel-head"><div><h2>Playlist</h2><p>Les contenus actifs sont lus dans cet ordre.</p></div><span class="count-pill" id="campaign-count">0 contenu</span></div><div id="campaign-list"></div></section>
+          <section class="panel campaign-editor"><div class="panel-head"><div><h2>Ajouter un contenu</h2><p>Une image, une vidéo ou un message.</p></div></div>
+            <div class="segment"><button class="selected" data-kind="media">Image / vidéo</button><button data-kind="message">Message</button></div>
+            <form id="campaign-form">
+              <label for="campaign-name">Nom</label><input id="campaign-name" maxlength="100" placeholder="Campagne du mois" required>
+              <div id="campaign-media-fields"><label for="campaign-media">Média</label><select id="campaign-media"></select><button type="button" id="goto-media" class="text-btn">Importer un nouveau média</button></div>
+              <div id="campaign-message-fields" hidden><label for="campaign-title">Titre</label><input id="campaign-title" maxlength="110" placeholder="Les offres du mois"><label for="campaign-message">Message</label><textarea rows="3" maxlength="400" id="campaign-message"></textarea><label for="campaign-bg">Couleur de fond</label><input type="color" id="campaign-bg" value="#174e43"></div>
+              <label for="campaign-duration">Durée (secondes, images et messages)</label><input id="campaign-duration" type="number" min="2" max="180" value="10">
+              <div class="field-grid"><div><label for="campaign-start">Date de début</label><input id="campaign-start" type="date"></div><div><label for="campaign-end">Date de fin</label><input id="campaign-end" type="date"></div></div>
+              <button type="submit" class="btn primary wide" id="campaign-save">Ajouter à la playlist</button><button type="button" class="btn secondary wide" id="campaign-cancel" hidden>Annuler la modification</button>
+            </form>
+          </section>
+        </div>
+      </section>
+      <section id="view-media" class="view" hidden>
+        <div class="page-head"><div><h1>Médiathèque</h1><p>Importez vos propres images et vidéos publicitaires.</p></div><label class="btn primary" for="media-upload">+ Importer des fichiers</label><input type="file" id="media-upload" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm" multiple hidden></div>
+        <div class="media-tools"><input id="media-search" type="search" placeholder="Rechercher un média…"><span>JPEG, PNG, WebP, GIF, MP4, WebM · 30 Mo maximum par fichier</span></div>
+        <div id="media-grid" class="media-grid"></div>
+      </section>
+      <section id="view-hours" class="view" hidden>
+        <div class="page-head"><div><h1>Horaires de diffusion</h1><p>Programmez les jours et heures d’affichage. En dehors de ces horaires, le lecteur affiche un écran noir.</p></div><button class="btn primary" id="save-hours">Enregistrer le planning</button></div>
+        <section class="panel hours-panel"><div class="panel-head"><div><h2>Planning hebdomadaire</h2><p>Fuseau horaire : La Réunion (Indian/Reunion)</p></div></div><div id="hours-list"></div></section>
+        <div class="notice"><span class="notice-dot"></span>Après modification du planning, republiez la playlist depuis Campagnes.</div>
+      </section>
+    </div>
+  </main>
+  <div id="toast" role="status" hidden></div>
+  <div id="print-area" aria-hidden="true"></div>
+</body>
+</html>
