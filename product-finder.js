@@ -142,8 +142,7 @@ function addGroupItem(w,blob,name,credit='',source=''){
 function montageTitle(g){return g.title.value.trim();}
 async function applyGroup(w,blob,name,credit,quantity=null,isMontage=true,sources=[]){
  const g=w.group,target=w.target;if(!blob)return;if(g.busy)return;g.busy=true;g.save.disabled=true;g.message.textContent='Enregistrement du visuel…';
- try{const params=new URLSearchParams({name:name||(isMontage?'Montage de produits':'Visuel PowerPoint'),credit:credit||''});if(sources.length)params.set('visualSources',JSON.stringify(sources));const if(!c.code&&c.sourcePage)params.set('visualSources',JSON.stringify([{name:c.name||'Visuel produit',source:c.sourcePage,credit:c.credit||''}]));
-   media=await api('/api/media?'+params,{method:'POST',headers:{'Content-Type':blob.type},body:blob});await load();
+ try{const params=new URLSearchParams({name:name||(isMontage?'Montage de produits':'Visuel PowerPoint'),credit:credit||''});if(sources.length)params.set('visualSources',JSON.stringify(sources));const media=await api('/api/media?'+params,{method:'POST',headers:{'Content-Type':blob.type},body:blob});await load();
   if(context(w.prefix)!==target){g.message.textContent='Visuel enregistré dans la médiathèque ; la création active a changé.';return;}
   if(w.prefix==='label'){target.mediaId=media.id;target.productCode='';target.photoCredit=media.credit||'';if(name)target.name=name.slice(0,100);if(isMontage)target.quantity='';persistLabels();readSelected();}
   else globalThis.AdEditor.applyGroup(target,media,name,quantity);
