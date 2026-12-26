@@ -4,18 +4,18 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sable Noir Studio</title>
-  <link rel="stylesheet" href="styles.css?v=1.0.0">
-  <link rel="stylesheet" href="visual-group.css?v=1.0.0">
-  <script defer src="label-pdf.js?v=1.0.0"></script>
-  <script defer src="ad-render.js?v=1.0.0"></script>
-  <script defer src="print-render.js?v=1.0.0"></script>
-  <script defer src="app.js?v=1.0.0"></script>
-  <script defer src="ad-editor.js?v=1.0.0"></script>
-  <script defer src="print-studio.js?v=1.0.0"></script>
-  <script defer src="packshot.js?v=1.0.0"></script>
-  <script defer src="visual-group.js?v=1.0.0"></script>
-  <script defer src="product-finder.js?v=1.0.0"></script>
-  <script defer src="pptx-draft.js?v=1.0.0"></script>
+  <link rel="stylesheet" href="styles.css?v=1.0.1">
+  <link rel="stylesheet" href="visual-group.css?v=1.0.1">
+  <script defer src="label-pdf.js?v=1.0.1"></script>
+  <script defer src="ad-render.js?v=1.0.1"></script>
+  <script defer src="print-render.js?v=1.0.1"></script>
+  <script defer src="app.js?v=1.0.1"></script>
+  <script defer src="ad-editor.js?v=1.0.1"></script>
+  <script defer src="print-studio.js?v=1.0.1"></script>
+  <script defer src="packshot.js?v=1.0.1"></script>
+  <script defer src="visual-group.js?v=1.0.1"></script>
+  <script defer src="product-finder.js?v=1.0.1"></script>
+  <script defer src="pptx-draft.js?v=1.0.1"></script>
 <style id="print-page-style"></style>
 </head>
 <body>
@@ -53,11 +53,13 @@
                 <label for="label-type">Type d’étiquette</label><select id="label-type"><option value="price">Prix produit / promotion</option><option value="banner">Déstockage / message</option></select>
                 <details id="label-pptx-draft" class="visual-group pptx-draft server-nav"></details>
                 <section id="label-product-finder" class="product-finder server-nav" aria-label="Recherche du visuel produit">
- <label for="label-product-code">Code produit (EAN / CIP / ACL)</label><div class="product-search-row"><input id="label-product-code" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="Scannez ou saisissez le code"><button type="button" class="btn primary" id="label-product-search">Rechercher</button></div>
- <div class="product-import-row"><a id="label-product-web" class="text-btn" href="https://www.google.com/imghp" target="_blank" rel="noopener noreferrer">Chercher sur le Web</a><label class="text-btn" for="label-product-file">Importer une photo</label><input id="label-product-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden></div>
+ <label for="label-product-code">Code produit (EAN / CIP / ACL)</label><div class="product-search-row"><input id="label-product-code" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="Scannez ou saisissez le code"><button type="button" class="btn primary" id="label-product-info">Préremplir la fiche</button></div><p class="helper">EAN : marque, nom et contenance, sans rechercher de photo.</p><div id="label-product-info-results" class="product-results"></div><div class="product-visual-actions"><button type="button" class="btn secondary" id="label-product-search">Chercher un visuel</button><button type="button" class="btn secondary" id="label-product-retry">Relancer</button></div>
+ <div class="product-import-row"><a id="label-product-web" class="text-btn" href="https://www.google.com/imghp" target="_blank" rel="noopener noreferrer">Chercher chez le fabricant (Web)</a><label class="text-btn" for="label-product-file">Importer et détourer une photo</label><input id="label-product-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden></div>
  <p class="product-status" id="label-product-status" role="status" aria-live="polite"></p><div id="label-product-attached" class="product-attached" hidden><span id="label-product-attached-text"></span><button type="button" class="text-btn danger" id="label-product-remove">Retirer</button></div>
  <div id="label-product-results" class="product-results"></div>
- <div class="product-preview" id="label-product-preview" hidden><div class="packshot-checker"><img id="label-product-photo" alt="Visuel du produit à vérifier"></div><strong id="label-product-title"></strong><small id="label-product-details"></small><a id="label-product-source" target="_blank" rel="noopener noreferrer" hidden>Consulter la source</a><p class="helper" id="label-product-cutout"></p><label class="product-original"><input type="checkbox" id="label-product-original"> Conserver l’image originale</label><button class="btn primary wide" type="button" id="label-product-use">Utiliser ce visuel</button></div></section>
+ <div class="product-preview" id="label-product-preview" hidden><div class="packshot-checker"><img id="label-product-photo" alt="Visuel du produit à vérifier"></div><strong id="label-product-title"></strong><small id="label-product-details"></small><a id="label-product-source" target="_blank" rel="noopener noreferrer" hidden>Consulter la source</a><p class="helper" id="label-product-cutout"></p>
+ <div class="cutout-tools"><label for="label-product-tolerance">Tolérance du détourage <output id="label-product-tolerance-value">36</output></label><input id="label-product-tolerance" type="range" min="8" max="95" step="1" value="36"><div class="product-visual-actions"><button type="button" class="btn secondary" id="label-product-recut">Détourer de nouveau</button><button type="button" class="btn secondary" id="label-product-sample">Choisir le fond</button></div><p class="helper">Sur fond coloré, choisissez le fond directement sur la photo originale. Réduisez la tolérance si le produit est effacé.</p></div>
+ <div id="label-product-provenance" class="product-provenance" hidden><label for="label-product-source-url">Lien de la page fabricant (facultatif)</label><input id="label-product-source-url" type="url" placeholder="https://…" maxlength="350"><label class="product-original"><input id="label-product-manufacturer" type="checkbox"> Photo provenant du fabricant (à confirmer)</label><label for="label-product-date">Date de la photo, si connue</label><input id="label-product-date" type="date"></div><label class="product-original"><input type="checkbox" id="label-product-original"> Conserver l’image originale</label><button class="btn primary wide" type="button" id="label-product-use">Utiliser ce visuel</button></div></section>
                 <div id="label-brand-block"><label for="label-brand">Marque <span>facultatif</span></label>
                 <input id="label-brand" maxlength="45" placeholder="Ex. AMILAB"></div>
                 <label for="label-name"><span id="label-name-caption" style="float:none;font-size:13px;font-weight:700;color:inherit">Nom du produit *</span></label>
@@ -99,11 +101,13 @@
                 <label for="ad-palette">Palette de couleurs</label><select id="ad-palette" aria-label="Palette de couleurs"></select><div class="field-grid"><div><label for="ad-bg">Couleur de fond</label><input id="ad-bg" type="color" value="#344B59"></div><div><label for="ad-accent">Couleur du prix</label><input id="ad-accent" type="color" value="#B4541E"></div></div>
                 <details id="ad-pptx-draft" class="visual-group pptx-draft server-nav"></details>
                 <section id="ad-product-finder" class="product-finder server-nav" aria-label="Recherche du visuel produit">
- <label for="ad-product-code">Code produit (EAN / CIP / ACL)</label><div class="product-search-row"><input id="ad-product-code" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="Scannez ou saisissez le code"><button type="button" class="btn primary" id="ad-product-search">Rechercher</button></div>
- <div class="product-import-row"><a id="ad-product-web" class="text-btn" href="https://www.google.com/imghp" target="_blank" rel="noopener noreferrer">Chercher sur le Web</a><label class="text-btn" for="ad-product-file">Importer une photo</label><input id="ad-product-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden></div>
+ <label for="ad-product-code">Code produit (EAN / CIP / ACL)</label><div class="product-search-row"><input id="ad-product-code" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="Scannez ou saisissez le code"><button type="button" class="btn primary" id="ad-product-search">Chercher un visuel</button></div><div class="product-visual-actions"><button type="button" class="btn secondary" id="ad-product-retry">Relancer la recherche</button></div>
+ <div class="product-import-row"><a id="ad-product-web" class="text-btn" href="https://www.google.com/imghp" target="_blank" rel="noopener noreferrer">Chercher chez le fabricant (Web)</a><label class="text-btn" for="ad-product-file">Importer et détourer une photo</label><input id="ad-product-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden></div>
  <p class="product-status" id="ad-product-status" role="status" aria-live="polite"></p><div id="ad-product-attached" class="product-attached" hidden><span id="ad-product-attached-text"></span><button type="button" class="text-btn danger" id="ad-product-remove">Retirer</button></div>
  <div id="ad-product-results" class="product-results"></div>
- <div class="product-preview" id="ad-product-preview" hidden><div class="packshot-checker"><img id="ad-product-photo" alt="Visuel du produit à vérifier"></div><strong id="ad-product-title"></strong><small id="ad-product-details"></small><a id="ad-product-source" target="_blank" rel="noopener noreferrer" hidden>Consulter la source</a><p class="helper" id="ad-product-cutout"></p><label class="product-original"><input type="checkbox" id="ad-product-original"> Conserver l’image originale</label><button class="btn primary wide" type="button" id="ad-product-use">Utiliser ce visuel</button></div></section>
+ <div class="product-preview" id="ad-product-preview" hidden><div class="packshot-checker"><img id="ad-product-photo" alt="Visuel du produit à vérifier"></div><strong id="ad-product-title"></strong><small id="ad-product-details"></small><a id="ad-product-source" target="_blank" rel="noopener noreferrer" hidden>Consulter la source</a><p class="helper" id="ad-product-cutout"></p>
+ <div class="cutout-tools"><label for="ad-product-tolerance">Tolérance du détourage <output id="ad-product-tolerance-value">36</output></label><input id="ad-product-tolerance" type="range" min="8" max="95" step="1" value="36"><div class="product-visual-actions"><button type="button" class="btn secondary" id="ad-product-recut">Détourer de nouveau</button><button type="button" class="btn secondary" id="ad-product-sample">Choisir le fond</button></div><p class="helper">Sur fond coloré, choisissez le fond directement sur la photo originale. Réduisez la tolérance si le produit est effacé.</p></div>
+ <div id="ad-product-provenance" class="product-provenance" hidden><label for="ad-product-source-url">Lien de la page fabricant (facultatif)</label><input id="ad-product-source-url" type="url" placeholder="https://…" maxlength="350"><label class="product-original"><input id="ad-product-manufacturer" type="checkbox"> Photo provenant du fabricant (à confirmer)</label><label for="ad-product-date">Date de la photo, si connue</label><input id="ad-product-date" type="date"></div><label class="product-original"><input type="checkbox" id="ad-product-original"> Conserver l’image originale</label><button class="btn primary wide" type="button" id="ad-product-use">Utiliser ce visuel</button></div></section>
                 <div id="ad-fields" class="ad-dynamic-fields"></div>
                 <div id="ad-image-block"><label for="ad-image-upload">Image du produit ou visuel <span>facultatif</span></label>
                 <div id="ad-media-picker" class="server-nav"><select id="ad-media"><option value="">Aucun visuel</option></select></div>

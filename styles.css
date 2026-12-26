@@ -275,3 +275,4 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 @media print{#print-area.mixed-output canvas{break-after:page;page-break-after:always}#print-area.mixed-output canvas:last-child{break-after:auto;page-break-after:auto}}
 
 .logout-form{padding:8px 0}.logout-form .btn{width:100%;font-size:13px}
+.product-visual-actions{display:flex;flex-wrap:wrap;gap:7px}.product-visual-actions .btn{flex:1;min-width:120px}.cutout-tools,.product-provenance{display:grid;gap:6px;border-top:1px solid #e0e9e3;padding-top:9px}.cutout-tools input[type=range]{width:100%;padding:0;min-height:28px;accent-color:#285d4f}.cutout-tools output{float:right;font-weight:600}.product-provenance[hidden]{display:none!important}.product-provenance label{margin:0}.packshot-checker img.select-background{cursor:crosshair;outline:2px solid #285d4f;touch-action:manipulation}.product-finder>.helper{margin:0}
