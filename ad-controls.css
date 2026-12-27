@@ -19,3 +19,16 @@
 .ote-batch-theme-all>p{margin:4px 0 8px}
 .ote-batch-fields>.ad-style-controls,.ote-batch-fields>.ad-visual-controls{width:100%;box-sizing:border-box}
 @media (max-width:480px){.ad-visual-tuning{padding:0 8px}.ad-visual-ranges{gap:9px}.ad-visual-controls,.ad-style-controls{padding:9px}}
+/* The import entry is visible before any JavaScript runs, on desktop and mobile. */
+.ote-import-panel{margin-bottom:20px;padding:14px 18px;scroll-margin-top:16px}
+.ote-import-panel #ad-ote-batch{margin:0;border:0;padding:0;background:transparent}
+.ote-import-panel #ad-ote-batch>summary{font-size:1rem;font-weight:750;color:#183d31;cursor:pointer}
+.ote-import-panel #ote-batch-file{display:block;width:100%;max-width:640px;padding:8px;min-height:44px;background:white;border:1px solid #d5e0d9;border-radius:8px;font-size:.95rem;box-sizing:border-box}
+.ote-import-panel #ote-batch-file::file-selector-button{border:0;border-radius:7px;background:#1f6749;color:white;font:inherit;font-weight:700;padding:10px 14px;margin-right:10px;cursor:pointer}
+.ote-import-panel .ote-batch-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));align-items:start}
+.ote-import-panel .ote-batch-fields{display:grid;grid-template-columns:minmax(0,1fr)}
+.ote-import-panel .ote-batch-preview{width:100%;max-width:800px}
+.ote-import-panel .ote-batch-row{min-width:0}
+.ote-import-panel .ote-batch-row[open]{grid-column:1/-1}
+.ote-import-panel .ote-batch-fields>.ad-style-controls,.ote-import-panel .ote-batch-fields>.ote-visual-tuning{max-width:800px}
+@media(max-width:600px){.ote-import-panel{padding:10px;margin-bottom:12px}.ote-import-panel #ote-batch-file{font-size:.84rem}}
