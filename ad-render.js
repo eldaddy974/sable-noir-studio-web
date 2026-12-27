@@ -259,21 +259,23 @@ function render(ctx,input,img=null,{placeholders=false,layer='all',collectOrname
  }
  if(doLayer('copy')){
    if(hasPrice){
-     // The monthly headline belongs to the existing date's colour zone.
-     // Keep it in the fixed copy layer, above any zooming/rotating packshot.
-     if(hasMonthlyHeading(input)){
-       const hx=16,hy=16,hh=64;
-       font(ctx,42,800);const hw=Math.min(690,Math.max(260,ctx.measureText(monthlyHeading).width+74));
-       round(ctx,hx,hy,hw,hh,ote?32:13,zoneBg.backgroundTextColor[0]);
-       ctx.strokeStyle=mix(zoneBg.backgroundTextColor[0],inks.backgroundTextColor,.30);ctx.lineWidth=2;ctx.stroke();
-       block(ctx,monthlyHeading,hx+24,hy+3,hw-48,hh-6,{size:40,min:24,color:inks.backgroundTextColor,align:'center',v:'center',weight:800});
-     }
      let top=119;
      if(f.hook){
-       // The hook is user-supplied, never a fabricated promotion or slogan.
-       font(ctx,42,800);const pillW=Math.min(w,Math.max(260,ctx.measureText(f.hook).width+74)),pillX=align==='center'?x+(w-pillW)/2:x;
-       round(ctx,pillX,top,pillW,70,ote?35:13,zoneBg.backgroundTextColor[0]);
-       block(ctx,f.hook,pillX+24,top+6,pillW-48,58,{size:40,min:24,color:inks.backgroundTextColor,align:'center',v:'center',weight:800});
+       // A single, two-line month badge. Its bottom edge matches the
+       // original date pill, leaving the product and price layout untouched.
+       const monthly=hasMonthlyHeading(input);
+       font(ctx,42,800);const hookWidth=ctx.measureText(f.hook).width;
+       font(ctx,52,800);const titleWidth=monthly?ctx.measureText(monthlyHeading).width:0;
+       const pillW=Math.min(w,Math.max(260,hookWidth+74,titleWidth+74)),pillX=align==='center'?x+(w-pillW)/2:x;
+       if(monthly){
+         const pillY=top-64,pillH=134;
+         round(ctx,pillX,pillY,pillW,pillH,ote?42:16,zoneBg.backgroundTextColor[0]);
+         block(ctx,monthlyHeading,pillX+24,pillY+5,pillW-48,68,{size:52,min:34,color:inks.backgroundTextColor,align:'center',v:'center',weight:800});
+         block(ctx,f.hook,pillX+24,pillY+77,pillW-48,51,{size:40,min:24,color:inks.backgroundTextColor,align:'center',v:'center',weight:800});
+       }else{
+         round(ctx,pillX,top,pillW,70,ote?35:13,zoneBg.backgroundTextColor[0]);
+         block(ctx,f.hook,pillX+24,top+6,pillW-48,58,{size:40,min:24,color:inks.backgroundTextColor,align:'center',v:'center',weight:800});
+       }
        top+=91;
      }
      if(f.brand){block(ctx,f.brand.toLocaleUpperCase('fr-FR'),x,top,w,76,{size:58,min:25,color:brandInk,align,v:'center',weight:800});top+=82;}
@@ -338,26 +340,15 @@ function render(ctx,input,img=null,{placeholders=false,layer='all',collectOrname
    if(hasImage&&input.photoCredit)block(ctx,input.photoCredit,stage.x,884,stage.w,42,{size:24,min:18,color:input.backgroundTextColor||(ote?textColor(bg):(sableLight?'#20252D':'#FFFFFF')),weight:500,align:'center',v:'center'});
    // Fixed and readable even when the product and ornaments are in motion.
    const sig=!!f.signature,footer=footerNotes(f.notes),notes=!!footer.text;
-   // Unit prices belong under the price/content column, not on the coloured
-   // decoration at the bottom left. Leave the signature's right edge fixed.
-   const unitPrice=hasPrice&&notes&&/€\s*(?:\d{1,2})?\s*\/\s*(?:l|kg)\b/i.test(footer.text);
-   if(unitPrice){
-     const left=hasImage?875:265,right=1844,available=right-left,gap=24;
+   // The pharmacy name starts after Oté's bottom-left yellow circle
+   // (rightmost edge x=202), and all price mentions stay at the far right.
+   if(hasPrice){
+     const left=ote?220:76,right=1844,available=right-left,gap=32;
      font(ctx,36,700);
-     const sigWidth=sig?Math.ceil(ctx.measureText(f.signature).width)+12:0;
-     const noteWidth=Math.ceil(ctx.measureText(footer.text).width)+12;
-     const noteStyle={size:36,min:23,color:fg,weight:700,v:'center',align:'left',strikes:footer.strikes};
-     const signatureStyle={size:36,min:21,color:fg,align:'right',v:'center',weight:700};
-     if(!sig||noteWidth+sigWidth+gap<=available){
-       const sw=sig?Math.min(available-gap,sigWidth):0;
-       block(ctx,footer.text,left,955,available-(sig?sw+gap:0),86,noteStyle);
-       if(sig)block(ctx,f.signature,right-sw,955,sw,86,signatureStyle);
-     }else{
-       // When an unusually long price mention or signature cannot share a
-       // line, stack the two in the same main-background column.
-       block(ctx,footer.text,left,940,available,64,noteStyle);
-       block(ctx,f.signature,left,1005,available,48,signatureStyle);
-     }
+     const sw=sig?(notes?Math.min(available*.44,Math.max(300,Math.ceil(ctx.measureText(f.signature).width)+12)):available):0;
+     const noteLeft=left+(sig?sw+gap:0);
+     if(notes)block(ctx,footer.text,noteLeft,955,right-noteLeft,86,{size:36,min:23,color:fg,weight:700,v:'center',align:'right',strikes:footer.strikes});
+     if(sig)block(ctx,f.signature,left,955,sw,86,{size:36,min:21,color:fg,align:'left',v:'center',weight:700});
    }else{
      if(notes)block(ctx,footer.text,76,955,sig?1170:1768,86,{size:36,min:23,color:fg,weight:700,v:'center',align:sig?'left':'center',strikes:footer.strikes});
      if(sig)block(ctx,f.signature,notes?1295:76,955,notes?549:1768,86,{size:36,min:21,color:fg,align:'right',v:'center',weight:700});
