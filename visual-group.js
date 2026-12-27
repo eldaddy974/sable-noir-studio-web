@@ -102,12 +102,15 @@ function visibleSlide(doc,relationships,map,size){
 }
 function relationshipMap(doc){return new Map([...doc.getElementsByTagNameNS('*','Relationship')].filter(x=>x.getAttribute('TargetMode')!=='External').map(x=>[x.getAttribute('Id'),x.getAttribute('Target')||'']));}
 async function readPptxDocument(file){
- if(/\.ppt$/i.test(file.name))throw Error('Ancien format .ppt : ouvrez le fichier dans PowerPoint ou LibreOffice, puis Enregistrer sous → Présentation PowerPoint (.pptx). Réimportez ensuite cette copie.');
- if(!/\.pptx$/i.test(file.name)||file.size>50*MiB)throw Error('Sélectionnez un fichier .pptx de 50 Mo maximum.');
- const bytes=new Uint8Array(await file.arrayBuffer()),map=zipDirectory(bytes),images=[...map.values()].filter(e=>e.name.startsWith('ppt/media/'));
+ if(!/\.(ppt|pptx|pptm|pps|ppsx|ppsm|pot|potx|potm)$/i.test(file.name)||file.size>50*MiB||typeof file.arrayBuffer!=='function')throw Error('Sélectionnez un fichier PowerPoint (.ppt, .pptx, .pptm, .pps, .ppsx, .ppsm, .pot, .potx, .potm) de 50 Mo maximum.');
+ const bytes=new Uint8Array(await file.arrayBuffer());
+ if(bytes.length>50*MiB)throw Error('Le fichier PowerPoint dépasse 50 Mo.');
+ if(bytes[0]===0xd0&&bytes[1]===0xcf){if(!globalThis.SableLegacyPpt)throw Error('Le lecteur .ppt n’est pas chargé. Actualisez le Studio.');return globalThis.SableLegacyPpt.read(bytes);}
+ if(bytes[0]!==0x50||bytes[1]!==0x4b)throw Error('Fichier PowerPoint invalide ou non pris en charge.');
+ const map=zipDirectory(bytes),images=[...map.values()].filter(e=>e.name.startsWith('ppt/media/'));
  if(images.length>150||images.reduce((s,e)=>s+e.length,0)>100*MiB)throw Error('Trop d’images dans ce PowerPoint. Divisez-le en plusieurs fichiers.');
  if([...map.values()].filter(e=>e.name.endsWith('.xml')||e.name.endsWith('.rels')).reduce((n,e)=>n+e.length,0)>30*MiB)throw Error('Le contenu XML de ce PowerPoint est trop volumineux.');
- const xml=async e=>{const source=new TextDecoder().decode(await unzipEntry(bytes,e,2*MiB));if(/<!DOCTYPE|<!ENTITY/i.test(source))throw Error('Document XML non pris en charge.');const doc=new DOMParser().parseFromString(source,'application/xml');if(doc.querySelector('parsererror'))throw Error('Une partie XML du PowerPoint est illisible.');return doc;};
+ const xml=async e=>{const source=new TextDecoder().decode(await unzipEntry(bytes,e,2*MiB)).replaceAll('http://purl.oclc.org/ooxml/drawingml/main',DRAW).replaceAll('http://purl.oclc.org/ooxml/presentationml/main',PPT).replaceAll('http://purl.oclc.org/ooxml/officeDocument/relationships',REL);if(/<!DOCTYPE|<!ENTITY/i.test(source))throw Error('Document XML non pris en charge.');const doc=new DOMParser().parseFromString(source,'application/xml');if(doc.querySelector('parsererror'))throw Error('Une partie XML du PowerPoint est illisible.');return doc;};
  let entries=[...map.values()].filter(x=>/^ppt\/slides\/slide\d+\.xml$/.test(x.name)).sort((a,b)=>slideNumber(a.name)-slideNumber(b.name));
  if(!entries.length||entries.length>250)throw Error('Le PowerPoint est vide ou contient trop de diapositives (maximum 250).');
  // The presentation relationship list gives the actual order after slides are rearranged.
