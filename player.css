@@ -10,4 +10,4 @@ html,body{width:100%;height:100%;padding:0;margin:0;background:#000;color:#fff;o
 #preview-toolbar button:disabled{opacity:.45;cursor:default}
 #preview-counter{min-width:42px;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(min-aspect-ratio:16/9){#preview-toolbar{bottom:8px;opacity:.85}#preview-toolbar:hover,#preview-toolbar:focus-within{opacity:1}}
-.preview-paused .ad-layer{animation-play-state:paused!important}
+.preview-paused .ad-layer,.preview-paused .ad-ornament{animation-play-state:paused!important}

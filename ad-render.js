@@ -180,7 +180,7 @@ function imageGeometry(ctx,input,img){
  const scale=Math.min((stage.w-(ote?178:95))/crop[2],(stage.h-(ote?189:105))/crop[3])*t.scale;
  return {stage,crop,cx:stage.x+stage.w/2+t.x*stage.w/100,cy:stage.y+stage.h/2+t.y*stage.h/100,w:crop[2]*scale,h:crop[3]*scale,angle:t.rotation*Math.PI/180,transform:t};
 }
-function render(ctx,input,img=null,{placeholders=false,layer='all'}={}){
+function render(ctx,input,img=null,{placeholders=false,layer='all',collectOrnament=null}={}){
  input=upgradePalette(input);const theme=themes[input.theme]||themes.sable,ote=theme.style==='bold';
  const template=Object.hasOwn(templates,input.template)?input.template:'price';
  const bg=input.bg,ac=input.accent,sableLight=!ote&&textColor(bg)!=='#FFFFFF',inks=resolvedTextColors(input),fg=inks.textColor,f={...(input.fields||{})};
@@ -194,6 +194,13 @@ function render(ctx,input,img=null,{placeholders=false,layer='all'}={}){
  const {x,w,align}=layout;
  const stage=imageStage;
  const doLayer=name=>layer==='all'||layer===name;
+ // Static/print renders paint ornaments directly. Motion renders extract each
+ // ornament into its own transparent sprite, leaving the layout unchanged.
+ const ornament=(x,y,r,paint,kind='spark')=>{
+   if(collectOrnament)collectOrnament({x,y,r,paint,kind});
+   else paint(ctx,x,y);
+ };
+ const star=(x,y,r,fill)=>ornament(x,y,r,(c,a,b)=>spark(c,a,b,r,fill));
  if(doLayer('backdrop')){
    // The colour picker remains the principal colour; shaded gradients create depth.
    ctx.fillStyle=gradient(ctx,...zoneBg.textColor);
@@ -206,26 +213,26 @@ function render(ctx,input,img=null,{placeholders=false,layer='all'}={}){
      ctx.lineTo(0,930);ctx.closePath();ctx.fill();
      circle(ctx,1880,-16,206,bg);circle(ctx,1935,-28,152,ac);
      circle(ctx,20,913,182,ac);ring(ctx,20,913,149,mix(bg,'#FFFFFF',.30),5);
-     spark(ctx,hasImage?814:110,hasImage?153:140,34,bg);spark(ctx,hasImage?53:1785,hasImage?695:820,24,ac);
+     star(hasImage?814:110,hasImage?153:140,34,bg);star(hasImage?53:1785,hasImage?695:820,24,ac);
      if(hasImage){
        // A floating oval-like spotlight rather than a boxed photo frame.
        circle(ctx,433,486,390,mix(bg,'#241816',.25));
        circle(ctx,418,469,385,ac);circle(ctx,418,469,353,'#FCFAF3');circle(ctx,418,469,319,'#FFFFFF');
        ring(ctx,418,469,375,mix(ac,'#FFFFFF',.58),6);
-       ctx.save();ctx.translate(124,155);ctx.rotate(-.30);round(ctx,-60,-12,120,24,12,'#FFF5D7');ctx.restore();
-       spark(ctx,741,766,43,ac);
+       ornament(124,155,64,(c,a,b)=>{c.save();c.translate(a,b);c.rotate(-.30);round(c,-60,-12,120,24,12,'#FFF5D7');c.restore();},'streak');
+       star(741,766,43,ac);
      }
    }else{
      // Editorial but not static-looking: a sculptural stage, fine lines and warm accents.
      circle(ctx,1850,58,450,mix(inkBase,bg,.68));ring(ctx,1850,58,338,mix(bg,ac,.22),3);
      ring(ctx,1850,58,392,mix(bg,'#FFFFFF',.19),2);
      ctx.fillStyle=mix(bg,'#FFFFFF',.22);ctx.fillRect(72,73,1776,2);
-     ctx.fillStyle=ac;ctx.fillRect(72,73,174,7);
+     ornament(159,76.5,87,(c,a,b)=>{c.fillStyle=ac;c.fillRect(a-87,b-3.5,174,7);},'line');
      if(hasImage){
        round(ctx,stage.x+12,stage.y+18,stage.w,stage.h,68,mix(inkBase,'#0C1114',.35));
        round(ctx,stage.x,stage.y,stage.w,stage.h,68,'#F6EDE0');
        round(ctx,stage.x+19,stage.y+19,stage.w-38,stage.h-38,55,'#FFFFFF');
-       round(ctx,stage.x+35,stage.y+35,98,9,4,ac);
+       ornament(stage.x+84,stage.y+39.5,49,(c,a,b)=>round(c,a-49,b-4.5,98,9,4,ac),'line');
      }else{
        ring(ctx,130,916,269,mix(bg,'#FFFFFF',.16),2);ring(ctx,130,916,216,mix(bg,ac,.22),3);
      }
@@ -293,10 +300,10 @@ function render(ctx,input,img=null,{placeholders=false,layer='all'}={}){
  if(doLayer('price')&&hasPrice){
    const boxW=Math.min(w,hasImage?965:1050),bx=x+(w-boxW)/2,by=493,boxH=template==='reduction'&&f.message?288:397,rad=ote?95:36;
    const fill=gradient(ctx,...zoneBg.priceTextColor,bx,by,bx+boxW,by+boxH);
-   // The price module is the only continuously pulsing text-bearing layer.
+   // Keep prices fixed while the decorative stars move independently.
    round(ctx,bx+9,by+12,boxW,boxH,rad,ote?mix(bg,'#FFFFFF',.54):mix(bg,'#10151D',.39));
    round(ctx,bx,by,boxW,boxH,rad,fill);
-   if(ote){spark(ctx,bx+67,by+67,23,mix(bg,'#FFFFFF',.15));spark(ctx,bx+boxW-65,by+boxH-62,26,mix(bg,'#FFFFFF',.15));}
+   if(ote){star(bx+67,by+67,23,mix(bg,'#FFFFFF',.15));star(bx+boxW-65,by+boxH-62,26,mix(bg,'#FFFFFF',.15));}
    if(template==='crossed'){
      const oldW=Math.min(boxW*.7,410),ox=bx+(boxW-oldW)/2;
      round(ctx,ox,by+25,oldW,85,42,mix(light,'#FFFFFF',.32));
@@ -315,7 +322,7 @@ function render(ctx,input,img=null,{placeholders=false,layer='all'}={}){
  }
  if(doLayer('footer')){
    if(hasImage&&input.photoCredit)block(ctx,input.photoCredit,stage.x,884,stage.w,42,{size:24,min:18,color:input.backgroundTextColor||(ote?textColor(bg):(sableLight?'#20252D':'#FFFFFF')),weight:500,align:'center',v:'center'});
-   // Fixed and readable even when the product and price are in motion.
+   // Fixed and readable even when the product and ornaments are in motion.
    const sig=!!f.signature,footer=footerNotes(f.notes),notes=!!footer.text;
    if(notes)block(ctx,footer.text,76,955,sig?1170:1768,86,{size:36,min:23,color:fg,weight:700,v:'center',align:sig?'left':'center',strikes:footer.strikes});
    if(sig)block(ctx,f.signature,notes?1295:76,955,notes?549:1768,86,{size:36,min:21,color:fg,align:'right',v:'center',weight:700});
@@ -323,12 +330,31 @@ function render(ctx,input,img=null,{placeholders=false,layer='all'}={}){
  ctx.restore();
 }
 function mountAnimated(container,input,img=null,{width=1920,height=1080,placeholders=false}={}){
- const root=container.ownerDocument.createElement('div');root.className='animated-ad';
+ const doc=container.ownerDocument,root=doc.createElement('div');root.className='animated-ad motion-enabled';
  root.setAttribute('role','img');root.setAttribute('aria-label',[input.fields?.hook,input.fields?.brand,input.fields?.product||input.fields?.title,input.fields?.oldPrice?'Ancien prix : '+input.fields.oldPrice:'',input.fields?.price||input.fields?.discount,input.fields?.quantity,input.fields?.message].filter(Boolean).join(' · ')||'Publicité');
+ let index=0;
  for(const layer of layers){
-   const canvas=container.ownerDocument.createElement('canvas');canvas.width=width;canvas.height=height;
+   const canvas=doc.createElement('canvas');canvas.width=width;canvas.height=height;
    canvas.className='ad-layer ad-layer-'+layer;canvas.setAttribute('aria-hidden','true');
-   render(canvas.getContext('2d'),input,img,{placeholders,layer});root.append(canvas);
+   const ctx=canvas.getContext('2d'),ornaments=[];
+   render(ctx,input,img,{placeholders,layer,collectOrnament:item=>ornaments.push(item)});
+   if(layer==='product'&&img){
+     const g=imageGeometry(ctx,upgradePalette(input),img);
+     if(g)canvas.style.transformOrigin=(g.cx/1920*100)+'% '+(g.cy/1080*100)+'%';
+   }
+   root.append(canvas);
+   for(const {x,y,r,paint,kind} of ornaments){
+     // A small padded sprite is much cheaper to composite than another full
+     // slide canvas. Position it in the same reference space at any resolution.
+     const size=2*Math.ceil(r+3),half=size/2,sprite=doc.createElement('canvas');
+     sprite.width=Math.max(1,Math.round(size*width/1920));
+     sprite.height=Math.max(1,Math.round(size*height/1080));
+     sprite.className='ad-ornament ad-ornament-'+kind;
+     sprite.setAttribute('aria-hidden','true');
+     Object.assign(sprite.style,{left:((x-half)/1920*100)+'%',top:((y-half)/1080*100)+'%',width:(size/1920*100)+'%',height:(size/1080*100)+'%',animationDuration:(2.8+(index%4)*.43)+'s',animationDelay:(-(index%5)*.51)+'s',animationDirection:index++%2?'alternate-reverse':'alternate'});
+     const sc=sprite.getContext('2d');sc.scale(sprite.width/size,sprite.height/size);paint(sc,half,half);
+     root.append(sprite);
+   }
  }
  container.replaceChildren(root);return root;
 }

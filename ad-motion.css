@@ -1,20 +1,22 @@
-/* Layers share one coordinate system with the print renderer. Motion is compositor-only. */
+/* Independent, transparent sprites and packshot share the static renderer's
+   exact coordinate space. All movement is compositor-only, even on mobile. */
 .animated-ad{width:100%;aspect-ratio:16/9;position:relative;overflow:hidden;isolation:isolate;background:#000}
 .animated-ad .ad-layer{position:absolute;inset:0;width:100%;height:100%;display:block;object-fit:fill;pointer-events:none}
+.animated-ad .ad-ornament{position:absolute;display:block;object-fit:fill;pointer-events:none;background:transparent;will-change:transform;animation:ad-ornament-float 3s ease-in-out infinite alternate}
 #stage .animated-ad{width:min(100vw,177.77778vh);height:min(100vh,56.25vw);flex:none}
 .ad-canvas-wrap canvas[hidden],#ad-motion-preview[hidden]{display:none!important}
 #stage .ad-layer,#ad-motion-preview .ad-layer{object-fit:fill}
-.ad-layer-product{animation:ad-product-in .65s cubic-bezier(.16,1,.3,1) both,ad-product-float 5s ease-in-out .65s infinite;will-change:transform}
-.ad-layer-copy{animation:ad-copy-in .65s cubic-bezier(.16,1,.3,1) both}
-.ad-layer-price{transform-origin:75% 65%;animation:ad-price-in .7s cubic-bezier(.16,1,.3,1) both,ad-price-breathe 5.4s ease-in-out .7s infinite;will-change:transform}
-@keyframes ad-product-in{from{transform:translateX(-1.2%);opacity:.86}to{transform:translateX(0);opacity:1}}
-@keyframes ad-product-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.0%)}}
-@keyframes ad-copy-in{from{transform:translateY(.6%);opacity:.93}to{transform:translateY(0);opacity:1}}
-@keyframes ad-price-in{from{transform:scale(.976);opacity:.93}to{transform:scale(1);opacity:1}}
-@keyframes ad-price-breathe{0%,100%{transform:scale(1)}50%{transform:scale(1.015)}}
-@media(prefers-reduced-motion:reduce){.ad-layer{animation:none!important;transform:none!important;opacity:1!important;will-change:auto!important}}
-@media print{.ad-layer{animation:none!important;transform:none!important;opacity:1!important;will-change:auto!important}}
-/* The studio's normal canvas has an opaque preview background; the individual
-   motion layers must stay transparent so they do not obscure one another. */
+.ad-layer-product{animation:ad-product-float 3.6s ease-in-out infinite;will-change:transform}
+.ad-ornament.ad-ornament-line{animation-name:ad-line-drift}
+.ad-ornament.ad-ornament-streak{animation-name:ad-streak-drift}
+@keyframes ad-product-float{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-.8%) scale(1.075)}}
+@keyframes ad-ornament-float{0%{transform:translate(-23%,16%) rotate(-12deg) scale(.93)}50%{transform:translate(3%,-23%) rotate(9deg) scale(1.1)}100%{transform:translate(26%,-34%) rotate(16deg) scale(1.02)}}
+@keyframes ad-line-drift{0%{transform:translateX(-1%)}100%{transform:translateX(26%)}}
+@keyframes ad-streak-drift{0%{transform:translate(-5%,10%) rotate(-7deg)}100%{transform:translate(13%,-17%) rotate(8deg)}}
+/* The dedicated animated preview/player explicitly opts in to motion; other
+   uses can respect the system preference. The preview has a Pause control. */
+@media(prefers-reduced-motion:reduce){.animated-ad:not(.motion-enabled) .ad-layer,.animated-ad:not(.motion-enabled) .ad-ornament{animation:none!important;transform:none!important;will-change:auto!important}}
+@media print{.ad-layer,.ad-ornament{animation:none!important;transform:none!important;will-change:auto!important}}
 .ad-canvas-wrap .animated-ad{border-radius:5px;box-shadow:0 4px 16px #28372c25}
 .ad-canvas-wrap .animated-ad .ad-layer{height:100%;background:transparent;box-shadow:none;border-radius:0}
+.ad-canvas-wrap .animated-ad .ad-ornament{aspect-ratio:auto;background:transparent;box-shadow:none;border-radius:0}
