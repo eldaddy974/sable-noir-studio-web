@@ -11,3 +11,10 @@ html,body{width:100%;height:100%;padding:0;margin:0;background:#000;color:#fff;o
 #preview-counter{min-width:42px;text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums}
 @media(min-aspect-ratio:16/9){#preview-toolbar{bottom:8px;opacity:.85}#preview-toolbar:hover,#preview-toolbar:focus-within{opacity:1}}
 .preview-paused .ad-layer,.preview-paused .ad-ornament{animation-play-state:paused!important}
+
+/* A true 16:9 landscape frame on any screen. The previous fully opaque
+   frame stays underneath the incoming one until the half-second dissolve ends. */
+#stage{position:relative;isolation:isolate}
+.player-frame{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(100vw,177.77778vh);height:min(100vh,56.25vw);aspect-ratio:16/9;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#000}
+.player-frame-enter{animation:player-crossfade .5s ease-in-out both;will-change:opacity}
+@keyframes player-crossfade{from{opacity:0}to{opacity:1}}

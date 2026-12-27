@@ -6,10 +6,10 @@
 #stage .animated-ad{width:min(100vw,177.77778vh);height:min(100vh,56.25vw);flex:none}
 .ad-canvas-wrap canvas[hidden],#ad-motion-preview[hidden]{display:none!important}
 #stage .ad-layer,#ad-motion-preview .ad-layer{object-fit:fill}
-.ad-layer-product{animation:ad-product-float 3.6s ease-in-out infinite;will-change:transform}
+.ad-layer-product{animation:ad-product-float 4.5s ease-in-out infinite;will-change:transform}
 .ad-ornament.ad-ornament-line{animation-name:ad-line-drift}
 .ad-ornament.ad-ornament-streak{animation-name:ad-streak-drift}
-@keyframes ad-product-float{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-.8%) scale(1.075)}}
+@keyframes ad-product-float{0%,100%{transform:translateY(0) rotate(0deg) scale(1)}25%{transform:translateY(-.25%) rotate(-1.8deg) scale(1.015)}50%{transform:translateY(-.4%) rotate(0deg) scale(1.03)}75%{transform:translateY(-.25%) rotate(1.8deg) scale(1.015)}}
 @keyframes ad-ornament-float{0%{transform:translate(-23%,16%) rotate(-12deg) scale(.93)}50%{transform:translate(3%,-23%) rotate(9deg) scale(1.1)}100%{transform:translate(26%,-34%) rotate(16deg) scale(1.02)}}
 @keyframes ad-line-drift{0%{transform:translateX(-1%)}100%{transform:translateX(26%)}}
 @keyframes ad-streak-drift{0%{transform:translate(-5%,10%) rotate(-7deg)}100%{transform:translate(13%,-17%) rotate(8deg)}}
