@@ -37,7 +37,7 @@ function transformFromDrag(g,mode,start,end){
 }
 function mountImageEditor({host,canvas,id,getAd,change,redraw,enabled=()=>true}){
  if(!host||!canvas||typeof canvas.addEventListener!=='function')return null;
- const field=make('fieldset','ad-visual-controls'),legend=make('legend','','Ajuster le visuel'),help=make('p','helper','Cliquez sur le produit dans l’aperçu. Faites-le glisser, tirez un coin pour le redimensionner ou utilisez la poignée ronde pour le tourner.');
+ const field=make('fieldset','ad-visual-controls'),legend=make('legend','','Ajuster le visuel'),help=make('p','helper','Cliquez sur le produit dans l’aperçu. Faites-le glisser, tirez un coin pour le redimensionner ou utilisez la poignée ronde pour le tourner. Le visuel peut dépasser du décor, jusqu’aux bords de la diapo.');
  const ranges=make('div','ad-visual-ranges'),actions=make('div','ad-transform-actions');
  const specs=[['scale','Zoom',35,250,1,'%'],['rotation','Rotation',-180,180,1,'°'],['x','Horizontal',-45,45,1,'%'],['y','Vertical',-45,45,1,'%']];
  const controls=new Map();let selected=false,lastImg=null,current=null,drag=null;
@@ -79,7 +79,7 @@ function mountImageEditor({host,canvas,id,getAd,change,redraw,enabled=()=>true})
   const v=unrotate(g,p),{rad,dist}=handles(g),tol=rad*2.15;
   if(selected&&Math.hypot(v.x,v.y+g.h/2+dist)<=tol)return 'rotate';
   if(selected&&Math.abs(Math.abs(v.x)-g.w/2)<=tol&&Math.abs(Math.abs(v.y)-g.h/2)<=tol)return 'scale';
-  if(Math.abs(v.x)<=g.w/2+tol&&Math.abs(v.y)<=g.h/2+tol&&p.x>=g.stage.x&&p.x<=g.stage.x+g.stage.w&&p.y>=g.stage.y&&p.y<=g.stage.y+g.stage.h)return 'move';
+  if(Math.abs(v.x)<=g.w/2+tol&&Math.abs(v.y)<=g.h/2+tol)return 'move';
   return null;
  }
  canvas.addEventListener('pointerdown',e=>{

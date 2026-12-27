@@ -180,8 +180,9 @@ function render(ctx,input,img=null,{placeholders=false,layer='all'}={}){
    const g=imageGeometry(ctx,input,img);
    if(g){
      ctx.save();
-     // Limit oversize/rotated images to the visual zone: text and prices stay safe.
-     ctx.beginPath();ctx.rect(stage.x,stage.y,stage.w,stage.h);ctx.clip();
+     // The stage is a placement guide, not a crop: packshots can extend over
+     // the coloured backdrop. Only the slide's canvas bounds clip the image.
+     // Copy, price and legal/footer layers remain above the packshot.
      ctx.translate(g.cx,g.cy);ctx.rotate(g.angle);
      ctx.drawImage(img,...g.crop,-g.w/2,-g.h/2,g.w,g.h);
      ctx.restore();
