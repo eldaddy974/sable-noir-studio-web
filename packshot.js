@@ -29,6 +29,25 @@ function cutoutPixels(data,w,h,options={}){
  if(removed<Math.max(5,n*.005)||solid<Math.max(12,n*.002))return {kind:'original',reason:'Produit non détecté avec ce réglage. Réduisez la tolérance ou choisissez un autre point du fond.'};
  return {kind:'cutout',data:out,removed:removed/n};
 }
+// Build a true silhouette shadow in a padded alpha mask. Two separable box
+// blurs produce a soft edge without relying on browser-specific canvas shadow clipping.
+function projectedShadow(data,w,left,top,cw,ch,pad){
+ const width=cw+2*pad,height=ch+2*pad,size=Math.max(cw,ch),dx=Math.max(1,Math.round(size*.014)),dy=Math.max(1,Math.round(size*.027)),radius=Math.max(1,Math.round(size*.019)),divisor=radius*2+1;
+ let mask=new Uint8Array(width*height),temp=new Uint8Array(mask.length);
+ for(let y=0;y<ch;y++)for(let x=0;x<cw;x++)mask[(y+pad+dy)*width+x+pad+dx]=data[((y+top)*w+x+left)*4+3];
+ for(let pass=0;pass<2;pass++){
+  for(let y=0;y<height;y++){
+   const row=y*width;let sum=0;for(let x=0;x<=radius&&x<width;x++)sum+=mask[row+x];
+   for(let x=0;x<width;x++){temp[row+x]=Math.round(sum/divisor);if(x-radius>=0)sum-=mask[row+x-radius];if(x+radius+1<width)sum+=mask[row+x+radius+1];}
+  }
+  for(let x=0;x<width;x++){
+   let sum=0;for(let y=0;y<=radius&&y<height;y++)sum+=temp[y*width+x];
+   for(let y=0;y<height;y++){mask[y*width+x]=Math.round(sum/divisor);if(y-radius>=0)sum-=temp[(y-radius)*width+x];if(y+radius+1<height)sum+=temp[(y+radius+1)*width+x];}
+  }
+ }
+ for(let i=0;i<mask.length;i++)mask[i]=Math.round(mask[i]*.35);
+ return {alpha:mask,width,height};
+}
 const canvasBlob=c=>new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('Impossible de créer le PNG.')),'image/png'));
 async function processBlob(blob,options={}){
  const url=URL.createObjectURL(blob),im=new Image();im.src=url;
@@ -38,9 +57,18 @@ async function processBlob(blob,options={}){
  let left=w,right=0,top=h,bottom=0;
  for(let y=0;y<h;y++)for(let x=0;x<w;x++)if(result.data[(y*w+x)*4+3]>35){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
  if(left>right||top>bottom)return {blob,kind:'original',reason:'Produit non détecté. Original conservé.'};
- const pad=Math.max(5,Math.round(Math.max(right-left,bottom-top)*.035)),cw=right-left+1,ch=bottom-top+1,trim=document.createElement('canvas');trim.width=cw+2*pad;trim.height=ch+2*pad;trim.getContext('2d').drawImage(c,left,top,cw,ch,pad,pad,cw,ch);
- return {blob:await canvasBlob(trim),kind:result.kind,reason:result.kind==='cutout'?'Fond détouré · PNG transparent. Vérifiez le produit et ses contours.':'Photo transparente, marges ajustées.'};
+ const cw=right-left+1,ch=bottom-top+1,size=Math.max(cw,ch),shadowAdded=options.shadow!==false;
+ // Leave enough transparent room for a soft silhouette shadow, including at the edges.
+ const pad=Math.max(5,Math.ceil(size*(shadowAdded ? .10 : .035))),trim=document.createElement('canvas');trim.width=cw+2*pad;trim.height=ch+2*pad;
+ const t=trim.getContext('2d');
+ if(shadowAdded){
+  const mask=projectedShadow(result.data,w,left,top,cw,ch,pad),pixels=t.createImageData(mask.width,mask.height);
+  for(let i=0;i<mask.alpha.length;i++){const j=i*4;pixels.data[j]=20;pixels.data[j+1]=25;pixels.data[j+2]=35;pixels.data[j+3]=mask.alpha[i];}
+  t.putImageData(pixels,0,0);
+ }
+ t.drawImage(c,left,top,cw,ch,pad,pad,cw,ch);
+ return {blob:await canvasBlob(trim),kind:result.kind,shadowAdded,reason:(result.kind==='cutout'?'Fond détouré':'Photo transparente')+' · PNG transparent'+(shadowAdded?' avec ombre portée':'')+'. Vérifiez le produit et ses contours.'};
  }finally{URL.revokeObjectURL(url);}
 }
-globalThis.SablePackshot={cutoutPixels,processBlob};
+globalThis.SablePackshot={cutoutPixels,processBlob,projectedShadow};
 })();

@@ -4,23 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sable Noir Studio</title>
-  <link rel="stylesheet" href="styles.css?v=1.0.24">
-  <link rel="stylesheet" href="visual-group.css?v=1.0.24">
-  <link rel="stylesheet" href="ad-motion.css?v=1.0.24">
-  <link rel="stylesheet" href="ad-controls.css?v=1.0.24">
-  <script defer src="label-pdf.js?v=1.0.24"></script>
-  <script defer src="ad-render.js?v=1.0.24"></script>
-  <script defer src="ad-controls.js?v=1.0.24"></script>
-  <script defer src="print-render.js?v=1.0.24"></script>
-  <script defer src="app.js?v=1.0.24"></script>
-  <script defer src="ad-editor.js?v=1.0.24"></script>
-  <script defer src="print-studio.js?v=1.0.24"></script>
-  <script defer src="packshot.js?v=1.0.24"></script>
-  <script defer src="ppt-legacy.js?v=1.0.24"></script>
-  <script defer src="visual-group.js?v=1.0.24"></script>
-  <script defer src="product-finder.js?v=1.0.24"></script>
-  <script defer src="pptx-draft.js?v=1.0.24"></script>
-  <script defer src="ote-batch.js?v=1.0.24"></script>
+  <link rel="stylesheet" href="styles.css?v=1.0.25">
+  <link rel="stylesheet" href="visual-group.css?v=1.0.25">
+  <link rel="stylesheet" href="ad-motion.css?v=1.0.25">
+  <link rel="stylesheet" href="ad-controls.css?v=1.0.25">
+  <script defer src="label-pdf.js?v=1.0.25"></script>
+  <script defer src="ad-render.js?v=1.0.25"></script>
+  <script defer src="ad-controls.js?v=1.0.25"></script>
+  <script defer src="print-render.js?v=1.0.25"></script>
+  <script defer src="app.js?v=1.0.25"></script>
+  <script defer src="ad-editor.js?v=1.0.25"></script>
+  <script defer src="print-studio.js?v=1.0.25"></script>
+  <script defer src="packshot.js?v=1.0.25"></script>
+  <script defer src="ppt-legacy.js?v=1.0.25"></script>
+  <script defer src="visual-group.js?v=1.0.25"></script>
+  <script defer src="product-finder.js?v=1.0.25"></script>
+  <script defer src="pptx-draft.js?v=1.0.25"></script>
+  <script defer src="ote-batch.js?v=1.0.25"></script>
 <style id="print-page-style"></style>
 </head>
 <body>
@@ -59,8 +59,9 @@
                 <details id="label-pptx-draft" class="visual-group pptx-draft server-nav"></details>
                 <div id="label-pptx-review" class="pptx-review" hidden role="status"><p id="label-pptx-review-message"></p><button id="label-pptx-reviewed" type="button" class="btn secondary">Marquer comme vérifiée</button></div>
                 <section id="label-product-finder" class="product-finder server-nav" aria-label="Recherche du visuel produit">
- <label for="label-product-code">Code produit (EAN / CIP / ACL)</label><div class="product-search-row"><input id="label-product-code" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="Scannez ou saisissez le code"><button type="button" class="btn primary" id="label-product-info">Préremplir la fiche</button></div><p class="helper">Remplit uniquement la marque, le nom court et la contenance. Aucun visuel.</p><div id="label-product-info-results" class="product-results"></div><div class="product-visual-actions"><button type="button" class="btn secondary" id="label-product-search">Chercher un visuel</button><button type="button" class="btn secondary" id="label-product-retry">Relancer</button></div>
- <div class="product-import-row"><a id="label-product-web" class="text-btn" href="https://www.google.com/imghp" target="_blank" rel="noopener noreferrer">Chercher chez le fabricant (Web)</a><label class="text-btn" for="label-product-file">Importer et détourer une photo</label><input id="label-product-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden></div>
+ <label for="label-product-code">Code produit (EAN / CIP / ACL)</label><div class="product-search-row"><input id="label-product-code" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="Scannez ou saisissez le code"><button type="button" class="btn primary" id="label-product-info">Préremplir la fiche</button></div><p class="helper">Remplit uniquement la marque, le nom court et la contenance. Aucun visuel.</p><div id="label-product-info-results" class="product-results"></div><div class="product-visual-actions"><button type="button" class="btn secondary" id="label-product-search">Chercher par code</button><button type="button" class="btn secondary" id="label-product-retry">Relancer</button></div>
+ <label for="label-product-query">Recherche par nom de produit (sans EAN)</label><div class="product-search-row"><input id="label-product-query" type="search" maxlength="120" placeholder="Ex. Avène eau thermale 150 ml" autocomplete="off"><button type="button" class="btn primary" id="label-product-text-search">Chercher par nom</button></div>
+ <div class="product-import-row"><a id="label-product-web" class="text-btn" href="https://www.google.com/imghp" target="_blank" rel="noopener noreferrer">Rechercher sur Google Images</a><label class="text-btn" for="label-product-file">Importer et détourer une photo</label><input id="label-product-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden></div><p class="helper">Google Images s’ouvre dans un autre onglet. Importez ensuite le visuel choisi ou collez l’image ici.</p>
  <p class="product-status" id="label-product-status" role="status" aria-live="polite"></p><div id="label-product-attached" class="product-attached" hidden><span id="label-product-attached-text"></span><button type="button" class="text-btn danger" id="label-product-remove">Retirer</button></div>
  <div id="label-product-results" class="product-results"></div>
  <div class="product-preview" id="label-product-preview" hidden><div class="packshot-checker"><img id="label-product-photo" alt="Visuel du produit à vérifier"></div><strong id="label-product-title"></strong><small id="label-product-details"></small><a id="label-product-source" target="_blank" rel="noopener noreferrer" hidden>Consulter la source</a><p class="helper" id="label-product-cutout"></p>
@@ -109,8 +110,9 @@
                 
                 <details id="ad-pptx-draft" class="visual-group pptx-draft server-nav"></details>
                 <section id="ad-product-finder" class="product-finder server-nav" aria-label="Recherche du visuel produit">
- <label for="ad-product-code">Code produit (EAN / CIP / ACL)</label><div class="product-search-row"><input id="ad-product-code" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="Scannez ou saisissez le code"><button type="button" class="btn primary" id="ad-product-search">Chercher un visuel</button></div><div class="product-visual-actions"><button type="button" class="btn secondary" id="ad-product-retry">Relancer la recherche</button></div>
- <div class="product-import-row"><a id="ad-product-web" class="text-btn" href="https://www.google.com/imghp" target="_blank" rel="noopener noreferrer">Chercher chez le fabricant (Web)</a><label class="text-btn" for="ad-product-file">Importer et détourer une photo</label><input id="ad-product-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden></div>
+ <label for="ad-product-code">Code produit (EAN / CIP / ACL)</label><div class="product-search-row"><input id="ad-product-code" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="Scannez ou saisissez le code"><button type="button" class="btn primary" id="ad-product-search">Chercher par code</button></div><div class="product-visual-actions"><button type="button" class="btn secondary" id="ad-product-retry">Relancer la recherche</button></div>
+ <label for="ad-product-query">Recherche par nom de produit (sans EAN)</label><div class="product-search-row"><input id="ad-product-query" type="search" maxlength="120" placeholder="Ex. Avène eau thermale 150 ml" autocomplete="off"><button type="button" class="btn primary" id="ad-product-text-search">Chercher par nom</button></div>
+ <div class="product-import-row"><a id="ad-product-web" class="text-btn" href="https://www.google.com/imghp" target="_blank" rel="noopener noreferrer">Rechercher sur Google Images</a><label class="text-btn" for="ad-product-file">Importer et détourer une photo</label><input id="ad-product-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden></div><p class="helper">Google Images s’ouvre dans un autre onglet. Importez ensuite le visuel choisi ou collez l’image ici.</p>
  <p class="product-status" id="ad-product-status" role="status" aria-live="polite"></p><div id="ad-product-attached" class="product-attached" hidden><span id="ad-product-attached-text"></span><button type="button" class="text-btn danger" id="ad-product-remove">Retirer</button></div>
  <div id="ad-product-results" class="product-results"></div>
  <div class="product-preview" id="ad-product-preview" hidden><div class="packshot-checker"><img id="ad-product-photo" alt="Visuel du produit à vérifier"></div><strong id="ad-product-title"></strong><small id="ad-product-details"></small><a id="ad-product-source" target="_blank" rel="noopener noreferrer" hidden>Consulter la source</a><p class="helper" id="ad-product-cutout"></p>
