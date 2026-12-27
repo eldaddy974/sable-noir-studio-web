@@ -8,20 +8,79 @@ const normalize=A.normalizeImageTransform;
 function styleOf(ad){const a=A.upgradePalette({...ad,theme:Object.hasOwn(A.themes,ad?.theme)?ad.theme:'ote2'});return {theme:a.theme,bg:a.bg,accent:a.accent,textColor:a.textColor,priceTextColor:a.priceTextColor,backgroundTextColor:a.backgroundTextColor};}
 function themeStyle(theme){const t=A.themes[theme]||A.themes.ote2;return {theme:Object.hasOwn(A.themes,theme)?theme:'ote2',bg:t.bg,accent:t.accent};}
 function paletteStyle(theme,index){const p=A.themes[theme]?.palettes?.[index];return p?{theme,bg:p[1],accent:p[2]}:null;}
+const RECENT_KEY='sable-noir-recent-colors-v1',RECENT_LIMIT=12,recentListeners=new Set();
+function normalizeHex(value){const s=typeof value==='string'?value.trim():'';return /^#?[a-f0-9]{6}$/i.test(s)?'#'+s.replace(/^#/,'').toUpperCase():null;}
+function uniqueColors(values){return [...new Set(values.map(normalizeHex).filter(Boolean))].slice(0,RECENT_LIMIT);}
+function readRecent(){try{const list=JSON.parse(globalThis.localStorage?.getItem(RECENT_KEY)||'[]');return Array.isArray(list)?uniqueColors(list):[];}catch{return [];}}
+let recent=readRecent();
+function notifyRecent(){for(const listener of recentListeners){if(listener.host.isConnected===false){recentListeners.delete(listener);continue;}listener.refresh();}}
+function rememberColors(...values){const valid=values.map(normalizeHex).filter(Boolean);if(!valid.length)return;
+ recent=uniqueColors([...valid.reverse(),...recent]);try{globalThis.localStorage?.setItem(RECENT_KEY,JSON.stringify(recent));}catch{}notifyRecent();
+}
+globalThis.addEventListener?.('storage',e=>{if(e.key===RECENT_KEY){recent=readRecent();notifyRecent();}});
+function makeHexInput(id,label,value=''){
+ const hex=make('input','ad-hex-code');hex.type='text';hex.id=id+'-hex';hex.maxLength=7;hex.autocomplete='off';hex.spellcheck=false;hex.autocapitalize='characters';hex.value=normalizeHex(value)||'';hex.placeholder='#RRGGBB';hex.title='Code hexadécimal à six chiffres ou lettres';hex.setAttribute?.('aria-label','Code couleur — '+label);return hex;
+}
+// The same local history is available in every individual editor and imported
+// batch, without changing any saved ad data or requiring a network service.
+function mountColorTools(host,{id,fields}){
+ if(!host||!fields.length||!document.createElement)return null;
+ const header=make('div','ad-recent-head'),heading=make('strong','','Couleurs récentes'),label=make('label','','Appliquer à'),target=make('select','ad-recent-target'),strip=make('div','ad-recent-strip');
+ target.id=id+'-recent-target';label.htmlFor=target.id;strip.id=id+'-recent-strip';strip.setAttribute?.('role','group');strip.setAttribute?.('aria-label','Couleurs récentes, cliquez pour appliquer');
+ target.replaceChildren(...fields.map(f=>new Option(f.label,f.key)));target.value=fields[0].key;
+ const chooser=make('div','ad-recent-destination');chooser.append(label,target);header.append(heading,chooser);host.classList?.add('ad-recent-colors');host.replaceChildren(header,strip);
+ const pick=()=>fields.find(f=>f.key===target.value)||fields[0],setTarget=key=>{target.value=key;};
+ let signature='';
+ function refresh(){
+  // Current colours fill empty slots so a palette is immediately reusable.
+  const list=uniqueColors([...recent,...fields.map(f=>f.input.value)]),disabled=target.disabled||pick().input.disabled;
+  const next=JSON.stringify([list,!!disabled]);if(next===signature)return;signature=next;
+  strip.replaceChildren(...list.map(code=>{
+   const button=make('button','ad-recent-swatch');button.type='button';button.title=code;button.setAttribute?.('aria-label','Appliquer '+code);button.disabled=!!disabled;
+   if(button.style)button.style.backgroundColor=code;
+   button.onclick=()=>{const f=pick();if(target.disabled||f.input.disabled)return;apply(f,code);rememberColors(code);};
+   return button;
+  }));
+ }
+ function sync(){for(const f of fields){const resolved=normalizeHex(f.input.value);if(resolved)f.hex.value=resolved;f.hex.setAttribute?.('aria-invalid','false');}refresh();}
+ function apply(f,code){if(!code||f.input.disabled)return;f.input.value=code;f.input.oninput?.();f.hex.value=code;refresh();}
+ target.onchange=refresh;
+ for(const f of fields){
+  const {input,hex,key}=f;let dirty=false;
+  input.onfocus=()=>setTarget(key);
+  input.onchange=()=>{if(input.disabled)return;setTarget(key);const code=normalizeHex(input.value);if(code){input.oninput?.();rememberColors(code);}sync();};
+  hex.onfocus=()=>setTarget(key);
+  hex.oninput=()=>{if(hex.disabled)return;setTarget(key);dirty=true;const code=normalizeHex(hex.value);hex.setAttribute?.('aria-invalid',String(!code));if(code)apply(f,code);};
+  function commit(){if(hex.disabled)return;const code=normalizeHex(hex.value);
+   if(dirty&&code){apply(f,code);rememberColors(code);}dirty=false;
+   hex.value=normalizeHex(input.value)||'';hex.setAttribute?.('aria-invalid','false');refresh();
+  }
+  hex.onchange=commit;hex.onblur=commit;hex.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();commit();hex.blur?.();}};
+ }
+ recentListeners.add({host,refresh});sync();return {sync,remember:rememberColors};
+}
 function mountStyle(host,{id,getStyle,change,title='Thème et couleurs'}){
  const field=make('fieldset','ad-style-controls'),legend=make('legend','',title),theme=make('select'),palette=make('select'),bg=make('input'),accent=make('input'),colors=make('div','ad-color-pair');
  const label=(title,node,key)=>{node.id=id+'-'+key;const l=make('label','',title);l.htmlFor=node.id;const box=make('div','ad-control-field');box.append(l,node);return box;};
  theme.replaceChildren(...Object.entries(A.themes).map(([k,t])=>new Option(t.label,k)));
- bg.type=accent.type='color';colors.append(label('Fond',bg,'bg'),label('Prix / accents',accent,'accent'));
+ bg.type=accent.type='color';
+ const colorFields=[];
+ for(const [key,name,input] of [['bg','Fond',bg],['accent','Fond du prix',accent]]){
+  const box=label(name,input,key),pair=make('div','ad-color-value'),hex=makeHexInput(input.id,name);
+  pair.append(input,hex);box.replaceChildren(box.children[0],pair);colors.append(box);colorFields.push({key,label:name,input,hex});
+ }
  const inkColors=make('div','ad-ink-colors'),inkControls=new Map();
  for(const [key,name,example] of [['backgroundTextColor','Texte sur le fond coloré','Votre accroche'],['priceTextColor','Texte sur le fond du prix','12,99 €'],['textColor','Texte sur le fond principal','Nom du produit']]){
   const box=make('div','ad-ink-zone'),l=make('label','',name),line=make('div','ad-ink-line'),sample=make('label','ad-ink-sample',example),input=make('input'),reset=make('button','btn secondary ad-ink-auto','Auto'),warning=make('small','ad-ink-warning','Contraste faible');
   input.id=id+'-'+key;input.type='color';l.htmlFor=sample.htmlFor=input.id;sample.id=input.id+'-sample';reset.type='button';reset.id=input.id+'-auto';reset.title='Revenir à la couleur automatique du thème';warning.id=input.id+'-warning';warning.hidden=true;
-  line.append(sample,input,reset);box.append(l,line,warning);inkColors.append(box);inkControls.set(key,{input,reset,sample,warning});
+  const hex=makeHexInput(input.id,name);line.append(sample,input,hex,reset);box.append(l,line,warning);inkColors.append(box);inkControls.set(key,{input,reset,sample,warning});
+  colorFields.push({key,label:key==='backgroundTextColor'?'Texte de l’accroche':key==='priceTextColor'?'Texte du prix':'Texte principal',input,hex});
   input.oninput=()=>{change({...styleOf(getStyle()),[key]:input.value});sync();};
   reset.onclick=()=>{change({...styleOf(getStyle()),[key]:null});sync();};
  }
- field.append(legend,label('Thème',theme,'theme'),label('Palette',palette,'palette'),colors,inkColors);host.append(field);
+ const recentHost=make('div','ad-recent-colors');recentHost.id=id+'-recent';
+ field.append(legend,label('Thème',theme,'theme'),label('Palette',palette,'palette'),colors,inkColors,recentHost);host.append(field);
+ let colorTools=null;
  function sync(){
   const s=styleOf(getStyle()),presets=A.themes[s.theme].palettes;
   theme.value=s.theme;palette.replaceChildren(...presets.map(([n],i)=>new Option(n,String(i))),new Option('Personnalisée','custom'));
@@ -29,11 +88,12 @@ function mountStyle(host,{id,getStyle,change,title='Thème et couleurs'}){
   palette.value=index<0?'custom':String(index);bg.value=s.bg;accent.value=s.accent;
   const zones=A.textZonePreviews(s);
   for(const [key,{input,reset,sample,warning}] of inkControls){const zone=zones[key];input.value=zone.ink;reset.textContent=s[key]?'Auto':'Auto ✓';reset.setAttribute?.('aria-pressed',String(!s[key]));if(sample.style){sample.style.background=zone.background;sample.style.color=zone.ink;}warning.hidden=!zone.lowContrast;}
+  colorTools?.sync();
  }
  theme.onchange=()=>{change({...styleOf(getStyle()),...themeStyle(theme.value)});sync();};
- palette.onchange=()=>{const p=paletteStyle(theme.value,Number(palette.value));if(p){change({...styleOf(getStyle()),...p});sync();}};
+ palette.onchange=()=>{const p=paletteStyle(theme.value,Number(palette.value));if(p){change({...styleOf(getStyle()),...p});sync();colorTools?.remember(p.bg,p.accent);}};
  bg.oninput=accent.oninput=()=>{change({...styleOf(getStyle()),theme:theme.value,bg:bg.value,accent:accent.value});sync();};
- sync();return {sync,field};
+ sync();colorTools=mountColorTools(recentHost,{id,fields:colorFields});return {sync,field};
 }
 function angleWrap(value){return ((value+180)%360+360)%360-180;}
 function pointerPoint(canvas,event){const r=canvas.getBoundingClientRect();return {x:(event.clientX-r.left)*1920/r.width,y:(event.clientY-r.top)*1080/r.height};}
@@ -108,5 +168,5 @@ function mountImageEditor({host,canvas,id,getAd,change,redraw,enabled=()=>true})
  canvas.tabIndex=0;
  return {afterPaint,sync,deselect(){selected=false;redraw();}};
 }
-globalThis.SableAdControls={styleOf,themeStyle,paletteStyle,mountStyle,mountImageEditor,transformFromDrag};
+globalThis.SableAdControls={styleOf,themeStyle,paletteStyle,mountStyle,mountImageEditor,transformFromDrag,mountColorTools,normalizeHex};
 })();
