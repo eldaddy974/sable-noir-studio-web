@@ -28,8 +28,14 @@ const templates={
 };
 function color(v,fallback){return typeof v==='string'&&/^#[a-f0-9]{6}$/i.test(v)?v:fallback;}
 function textColor(hex){const [r,g,b]=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return .2126*r+.7152*g+.0722*b>.18?'#17251F':'#FFFFFF';}
+const imageStage=Object.freeze({x:62,y:83,w:746,h:808});
+const numberIn=(v,lo,hi,fallback)=>typeof v==='number'&&Number.isFinite(v)?Math.round(Math.max(lo,Math.min(hi,v))*1000)/1000:fallback;
+function normalizeImageTransform(value){
+ const t=value&&typeof value==='object'?value:{};
+ return {scale:numberIn(t.scale,.35,2.5,1),x:numberIn(t.x,-45,45,0),y:numberIn(t.y,-45,45,0),rotation:numberIn(t.rotation,-180,180,0)};
+}
 function defaults(theme='sable',template='price'){
- const t=themes[theme]||themes.sable;return {theme,template,bg:t.bg,accent:t.accent,fields:{signature:'Pharmacie du Sable Noir'},mediaId:null,productCode:'',photoCredit:''};
+ const t=themes[theme]||themes.sable;return {theme,template,bg:t.bg,accent:t.accent,fields:{signature:'Pharmacie du Sable Noir'},mediaId:null,productCode:'',photoCredit:'',imageTransform:normalizeImageTransform()};
 }
 // Upgrade only the original paired defaults; retain separately customized colours.
 function upgradePalette(input){
@@ -41,7 +47,7 @@ function sanitize(input){
  if(!input||!Object.hasOwn(themes,input.theme)||!Object.hasOwn(templates,input.template))throw Error('Thème ou type de publicité invalide.');
  input=upgradePalette(input);const t=themes[input.theme],spec=templates[input.template],values=input.fields||{},fields={};
  for(const f of spec.fields){const value=typeof values[f.id]==='string'?values[f.id].trim().slice(0,f.max):'';if(f.required&&!value)throw Error('Renseignez le champ « '+f.label+' ».');fields[f.id]=value;}
- return {theme:input.theme,template:input.template,bg:color(input.bg,t.bg),accent:color(input.accent,t.accent),fields,mediaId:spec.image&&typeof input.mediaId==='string'&&input.mediaId?input.mediaId:null,productCode:typeof input.productCode==='string'&&/^\d{7,14}$/.test(input.productCode)?input.productCode:'',photoCredit:typeof input.photoCredit==='string'?input.photoCredit.slice(0,170):''};
+ return {theme:input.theme,template:input.template,bg:color(input.bg,t.bg),accent:color(input.accent,t.accent),fields,mediaId:spec.image&&typeof input.mediaId==='string'&&input.mediaId?input.mediaId:null,productCode:typeof input.productCode==='string'&&/^\d{7,14}$/.test(input.productCode)?input.productCode:'',photoCredit:typeof input.photoCredit==='string'?input.photoCredit.slice(0,170):'',imageTransform:normalizeImageTransform(spec.image?input.imageTransform:undefined)};
 }
 function circle(ctx,x,y,r,fill){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();}
 function round(ctx,x,y,w,h,r,fill){const rad=Math.max(0,Math.min(r,w/2,h/2));ctx.beginPath();ctx.moveTo(x+rad,y);ctx.lineTo(x+w-rad,y);ctx.quadraticCurveTo(x+w,y,x+w,y+rad);ctx.lineTo(x+w,y+h-rad);ctx.quadraticCurveTo(x+w,y+h,x+w-rad,y+h);ctx.lineTo(x+rad,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-rad);ctx.lineTo(x,y+rad);ctx.quadraticCurveTo(x,y,x+rad,y);ctx.closePath();ctx.fillStyle=fill;ctx.fill();}
@@ -108,21 +114,32 @@ function visibleBounds(ctx,img,iw,ih){
  }catch{} // Cross-origin / unavailable pixel access: retain the full original image.
  cropCache.set(img,bounds);return bounds;
 }
+// Coordinates are in the same 1920 × 1080 reference space in all renderers.
+function imageGeometry(ctx,input,img){
+ if(!img||!templates[input.template]?.image)return null;
+ const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;
+ if(!iw||!ih)return null;
+ const stage=imageStage,ote=input.theme==='ote2',crop=visibleBounds(ctx,img,iw,ih),t=normalizeImageTransform(input.imageTransform);
+ const scale=Math.min((stage.w-(ote?178:95))/crop[2],(stage.h-(ote?189:105))/crop[3])*t.scale;
+ return {stage,crop,cx:stage.x+stage.w/2+t.x*stage.w/100,cy:stage.y+stage.h/2+t.y*stage.h/100,w:crop[2]*scale,h:crop[3]*scale,angle:t.rotation*Math.PI/180,transform:t};
+}
 function render(ctx,input,img=null,{placeholders=false,layer='all'}={}){
  input=upgradePalette(input);const theme=themes[input.theme]||themes.sable,ote=theme.style==='bold';
  const template=Object.hasOwn(templates,input.template)?input.template:'price';
- const bg=input.bg,ac=input.accent,fg=ote?'#20252D':'#FFFFFF',f={...(input.fields||{})};
+ const bg=input.bg,ac=input.accent,sableLight=!ote&&textColor(bg)!=='#FFFFFF',fg=ote||sableLight?'#20252D':'#FFFFFF',f={...(input.fields||{})};
  if(placeholders){for(const field of templates[template].fields)if(field.required&&!f[field.id])f[field.id]=field.placeholder.replace(/^Ex\. /,'');}
  const W=ctx.canvas.width,H=ctx.canvas.height;ctx.save();ctx.scale(W/1920,H/1080);
  const hasImage=!!img&&templates[template].image,hasPrice=['price','crossed','bundle','reduction'].includes(template);
- const inkBase=mix(bg,'#14222B',ote?.30:.63),light=mix(ac,'#FFFFFF',ote?.08:.2),priceInk=textColor(light);
+ const inkBase=sableLight?mix(bg,'#FFFFFF',.40):mix(bg,'#14222B',ote?.30:.63),light=mix(ac,'#FFFFFF',ote?.08:.2),priceInk=textColor(light);
+ const brandCandidate=ote?mix(bg,'#10151D',.16):sableLight?mix(ac,'#10151D',.38):mix(ac,'#FFFFFF',.53);
+ const brandInk=(ote||sableLight)&&textColor(brandCandidate)!=='#FFFFFF'?fg:brandCandidate;
  const layout=hasImage?{x:875,w:965,align:'left'}:{x:172,w:1576,align:'center'};
  const {x,w,align}=layout;
- const stage={x:62,y:83,w:746,h:808};
+ const stage=imageStage;
  const doLayer=name=>layer==='all'||layer===name;
  if(doLayer('backdrop')){
    // The colour picker remains the principal colour; shaded gradients create depth.
-   ctx.fillStyle=ote?gradient(ctx,'#FFFCF6',mix(bg,'#FFFFFF',.91)):gradient(ctx,mix(bg,'#17282B',.18),inkBase);
+   ctx.fillStyle=ote?gradient(ctx,'#FFFCF6',mix(bg,'#FFFFFF',.91)):gradient(ctx,sableLight?mix(bg,'#FFFFFF',.18):mix(bg,'#17282B',.18),inkBase);
    ctx.fillRect(0,0,1920,1080);
    if(ote){
      // Curved, colour-blocked paper-cut composition, sunny stage and playful accents.
@@ -160,11 +177,14 @@ function render(ctx,input,img=null,{placeholders=false,layer='all'}={}){
    ctx.fillStyle=ote?mix(bg,'#FFFFFF',.70):mix(bg,'#FFFFFF',.24);ctx.fillRect(76,932,1768,2);
  }
  if(doLayer('product')&&hasImage){
-   const iw=img.naturalWidth||img.width,ih=img.naturalHeight||img.height;
-   if(iw&&ih){
-     const crop=visibleBounds(ctx,img,iw,ih),cw=crop[2],ch=crop[3];
-     const scale=Math.min((stage.w-(ote?178:95))/cw,(stage.h-(ote?189:105))/ch);
-     ctx.drawImage(img,...crop,stage.x+(stage.w-cw*scale)/2,stage.y+(stage.h-ch*scale)/2,cw*scale,ch*scale);
+   const g=imageGeometry(ctx,input,img);
+   if(g){
+     ctx.save();
+     // Limit oversize/rotated images to the visual zone: text and prices stay safe.
+     ctx.beginPath();ctx.rect(stage.x,stage.y,stage.w,stage.h);ctx.clip();
+     ctx.translate(g.cx,g.cy);ctx.rotate(g.angle);
+     ctx.drawImage(img,...g.crop,-g.w/2,-g.h/2,g.w,g.h);
+     ctx.restore();
    }
  }
  if(doLayer('copy')){
@@ -174,10 +194,10 @@ function render(ctx,input,img=null,{placeholders=false,layer='all'}={}){
        // The hook is user-supplied, never a fabricated promotion or slogan.
        font(ctx,42,800);const pillW=Math.min(w,Math.max(260,ctx.measureText(f.hook).width+74)),pillX=align==='center'?x+(w-pillW)/2:x;
        round(ctx,pillX,top,pillW,70,ote?35:13,ote?bg:mix(bg,'#FFFFFF',.16));
-       block(ctx,f.hook,pillX+24,top+6,pillW-48,58,{size:40,min:24,color:ote?textColor(bg):fg,align:'center',v:'center',weight:800});
+       block(ctx,f.hook,pillX+24,top+6,pillW-48,58,{size:40,min:24,color:textColor(ote?bg:mix(bg,'#FFFFFF',.16)),align:'center',v:'center',weight:800});
        top+=91;
      }
-     if(f.brand){block(ctx,f.brand.toLocaleUpperCase('fr-FR'),x,top,w,76,{size:58,min:25,color:ote?mix(bg,'#10151D',.16):mix(ac,'#FFFFFF',.53),align,v:'center',weight:800});top+=82;}
+     if(f.brand){block(ctx,f.brand.toLocaleUpperCase('fr-FR'),x,top,w,76,{size:58,min:25,color:brandInk,align,v:'center',weight:800});top+=82;}
      // Large product copy occupies a predictable zone, independently of price length.
      block(ctx,f.product,x,top,w,466-top,{size:hasImage?93:122,min:31,color:fg,align,v:'center',weight:800,line:1.04});
      if(template==='reduction'&&f.message)block(ctx,f.message,x,802,w,108,{size:46,min:23,color:fg,align,v:'center',weight:500});
@@ -190,7 +210,7 @@ function render(ctx,input,img=null,{placeholders=false,layer='all'}={}){
        let y=315;
        for(let n=1;n<=2;n++){
          round(ctx,x,y+12,10,220,5,ote?ac:light);
-         block(ctx,f['section'+n],x+34,y,w-34,84,{size:56,min:27,color:ote?mix(bg,'#10151D',.16):mix(ac,'#FFFFFF',.5),weight:800});
+         block(ctx,f['section'+n],x+34,y,w-34,84,{size:56,min:27,color:brandInk,weight:800});
          block(ctx,f['message'+n],x+34,y+89,w-34,172,{size:42,min:25,color:fg,weight:400});
          y+=287;
        }
@@ -206,7 +226,7 @@ function render(ctx,input,img=null,{placeholders=false,layer='all'}={}){
    }else{
      const heading=template==='productMessage'?f.product:f.title;
      let top=135;
-     if(template==='productMessage'&&f.brand){block(ctx,f.brand.toLocaleUpperCase('fr-FR'),x,top,w,80,{size:56,min:26,color:ote?mix(bg,'#10151D',.16):mix(ac,'#FFFFFF',.53),align,v:'center',weight:800});top+=86;}
+     if(template==='productMessage'&&f.brand){block(ctx,f.brand.toLocaleUpperCase('fr-FR'),x,top,w,80,{size:56,min:26,color:brandInk,align,v:'center',weight:800});top+=86;}
      block(ctx,heading,x,top,w,474-top,{size:hasImage?98:137,min:36,color:fg,align,v:'center',weight:900,line:1.04});
      round(ctx,align==='center'?x+(w-142)/2:x,492,142,10,5,ac);
      block(ctx,f.message,x,537,w,355,{size:hasImage?57:70,min:27,color:fg,align,v:'center',weight:400});
@@ -222,7 +242,7 @@ function render(ctx,input,img=null,{placeholders=false,layer='all'}={}){
    if(template==='crossed'){
      const oldW=Math.min(boxW*.7,410),ox=bx+(boxW-oldW)/2;
      round(ctx,ox,by+25,oldW,85,42,mix(light,'#FFFFFF',.32));
-     drawOldPrice(ctx,f.oldPrice,ox,by+25,oldW,85,priceInk);
+     drawOldPrice(ctx,f.oldPrice,ox,by+25,oldW,85,textColor(mix(light,'#FFFFFF',.32)));
      priceGlyph(ctx,f.price,bx+20,by+108,boxW-40,boxH-128,priceInk);
    }else if(template==='bundle'){
      const divider=bx+boxW*.60;
@@ -254,5 +274,5 @@ function mountAnimated(container,input,img=null,{width=1920,height=1080,placehol
  }
  container.replaceChildren(root);return root;
 }
-globalThis.SableAd={themes,templates,defaults,sanitize,render,upgradePalette,mountAnimated};
+globalThis.SableAd={themes,templates,defaults,sanitize,render,upgradePalette,mountAnimated,normalizeImageTransform,imageGeometry};
 })();

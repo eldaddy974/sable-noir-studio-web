@@ -4,21 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sable Noir Studio</title>
-  <link rel="stylesheet" href="styles.css?v=1.0.7">
-  <link rel="stylesheet" href="visual-group.css?v=1.0.7">
-  <link rel="stylesheet" href="ad-motion.css?v=1.0.7">
-  <script defer src="label-pdf.js?v=1.0.7"></script>
-  <script defer src="ad-render.js?v=1.0.7"></script>
-  <script defer src="print-render.js?v=1.0.7"></script>
-  <script defer src="app.js?v=1.0.7"></script>
-  <script defer src="ad-editor.js?v=1.0.7"></script>
-  <script defer src="print-studio.js?v=1.0.7"></script>
-  <script defer src="packshot.js?v=1.0.7"></script>
-  <script defer src="ppt-legacy.js?v=1.0.7"></script>
-  <script defer src="visual-group.js?v=1.0.7"></script>
-  <script defer src="product-finder.js?v=1.0.7"></script>
-  <script defer src="pptx-draft.js?v=1.0.7"></script>
-  <script defer src="ote-batch.js?v=1.0.7"></script>
+  <link rel="stylesheet" href="styles.css?v=1.0.8">
+  <link rel="stylesheet" href="visual-group.css?v=1.0.8">
+  <link rel="stylesheet" href="ad-motion.css?v=1.0.8">
+  <link rel="stylesheet" href="ad-controls.css?v=1.0.8">
+  <script defer src="label-pdf.js?v=1.0.8"></script>
+  <script defer src="ad-render.js?v=1.0.8"></script>
+  <script defer src="ad-controls.js?v=1.0.8"></script>
+  <script defer src="print-render.js?v=1.0.8"></script>
+  <script defer src="app.js?v=1.0.8"></script>
+  <script defer src="ad-editor.js?v=1.0.8"></script>
+  <script defer src="print-studio.js?v=1.0.8"></script>
+  <script defer src="packshot.js?v=1.0.8"></script>
+  <script defer src="ppt-legacy.js?v=1.0.8"></script>
+  <script defer src="visual-group.js?v=1.0.8"></script>
+  <script defer src="product-finder.js?v=1.0.8"></script>
+  <script defer src="pptx-draft.js?v=1.0.8"></script>
+  <script defer src="ote-batch.js?v=1.0.8"></script>
 <style id="print-page-style"></style>
 </head>
 <body>
@@ -124,6 +126,7 @@
           <div class="ad-preview-column">
             <section class="panel ad-preview-panel"><div class="panel-head"><div><h2>Aperçu en direct</h2><p>Format écran Full HD · 1920 × 1080</p></div><button class="btn secondary" type="button" id="ad-toggle-motion" aria-pressed="false">▶ Aperçu animé</button></div>
               <div class="ad-canvas-wrap"><canvas id="ad-preview" width="1920" height="1080" aria-label="Aperçu de la publicité"></canvas><div id="ad-motion-preview" hidden></div></div>
+              <div id="ad-visual-tuning" class="ad-visual-tuning" hidden></div>
               <div class="print-note"><strong>Personnalisation</strong><span>Sur écran, les éléments s’animent légèrement. Les étiquettes et les exports restent fixes.</span></div>
             </section>
             <section class="panel ad-schedule server-nav">
