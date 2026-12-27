@@ -23,7 +23,7 @@ async function next(){const list=eligible();const key=keyFor(list);if(key!==acti
   if(c.kind==='slide'){
     let picture=null;const m=config.media.find(x=>x.id===c.mediaId);
     if(m){try{const source=await mediaURL(m);if(token!==myToken){if(source.blob)URL.revokeObjectURL(source.url);return;}if(source.blob)currentUrl=source.url;picture=new Image();picture.crossOrigin='anonymous';picture.src=source.url;await picture.decode();}catch{picture=null;}}
-    if(token!==myToken)return;const canvas=document.createElement('canvas');canvas.width=1920;canvas.height=1080;globalThis.SableAd.render(canvas.getContext('2d'),c,picture);stage.append(canvas);timer=setTimeout(advance,c.duration*1000);return;
+    if(token!==myToken)return;globalThis.SableAd.mountAnimated(stage,c,picture);timer=setTimeout(advance,c.duration*1000);return;
   }
   if(c.kind==='message'){const box=document.createElement('div');box.className='message-slide';box.style.background=c.bg;box.style.color=contrast(c.bg);const h=document.createElement('h1');h.textContent=c.title||c.name;const p=document.createElement('p');p.textContent=c.message||'';box.append(h,p);stage.append(box);timer=setTimeout(advance,c.duration*1000);return;}
   const m=config.media.find(x=>x.id===c.mediaId);if(!m){timer=setTimeout(advance,1000);return;}

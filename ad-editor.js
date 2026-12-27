@@ -16,12 +16,18 @@ async function resolveImage(source){if(!source)return null;if(source===imageCach
  const pending=img.decode().then(()=>{if(imageCacheSource===source)imageCache=img;return img;}).catch(err=>{if(imageCacheSource===source){imagePromise=null;imageCache=null;}throw err;});
  imagePromise=pending;return pending;
 }
+let motionEnabled=false;
+function paintPreview(ctx,img){
+ A.render(ctx,draft,img,{placeholders:true});
+ if(motionEnabled)A.mountAnimated($('ad-motion-preview'),draft,img,{width:960,height:540,placeholders:true});
+}
 function drawPreview(){
  const canvas=$('ad-preview'),ctx=canvas?.getContext?.('2d');if(!ctx)return;
  const source=imageSource(),g=++generation;
- A.render(ctx,draft,source===imageCacheSource?imageCache:null,{placeholders:true});
- if(source&&!(source===imageCacheSource&&imageCache))resolveImage(source).then(img=>{if(g===generation)A.render(ctx,draft,img,{placeholders:true});}).catch(()=>{if(g===generation)$('ad-image-name').textContent='Ce visuel ne peut pas être chargé.';});
+ paintPreview(ctx,source===imageCacheSource?imageCache:null);
+ if(source&&!(source===imageCacheSource&&imageCache))resolveImage(source).then(img=>{if(g===generation)paintPreview(ctx,img);}).catch(()=>{if(g===generation)$('ad-image-name').textContent='Ce visuel ne peut pas être chargé.';});
 }
+$('ad-toggle-motion').onclick=()=>{motionEnabled=!motionEnabled;$('ad-preview').hidden=motionEnabled;$('ad-motion-preview').hidden=!motionEnabled;$('ad-toggle-motion').setAttribute?.('aria-pressed',String(motionEnabled));$('ad-toggle-motion').textContent=motionEnabled?'■ Aperçu fixe':'▶ Aperçu animé';if(motionEnabled)drawPreview();else $('ad-motion-preview').replaceChildren();};
 function refreshMedia(){const images=state.media.filter(x=>x.type.startsWith('image/'));$('ad-media').innerHTML='<option value="">Aucun visuel</option>'+images.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
  $('ad-media').value=images.some(x=>x.id===draft.mediaId)?draft.mediaId:'';
  $('ad-image-name').textContent=localImageName?localImageName+' — visuel de cette session':(images.find(x=>x.id===draft.mediaId)?.name||'');
