@@ -1,10 +1,10 @@
 'use strict';
 const stage=document.getElementById('stage');
 const preview=new URLSearchParams(location.search).get('preview')==='1',cloud=globalThis.StudioCloud;
-document.getElementById('preview-badge').hidden=!preview;
 const timezone='Indian/Reunion',CACHE=cloud?'sable-noir-cloud-media-v1':'sable-noir-media-v1',STATE=cloud?'sable-noir-cloud-player-publication-v1':'sable-noir-publication-v1';
 const toolbar=document.getElementById('preview-toolbar'),counter=document.getElementById('preview-counter'),previous=document.getElementById('preview-previous'),following=document.getElementById('preview-next'),pause=document.getElementById('preview-pause');
 if(toolbar)toolbar.hidden=!preview;
+if(preview)document.body?.classList.add('preview-mode');
 const TRANSITION_MS=500;
 let shownFrame=null,outgoingFrame=null,transitionTimer=null;
 let config=null,activeKey='',position=0,token=0,timer=null,currentUrl=null,updating=false,displayState='waiting',lastMessage='',warming=false,paused=false,playingIndex=-1,advanceCurrent=null,currentDuration=8000,videoCurrent=null;
@@ -49,7 +49,26 @@ function cleanup(clear=true){
  settleTransition();
  if(clear){discardFrame(shownFrame);shownFrame=null;stage.replaceChildren();}
 }
-function fullscreen(){document.documentElement.requestFullscreen?.().catch(()=>{});}
+// The stage size is independent of the dock; fit the 16:9 frame into the
+// remaining space, including older browsers that lack container-query units.
+function fitStage(){
+ const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;
+ const fw=Math.min(w,h*16/9),fh=fw*9/16;
+ stage.style.setProperty?.('--frame-width',fw+'px');stage.style.setProperty?.('--frame-height',fh+'px');
+}
+function setPreviewControls(visible){
+ if(!preview||!toolbar)return;
+ toolbar.hidden=!visible;document.body?.classList.toggle('preview-clean',!visible);
+ stage.tabIndex=visible?-1:0;
+ stage.setAttribute('aria-label',visible?'Aperçu de la diffusion':'Aperçu sans commandes. Cliquez ou appuyez sur Entrée pour réafficher les commandes.');
+ if(!visible)stage.focus?.({preventScroll:true});
+ fitStage();
+}
+function fullscreen(){
+ if(preview)setPreviewControls(false);
+ // Keep the clean preview even when the browser does not support fullscreen.
+ if(!document.fullscreenElement){try{document.documentElement.requestFullscreen?.()?.catch?.(()=>{});}catch{}}
+}
 function readyMessage(message){cleanup();displayState='waiting';lastMessage=message;const box=document.createElement('div');box.className='waiting';const strong=document.createElement('strong');strong.textContent='Sable Noir Studio';const span=document.createElement('span');span.textContent=message;if(!preview){const button=document.createElement('button');button.textContent='Plein écran';button.onclick=fullscreen;box.append(strong,span,button);}else box.append(strong,span);stage.append(box);}
 function waiting(message){if(displayState!=='waiting'||lastMessage!==message)readyMessage(message);}
 function black(){cleanup();displayState='black';}
@@ -125,7 +144,14 @@ if(!preview&&'serviceWorker' in navigator){navigator.serviceWorker.register(clou
 if(!preview){try{const saved=JSON.parse(localStorage.getItem(STATE)||'null');if(validConfig(saved))config=saved;}catch{}}
 document.getElementById('fullscreen')?.addEventListener('click',fullscreen);
 document.getElementById('preview-fullscreen')?.addEventListener('click',fullscreen);
+fitStage();
+if(typeof ResizeObserver!=='undefined')new ResizeObserver(fitStage).observe(stage);
+window.addEventListener?.('resize',fitStage);
 if(preview){
+ setPreviewControls(true);
+ stage.addEventListener('click',()=>{if(toolbar?.hidden)setPreviewControls(true);});
+ stage.addEventListener('keydown',e=>{if(toolbar?.hidden&&['Enter',' ','Escape'].includes(e.key)){e.preventDefault();setPreviewControls(true);}});
+ document.addEventListener?.('fullscreenchange',()=>{if(!document.fullscreenElement)setPreviewControls(true);});
  previous?.addEventListener('click',()=>{if(!eligible().length)return;position=playingIndex-1;next();});
  following?.addEventListener('click',()=>{if(!eligible().length)return;next();});
  pause?.addEventListener('click',()=>{paused=!paused;stage.classList.toggle('preview-paused',paused);syncToolbar();if(paused){settleTransition();clearTimeout(timer);videoCurrent?.pause();}else{if(videoCurrent)videoCurrent.play().catch(()=>{});if(advanceCurrent)schedule(advanceCurrent,currentDuration);}});
