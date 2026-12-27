@@ -49,6 +49,56 @@ function projectedShadow(data,w,left,top,cw,ch,pad){
  return {alpha:mask,width,height};
 }
 const canvasBlob=c=>new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('Impossible de créer le PNG.')),'image/png'));
+const nativeFormats=new Set(['image/png','image/jpeg','image/webp','image/gif']);
+const formatLabels={'image/png':'PNG','image/jpeg':'JPEG','image/webp':'WebP','image/gif':'GIF','image/avif':'AVIF','image/bmp':'BMP','image/x-icon':'ICO','image/tiff':'TIFF','image/heic':'HEIC','image/heif':'HEIF','image/svg+xml':'SVG'};
+function detectImageType(bytes){
+ const match=(offset,...values)=>values.every((v,i)=>bytes[offset+i]===v);
+ const ascii=(offset,n)=>Array.from(bytes.subarray(offset,offset+n),v=>String.fromCharCode(v)).join('');
+ if(match(0,137,80,78,71,13,10,26,10))return 'image/png';
+ if(match(0,255,216,255))return 'image/jpeg';
+ if(ascii(0,6)==='GIF87a'||ascii(0,6)==='GIF89a')return 'image/gif';
+ if(ascii(0,4)==='RIFF'&&ascii(8,4)==='WEBP')return 'image/webp';
+ if(ascii(0,2)==='BM')return 'image/bmp';
+ if(match(0,0,0,1,0)||match(0,0,0,2,0))return 'image/x-icon';
+ if(match(0,73,73,42,0)||match(0,77,77,0,42)||match(0,73,73,43,0)||match(0,77,77,0,43))return 'image/tiff';
+ if(ascii(4,4)==='ftyp'){
+  const brands=[];for(let i=8;i+4<=Math.min(bytes.length,64);i+=4)if(i!==12)brands.push(ascii(i,4));
+  if(brands.some(b=>['avif','avis'].includes(b)))return 'image/avif';
+  if(brands.some(b=>['heic','heix','hevc','hevx','heim','heis'].includes(b)))return 'image/heic';
+  if(brands.some(b=>['mif1','msf1','heif'].includes(b)))return 'image/heif';
+ }
+ const text=new TextDecoder().decode(bytes).replace(/^\uFEFF/,'').trimStart();
+ if(/^(?:<\?xml[\s\S]*?\?>\s*|<!--[\s\S]*?-->\s*)*<svg(?:\s|>)/i.test(text))return 'image/svg+xml';
+ return '';
+}
+async function normalizeImage(input){
+ if(!input||typeof input.arrayBuffer!=='function'||!input.size)throw Error('Choisissez un fichier image valide.');
+ if(input.size>30*1024*1024)throw Error('L’image doit faire moins de 30 Mo.');
+ const sniffed=detectImageType(new Uint8Array(await input.slice(0,4096).arrayBuffer()));
+ const supplied=String(input.type||'').toLowerCase().split(';')[0];
+ let type=sniffed||(/^image\/[a-z0-9.+-]+$/.test(supplied)?supplied:'');
+ if(type==='image/jpg'||type==='image/pjpeg')type='image/jpeg';
+ if(type==='image/x-ms-bmp')type='image/bmp';
+ if(type==='image/vnd.microsoft.icon')type='image/x-icon';
+ if(!type)throw Error('Ce fichier ne semble pas être une image. Copiez l’image elle-même, pas son adresse.');
+ // SVG is parsed as inert XML and only its rasterised pixels may leave this browser.
+ if(type==='image/svg+xml'){
+  if(input.size>4*1024*1024)throw Error('Le fichier SVG est trop volumineux.');
+  const raw=await input.text();
+  if(/<!DOCTYPE|<!ENTITY/i.test(raw)||typeof DOMParser==='undefined')throw Error('Ce SVG ne peut pas être importé en toute sécurité.');
+  const doc=new DOMParser().parseFromString(raw,'image/svg+xml');
+  if(doc.documentElement?.localName!=='svg'||doc.documentElement?.namespaceURI!=='http://www.w3.org/2000/svg'||doc.getElementsByTagName('parsererror').length)throw Error('Le fichier SVG est invalide.');
+ }
+ const format=formatLabels[type]||type.replace('image/','').toUpperCase();
+ const typed=input.type===type?input:new Blob([input],{type}),url=URL.createObjectURL(typed),im=new Image();im.src=url;
+ try{
+  try{await im.decode();}catch{throw Error('Le format '+format+' ne peut pas être lu par ce navigateur. Enregistrez-le en PNG ou JPEG puis réessayez.');}
+  const iw=im.naturalWidth,ih=im.naturalHeight;if(!iw||!ih||iw>20000||ih>20000||iw*ih>50000000)throw Error('Dimensions de l’image invalides ou trop grandes. Réduisez-la puis réessayez.');
+  if(nativeFormats.has(type)&&sniffed===type)return {blob:typed,format,converted:false};
+  const ratio=Math.min(1,2000/Math.max(iw,ih)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(iw*ratio));c.height=Math.max(1,Math.round(ih*ratio));const ctx=c.getContext('2d');ctx.drawImage(im,0,0,c.width,c.height);
+  return {blob:await canvasBlob(c),format,converted:true};
+ }finally{URL.revokeObjectURL(url);}
+}
 async function processBlob(blob,options={}){
  const url=URL.createObjectURL(blob),im=new Image();im.src=url;
  try{await im.decode();const scale=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.max(1,Math.round(im.naturalWidth*scale)),h=Math.max(1,Math.round(im.naturalHeight*scale)),c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(im,0,0,w,h);const id=ctx.getImageData(0,0,w,h),result=cutoutPixels(id.data,w,h,options);
@@ -70,5 +120,5 @@ async function processBlob(blob,options={}){
  return {blob:await canvasBlob(trim),kind:result.kind,shadowAdded,reason:(result.kind==='cutout'?'Fond détouré':'Photo transparente')+' · PNG transparent'+(shadowAdded?' avec ombre portée':'')+'. Vérifiez le produit et ses contours.'};
  }finally{URL.revokeObjectURL(url);}
 }
-globalThis.SablePackshot={cutoutPixels,processBlob,projectedShadow};
+globalThis.SablePackshot={cutoutPixels,processBlob,projectedShadow,detectImageType,normalizeImage};
 })();

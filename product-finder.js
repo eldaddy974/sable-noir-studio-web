@@ -8,7 +8,7 @@ function contextFields(prefix,target){return prefix==='label'?{name:target.name,
 function dateDisplay(d){return d&&Number.isFinite(Date.parse(d))?new Date(d).toLocaleDateString('fr-FR'):'Date photo non renseignée';}
 function message(w,value){w.status.textContent=value;}
 function resetResult(w){
- w.generation++;w.candidates=[];if(w.recut)w.recut.disabled=w.sample.disabled=false;if(w.infoResults)w.infoResults.replaceChildren();w.samplePoint=null;w.sampling=false;w.image.classList.remove('select-background');if(w.tolerance){w.tolerance.value='36';w.toleranceValue.textContent='36';}w.selected=null;w.original=null;w.processed=null;w.results.innerHTML='';w.preview.hidden=true;w.originalToggle.checked=false;
+ w.generation++;w.candidates=[];if(w.recut)w.recut.disabled=w.sample.disabled=false;if(w.infoResults)w.infoResults.replaceChildren();w.samplePoint=null;w.sampling=false;w.image.classList.remove('select-background');if(w.tolerance){w.tolerance.value='36';w.toleranceValue.textContent='36';}w.selected=null;w.original=null;w.processed=null;w.results.innerHTML='';w.gallery.hidden=true;w.count.textContent='';w.preview.hidden=true;w.originalToggle.checked=false;
  if(w.objectURL){URL.revokeObjectURL(w.objectURL);w.objectURL='';}w.image.removeAttribute('src');
 }
 function sync(prefix){
@@ -28,8 +28,20 @@ function useProduct(prefix,target,c,media){
  }else globalThis.AdEditor.applyProduct(target,c,media);
 }
 function remove(prefix){const target=context(prefix);if(prefix==='label'){target.mediaId=null;target.photoCredit='';persistLabels();readSelected();}else globalThis.AdEditor.removeProductImage();sync(prefix);}
+function thumbnailFor(c){
+ if(c.mediaId&&c.source==='local')return c.previewURL||'';
+ try{const u=new URL(c.thumbnailURL);if(u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&/^(?:images|static)\.(?:openbeautyfacts|openfoodfacts)\.org$/.test(u.hostname))return u.href;}catch{}
+ return '';
+}
 function makeResults(w,found){
- w.results.innerHTML=found.map((c,i)=>'<button type="button" class="product-result" data-result="'+i+'"><span class="product-result-text"><strong>'+esc([c.brand,c.name].filter(Boolean).join(' · ')||'Photo du produit')+'</strong><small>'+esc(c.provider)+' · '+esc(dateDisplay(c.date))+(c.quantityText?' · '+esc(c.quantityText):'')+(c.savedAt&&!c.date?' · Ajout au Studio : '+esc(dateDisplay(c.savedAt)):'')+'</small><small>'+esc(c.manufacturer?'Photo fabricant (origine indiquée par l’équipe)':c.professional?'Catalogue professionnel — vérifier le conditionnement':c.source==='local'?'Visuel déjà enregistré':'Photo communautaire, non officielle')+'</small></span><span class="product-result-action">Voir</span></button>').join('');
+ w.gallery.hidden=!found.length;w.count.textContent=found.length+' visuel'+(found.length===1?'':'s');
+ w.results.innerHTML=found.map((c,i)=>{
+  const photo=thumbnailFor(c),title=[c.brand,c.name].filter(Boolean).join(' · ')||'Photo du produit';
+  const thumbnail='<span class="product-thumb">'+(photo?'<img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+esc(photo)+'" alt="" data-gallery-thumb><small hidden>Aperçu indisponible</small>':'<small>Aperçu au clic</small>')+'</span>';
+  const origin=c.manufacturer?'Photo fabricant (origine indiquée)':c.professional?'Catalogue professionnel':c.source==='local'?'Visuel déjà enregistré':'Photo communautaire';
+  return '<button type="button" class="product-result" aria-pressed="false" data-result="'+i+'">'+thumbnail+'<span class="product-result-text"><strong>'+esc(title)+'</strong><small>'+esc(c.provider||'Catalogue')+(c.quantityText?' · '+esc(c.quantityText):'')+'</small><small>'+esc(dateDisplay(c.date))+' · '+esc(origin)+'</small></span><span class="product-result-action">Choisir</span></button>';
+ }).join('');
+ w.results.querySelectorAll('[data-gallery-thumb]').forEach(img=>img.onerror=()=>{img.hidden=true;if(img.nextElementSibling)img.nextElementSibling.hidden=false;});
  w.results.querySelectorAll('[data-result]').forEach(b=>b.onclick=()=>select(w,Number(b.dataset.result)));
 }
 function applyIdentity(w,c){
@@ -76,7 +88,7 @@ async function search(w,force=false,mode='code'){
   w.candidates=result.candidates||[];makeResults(w,w.candidates);
   const notices=[];if(result.unavailable?.length)notices.push('Sources indisponibles : '+result.unavailable.join(', ')+'.');
   if(w.candidates.length){notices.unshift(w.candidates.length+' visuel(s) trouvé(s). Sources fabricant / professionnelles en priorité quand disponibles ; vérifiez la date et le conditionnement.');message(w,notices.join(' '));}
-  else message(w,['Aucune photo trouvée dans les catalogues. Cliquez sur « Rechercher sur Google Images » pour élargir la recherche, puis importez ou collez une photo.',...notices].join(' '));
+  else message(w,['Aucune photo trouvée dans les catalogues. Utilisez « Rechercher aussi sur Google Images » (nouvel onglet), puis copiez la photo elle-même ou importez son fichier.',...notices].join(' '));
  }catch(e){if(g===w.generation)message(w,e.message+' Vous pouvez rechercher sur Google Images puis importer une photo.');}
  finally{w.search.disabled=w.textSearch.disabled=w.retry.disabled=false;}
 }
@@ -85,7 +97,7 @@ function showPreview(w){
  const useOriginal=w.originalToggle.checked||!w.processed||w.processed.kind==='original',blob=useOriginal?w.original:w.processed.blob;
  if(w.objectURL)URL.revokeObjectURL(w.objectURL);w.objectURL=URL.createObjectURL(blob);
  w.image.src=w.objectURL;w.preview.hidden=false;w.title.textContent=[w.selected.brand,w.selected.name].filter(Boolean).join(' · ')||'Photo du produit';
- w.details.textContent=w.selected.provider+' · '+dateDisplay(w.selected.date)+(w.selected.quantityText?' · '+w.selected.quantityText:'')+(w.selected.credit?' · '+w.selected.credit:'');
+ w.details.textContent=w.selected.provider+' · '+dateDisplay(w.selected.date)+(w.selected.quantityText?' · '+w.selected.quantityText:'')+(w.selected.credit?' · '+w.selected.credit:'')+(w.selected.importFormat?' · '+w.selected.importFormat+' converti en PNG':'');
  w.sourceLink.hidden=!w.selected.sourcePage;if(w.selected.sourcePage)w.sourceLink.href=w.selected.sourcePage;
  w.cutoutStatus.textContent=useOriginal?'Image originale.':w.processed.reason;
  if(w.processed?.kind==='original')w.cutoutStatus.textContent=w.processed.reason;
@@ -105,19 +117,38 @@ async function previewBlob(w,c,blob,g){
 }
 async function select(w,index){
  const c=w.candidates[index];if(!c)return;
- const g=++w.generation;w.preview.hidden=true;w.sampling=false;w.use.disabled=true;message(w,'Téléchargement et détourage du visuel…');
+ const g=++w.generation;w.preview.hidden=true;w.sampling=false;w.use.disabled=true;w.results.querySelectorAll('[data-result]').forEach(b=>{const selected=Number(b.dataset.result)===index;b.setAttribute('aria-pressed',String(selected));b.classList.toggle('selected',selected);});message(w,'Téléchargement et détourage du visuel…');
  try{
   const url=c.mediaId?mediaUrl(c.mediaId):'/api/product-image?'+new URLSearchParams({code:c.code,source:c.source,key:c.key});
   const response=await StudioCloud.request(url);if(!response.ok)throw Error('Le téléchargement de cette photo a échoué. Essayez un autre visuel.');
-  const blob=await response.blob();if(!/^image\/(png|jpeg|webp|gif)$/.test(blob.type)||blob.size>30*1024*1024)throw Error('Format d’image non pris en charge.');
-  if(g!==w.generation)return;await previewBlob(w,c,blob,g);
+  const normalized=await S.normalizeImage(await response.blob());if(g!==w.generation)return;
+  await previewBlob(w,{...c,importFormat:normalized.converted?normalized.format:''},normalized.blob,g);if(g===w.generation)w.preview.scrollIntoView?.({behavior:'smooth',block:'start'});
  }catch(e){if(g===w.generation)message(w,e.message);}
 }
 async function importFile(w,file){
- if(!file)return;let code='';if(w.lastSearchMode!=='text'&&w.code.value.trim())try{code=codeValue(w.code.value);}catch(e){message(w,e.message+' Corrigez le code ou laissez-le vide pour importer sans EAN.');return;}
- if(!['image/png','image/jpeg','image/webp','image/gif'].includes(file.type)||file.size>30*1024*1024){message(w,'Sélectionnez une image PNG, JPEG, WebP ou GIF de moins de 30 Mo.');return;}
- resetResult(w);const fields=contextFields(w.prefix,w.target);const g=w.generation,c={code,...fields,name:fields.name||(!code?nameQuery(w):''),source:'manual',provider:'Photo importée',date:null,credit:'',license:'',sourcePage:'',quantityText:''};
- message(w,'Analyse et détourage de la photo…');await previewBlob(w,c,file,g);
+ if(!file)return;let code='';if(w.lastSearchMode!=='text'&&w.code.value.trim())try{code=codeValue(w.code.value);}catch{} // Importing an image never requires a barcode.
+ resetResult(w);const fields=contextFields(w.prefix,w.target),target=w.target,g=w.generation;
+ const c={code,...fields,name:fields.name||(!code?nameQuery(w):''),source:'manual',provider:'Photo importée',date:null,credit:'',license:'',sourcePage:'',quantityText:''};
+ message(w,'Lecture de l’image et conversion si nécessaire…');
+ try{const normalized=await S.normalizeImage(file);if(g!==w.generation||w.target!==target)return;
+  c.importFormat=normalized.converted?normalized.format:'';await previewBlob(w,c,normalized.blob,g);if(g===w.generation)w.preview.scrollIntoView?.({behavior:'smooth',block:'start'});
+ }catch(e){if(g===w.generation)message(w,e.message);}
+}
+function imageTransfer(transfer){
+ const files=[...(transfer?.files||[])];const f=files.find(x=>x.type.startsWith('image/')||/\.(?:png|jpe?g|jfif|gif|webp|avif|bmp|svg|tiff?|heic|heif|ico)$/i.test(x.name||''))||files[0];
+ if(f)return f;
+ for(const item of Array.from(transfer?.items||[]))if(item.kind==='file'){const file=item.getAsFile?.();if(file)return file;}
+ return null;
+}
+async function pasteImage(w){
+ const target=w.target,g=w.generation;w.drop.focus?.();
+ try{
+  if(!globalThis.navigator?.clipboard?.read)throw Error('Clipboard unavailable');
+  const items=await navigator.clipboard.read();
+  if(g!==w.generation||target!==w.target)return;
+  for(const item of items){const type=item.types.find(t=>t.startsWith('image/'));if(type){const blob=await item.getType(type);if(g===w.generation&&target===w.target)await importFile(w,blob);return;}}
+  message(w,'Aucune image dans le presse-papiers. Dans Google Images, choisissez « Copier l’image », puis collez-la ici.');
+ }catch{if(g===w.generation&&target===w.target)message(w,'Collez l’image ici (Ctrl+V ou collage tactile), ou choisissez le fichier enregistré.');}
 }
 async function save(w){
  if(!w.selected||!w.original||w.use.disabled)return;
@@ -169,7 +200,7 @@ function setupGroup(w){
  <div id="${p}-group-quantity-wrap" hidden><label for="${p}-group-quantity">Nombre d’exemplaires du produit</label><input id="${p}-group-quantity" type="number" min="2" max="12" step="1" value="2"></div>
  <label for="${p}-group-title">Nom de la gamme ou du lot <span>facultatif</span></label><input id="${p}-group-title" maxlength="100" placeholder="Ex. Gamme solaire, lot découverte">
  <p class="helper">Recherchez chaque produit par son code ou son nom, puis cliquez sur « Ajouter au montage ». Vous pouvez aussi importer des images sans code.</p>
- <div class="product-import-row"><label class="btn secondary" for="${p}-group-file">Ajouter des images</label><input id="${p}-group-file" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden><label class="btn secondary" for="${p}-group-pptx">Importer PowerPoint</label><input id="${p}-group-pptx" type="file" accept=".ppt,.pptx,.pptm,.pps,.ppsx,.ppsm,.pot,.potx,.potm" hidden></div>
+ <div class="product-import-row"><label class="btn secondary" for="${p}-group-file">Ajouter des images</label><input id="${p}-group-file" type="file" accept="image/*,.jfif,.avif,.bmp,.svg,.tif,.tiff,.heic,.heif,.ico" multiple hidden><label class="btn secondary" for="${p}-group-pptx">Importer PowerPoint</label><input id="${p}-group-pptx" type="file" accept=".ppt,.pptx,.pptm,.pps,.ppsx,.ppsm,.pot,.potx,.potm" hidden></div>
  <div id="${p}-group-pptx-picker" class="pptx-picker"></div><div id="${p}-group-list" class="montage-list"></div>
  <button type="button" class="btn secondary wide" id="${p}-group-make">Générer le montage</button>
  <div id="${p}-group-preview" class="product-preview" hidden><div class="packshot-checker"><img id="${p}-group-image" alt="Aperçu du montage"></div><button type="button" class="btn primary wide" id="${p}-group-save" disabled>Utiliser ce montage</button></div>
@@ -178,7 +209,7 @@ function setupGroup(w){
  const add=document.createElement('button');add.type='button';add.className='btn secondary wide';add.textContent='Ajouter au montage';w.preview.appendChild(add);
  add.onclick=()=>{if(!w.selected||!w.original)return;const original=w.originalToggle.checked||!w.processed||w.processed.kind==='original';const c=w.selected,credit=c.credit?(c.credit+(!original&&w.processed.kind==='cutout'?' · photo détourée':'')):'';try{addGroupItem(w,original?w.original:w.processed.blob,[c.brand,c.name].filter(Boolean).join(' · ')||'Produit',credit,c.sourcePage);}catch(e){g.message.textContent=e.message;g.panel.open=true;}};
  g.mode.onchange=g.quantity.oninput=()=>{g.generation++;clearGroupPreview(w);renderGroup(w);};
- g.file.onchange=async e=>{const files=[...e.target.files];e.target.value='';const target=w.target;for(const f of files){try{if(w.target!==target)return;if(!/^image\/(png|jpeg|webp|gif)$/.test(f.type)||f.size>30*1024*1024)throw Error('Image non prise en charge.');const result=await S.processBlob(f);if(w.target!==target)return;addGroupItem(w,result.blob,f.name.replace(/\.[^.]+$/,''));}catch(err){g.message.textContent=err.message;break;}}};
+ g.file.onchange=async e=>{const files=[...e.target.files];e.target.value='';const target=w.target;for(const f of files){try{if(w.target!==target)return;const normalized=await S.normalizeImage(f);const result=await S.processBlob(normalized.blob);if(w.target!==target)return;addGroupItem(w,result.blob,f.name.replace(/\.[^.]+$/,''));}catch(err){g.message.textContent=err.message;break;}}};
  g.pptxFile.onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;const target=w.target,gen=++g.generation;g.releasePptx?.();g.picker.replaceChildren();g.message.textContent='Lecture locale des images du PowerPoint…';
   try{const images=await globalThis.SableVisualGroup.readPptx(file);if(w.target!==target||gen!==g.generation)return;g.pptx=images;
    const title=document.createElement('label');title.textContent='Images trouvées dans le PowerPoint ('+images.length+')';const select=document.createElement('select');select.setAttribute('aria-label','Image du PowerPoint');images.forEach((a,i)=>{const o=document.createElement('option');o.value=String(i);o.textContent=(a.slides.length?'Diapo '+a.slides.map(s=>s.slide).join(', ')+' — ':'')+a.name;select.append(o);});
@@ -192,11 +223,16 @@ function setupGroup(w){
 function setup(prefix){
  const root=$(prefix+'-product-finder');if(!root)return;
  const w={prefix,root,generation:0,target:null,candidates:[],objectURL:'',samplePoint:null};
- for(const [key,id] of Object.entries({code:'product-code',query:'product-query',textSearch:'product-text-search',web:'product-web',search:'product-search',retry:'product-retry',info:'product-info',infoResults:'product-info-results',tolerance:'product-tolerance',toleranceValue:'product-tolerance-value',recut:'product-recut',sample:'product-sample',provenance:'product-provenance',sourceURL:'product-source-url',manufacturer:'product-manufacturer',photoDate:'product-date',status:'product-status',results:'product-results',preview:'product-preview',image:'product-photo',title:'product-title',details:'product-details',sourceLink:'product-source',cutoutStatus:'product-cutout',originalToggle:'product-original',use:'product-use',file:'product-file',attached:'product-attached',attachedText:'product-attached-text',remove:'product-remove'}))w[key]=$(prefix+'-'+id);
- widgets[prefix]=w;setupGroup(w);root.addEventListener('paste',e=>{const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith('image/'));if(f){e.preventDefault();importFile(w,f);}});w.search.onclick=()=>search(w);w.textSearch.onclick=()=>search(w,false,'text');w.retry.onclick=()=>search(w,true,w.lastSearchMode||(w.query.value.trim()&&!w.code.value.trim()?'text':'code'));if(w.info)w.info.onclick=()=>lookupInfo(w);
+ for(const [key,id] of Object.entries({code:'product-code',query:'product-query',textSearch:'product-text-search',web:'product-web',search:'product-search',retry:'product-retry',info:'product-info',infoResults:'product-info-results',tolerance:'product-tolerance',toleranceValue:'product-tolerance-value',recut:'product-recut',sample:'product-sample',provenance:'product-provenance',sourceURL:'product-source-url',manufacturer:'product-manufacturer',photoDate:'product-date',status:'product-status',results:'product-results',gallery:'product-gallery',count:'product-count',drop:'product-drop',paste:'product-paste',preview:'product-preview',image:'product-photo',title:'product-title',details:'product-details',sourceLink:'product-source',cutoutStatus:'product-cutout',originalToggle:'product-original',use:'product-use',file:'product-file',attached:'product-attached',attachedText:'product-attached-text',remove:'product-remove'}))w[key]=$(prefix+'-'+id);
+ widgets[prefix]=w;setupGroup(w);
+ root.addEventListener('paste',e=>{const f=imageTransfer(e.clipboardData);if(f){e.preventDefault();return importFile(w,f);}});
+ w.drop.addEventListener('dragover',e=>{e.preventDefault();w.drop.classList.add('drag-over');if(e.dataTransfer)e.dataTransfer.dropEffect='copy';});
+ w.drop.addEventListener('dragleave',()=>w.drop.classList.remove('drag-over'));
+ w.drop.addEventListener('drop',e=>{e.preventDefault();w.drop.classList.remove('drag-over');const f=imageTransfer(e.dataTransfer);if(f)return importFile(w,f);else message(w,'Le navigateur a transmis un lien, pas une image. Copiez la photo elle-même ou choisissez le fichier enregistré.');});
+ w.paste.onclick=()=>pasteImage(w);w.search.onclick=()=>search(w);w.textSearch.onclick=()=>search(w,false,'text');w.retry.onclick=()=>search(w,true,w.lastSearchMode||(w.query.value.trim()&&!w.code.value.trim()?'text':'code'));if(w.info)w.info.onclick=()=>lookupInfo(w);
  w.web.onclick=e=>{if(!updateWebLink(w)){e.preventDefault();message(w,'Saisissez le nom du produit ou son code pour lancer la recherche Web.');}};
  w.code.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();w.info?lookupInfo(w):search(w);}};w.code.oninput=()=>{resetResult(w);w.lastSearchMode='code';updateWebLink(w);if(w.info)w.info.disabled=false;message(w,'');};
- w.query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();search(w,false,'text');}};w.query.oninput=()=>{resetResult(w);w.lastSearchMode='text';updateWebLink(w);message(w,'');};w.file.onchange=e=>{const f=e.target.files?.[0];e.target.value='';importFile(w,f);};w.originalToggle.onchange=()=>{w.sampling=false;showPreview(w);};w.tolerance.oninput=()=>{w.toleranceValue.textContent=w.tolerance.value;};w.recut.onclick=()=>recut(w,++w.generation);w.sample.onclick=()=>{if(!w.original)return;w.sampling=true;w.originalToggle.checked=true;showPreview(w);w.image.focus();};w.image.onclick=e=>{if(!w.sampling)return;const r=w.image.getBoundingClientRect();if(!r.width||!r.height)return;w.samplePoint={x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))};recut(w,++w.generation);};w.use.onclick=()=>save(w);w.remove.onclick=()=>remove(prefix);sync(prefix);
+ w.query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();search(w,false,'text');}};w.query.oninput=()=>{resetResult(w);w.lastSearchMode='text';updateWebLink(w);message(w,'');};w.file.onchange=e=>{const f=e.target.files?.[0];e.target.value='';return importFile(w,f);};w.originalToggle.onchange=()=>{w.sampling=false;showPreview(w);};w.tolerance.oninput=()=>{w.toleranceValue.textContent=w.tolerance.value;};w.recut.onclick=()=>recut(w,++w.generation);w.sample.onclick=()=>{if(!w.original)return;w.sampling=true;w.originalToggle.checked=true;showPreview(w);w.image.focus();};w.image.onclick=e=>{if(!w.sampling)return;const r=w.image.getBoundingClientRect();if(!r.width||!r.height)return;w.samplePoint={x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))};recut(w,++w.generation);};w.use.onclick=()=>save(w);w.remove.onclick=()=>remove(prefix);sync(prefix);
 }
 globalThis.ProductFinder={sync};if(!standalone){setup('label');setup('ad');}
 })();

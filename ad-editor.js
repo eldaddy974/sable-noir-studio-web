@@ -84,10 +84,10 @@ $('ad-bg').oninput=()=>{draft.bg=$('ad-bg').value;syncPalette();syncInkColors();
 $('ad-accent').oninput=()=>{draft.accent=$('ad-accent').value;syncPalette();syncInkColors();persist();drawPreview();};
 $('ad-media').onchange=()=>{clearLocal();draft.mediaId=$('ad-media').value||null;draft.imageTransform=A.normalizeImageTransform();const item=state.media.find(m=>m.id===draft.mediaId);draft.photoCredit=item?.product?.credit||item?.credit||'';if(item?.product?.code)draft.productCode=item.product.code;persist();refreshMedia();};
 $('ad-image-clear').onclick=()=>{clearLocal();draft.mediaId=null;draft.photoCredit='';draft.imageTransform=A.normalizeImageTransform();persist();refreshMedia();};
-$('ad-image-upload').onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;
- if(!['image/jpeg','image/png','image/webp','image/gif'].includes(file.type)){notify('Choisissez une image JPEG, PNG, GIF ou WebP.',true);return;}if(file.size>30*1024*1024){notify('L’image doit faire moins de 30 Mo.',true);return;}
- try{draft.imageTransform=A.normalizeImageTransform();if(standalone){clearLocal();localImageURL=URL.createObjectURL(file);localImageName=file.name;draft.mediaId=null;}
- else{status('Import du visuel…');const media=await api('/api/media?name='+encodeURIComponent(file.name),{method:'POST',headers:{'Content-Type':file.type},body:file});clearLocal();draft.mediaId=media.id;draft.photoCredit='';await load();status('Visuel importé');}
+$('ad-image-upload').onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file)return;const target=draft;
+ try{const normalized=await globalThis.SablePackshot.normalizeImage(file),blob=normalized.blob;if(draft!==target)return;const name=normalized.converted?(file.name.replace(/\.[^.]+$/,'')+'.png'):file.name;
+ draft.imageTransform=A.normalizeImageTransform();if(standalone){clearLocal();localImageURL=URL.createObjectURL(blob);localImageName=name;draft.mediaId=null;}
+ else{status('Import du visuel…');const media=await api('/api/media?name='+encodeURIComponent(name),{method:'POST',headers:{'Content-Type':blob.type},body:blob});if(draft!==target){await load();notify('Visuel conservé dans la médiathèque.');return;}clearLocal();draft.mediaId=media.id;draft.photoCredit='';await load();status('Visuel importé');}
  persist();refreshMedia();if(!standalone)refresh();}catch(err){notify(err.message,true);}};
 $('ad-reset').onclick=()=>{if(reset())openIndividual();};
 $('ad-open-single').onclick=beginIndividual;
