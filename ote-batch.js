@@ -9,10 +9,10 @@ function planOte(doc){
   const ad=A.defaults('ote2',template);
   const monthly=P.monthlySuggestions(slide,A.templates[template].fields);
   const source=(slide.blocks||[]).map(b=>b.text);
-  // Preserve the month, source stock notice and source price-per-litre/kg lines.
+  // Preserve the month and source price-per-litre/kg lines; omit the stock notice.
   const sourceNotes=source.filter(t=>/^(?:soit\b|prix\s*\/\s*(?:l|kg)\b|prix\s+au\s+(?:litre|kilo))/i.test(t));
-  const note=[f.note,...sourceNotes].filter(Boolean).join(' • ');
-  const fields={...ad.fields,brand:f.brand,product:f.name,price:f.price,hook:monthly.date||monthly.values.hook||'',notes:note||monthly.values.notes||''};
+  const note=A.cleanNotes([f.note,...sourceNotes].filter(Boolean).join(' • '));
+  const fields={...ad.fields,brand:f.brand,product:f.name,price:f.price,hook:monthly.date||monthly.values.hook||'',notes:note||A.cleanNotes(monthly.values.notes)};
   if(f.old)fields.oldPrice=f.old;
   ad.fields=Object.fromEntries(A.templates[template].fields.map(spec=>[spec.id,String(fields[spec.id]||'').slice(0,spec.max)]));
   const warnings=[...row.warnings];if(note.length>180)warnings.push('Mentions longues : vérifiez les textes originaux.');
@@ -52,7 +52,7 @@ if(typeof standalone==='undefined'||standalone||!A||!P||!globalThis.SableVisualG
 if(!el('file')||!el('create'))return;
 let doc=null,plan=[],fileName='',pendingFileName='',rows=[],busy=false,sequence=0,batchStyle=null,rowEditors=[];
 const normalizeTransform=A.normalizeImageTransform||(()=>({scale:1,x:0,y:0,rotation:0}));
-try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved?.rows?.length&&saved.rows.length<=120&&saved.rows.every(r=>Object.hasOwn(A.themes,r.ad?.theme)&&r.id)){rows=saved.rows.map(r=>({...r,ad:{...A.upgradePalette(r.ad),imageTransform:normalizeTransform(r.ad.imageTransform)}}));fileName=saved.fileName||'';}}catch{}
+try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved?.rows?.length&&saved.rows.length<=120&&saved.rows.every(r=>Object.hasOwn(A.themes,r.ad?.theme)&&r.id)){rows=saved.rows.map(r=>({...r,ad:{...A.upgradePalette(r.ad),fields:{...r.ad.fields,notes:A.cleanNotes(r.ad.fields?.notes)},imageTransform:normalizeTransform(r.ad.imageTransform)}}));fileName=saved.fileName||'';}}catch{}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify({rows,fileName}));}catch{el('status').textContent='Le stockage local est indisponible. Enregistrez les créations avant de fermer.';}}
 function setBusy(on){busy=on;for(const id of ['file','create','save','pdf','playlist','layout','start','end','duration','apply-style'])el(id).disabled=on;for(const n of [...el('list').querySelectorAll('input,textarea,select,button'),...el('theme-all').querySelectorAll('input,select,button')])n.disabled=on;}
 function report(msg){el('status').textContent=msg;}

@@ -62,14 +62,14 @@ function monthlySuggestions(slide,fields,{label=false,banner=false}={}){
  if(label&&q&&can('quantity')&&can('unit'))Object.assign(values,q);
  if(!label&&can('quantity')){const lot=[...titleLines,...extraLines].find(x=>/lot de|\d+\s*[x×]\s*\d/i.test(x));if(lot)values.quantity=lot;}
  if(!label&&can('hook'))values.hook=date;
- if(stock&&can(label?'note':'notes'))values[label?'note':'notes']=stock;
+ if(stock&&label&&can('note'))values.note=stock;
  const ratioLines=b.filter(x=>unitLine.test(x.text)).map(x=>x.text);
  if(ratioLines.length){
   if(!q||!Number(q.quantity))warnings.push('Prix au litre/kg présent dans la source : vérifiez la contenance totale (non déduite automatiquement).');
   else {
    const divisor=Number(q.quantity)/(['ml','g'].includes(q.unit)?1000:1);
    for(const line of ratioLines){const ref=priceFrom(line),price=currencyNumber(priceFrom(/prix/i.test(line)&&prices[1]?prices[1].text:prices[0].text));if(ref&&Math.abs(currencyNumber(ref)-Math.round(price/divisor*100)/100)>.011)warnings.push('Un prix au litre/kg de la source ne correspond pas au calcul : '+line+'. Vérifiez la contenance et les prix.');}
-   if(!label&&can('notes'))values.notes=[stock,...ratioLines].filter(Boolean).join(' • ');
+   if(!label&&can('notes'))values.notes=ratioLines.join(' • ');
   }
  }
  if(slide.hiddenLayers)warnings.push('Un ancien contenu masqué par un fond opaque a été écarté.');
@@ -182,7 +182,7 @@ function specs(prefix,t){if(prefix==='ad')return SableAd.templates[t.template].f
 function resetMediaPreview(w){w.mediaSequence++;if(w.url){URL.revokeObjectURL(w.url);w.url='';}w.image.hidden=true;w.image.removeAttribute('src');}
 function render(w){
  const t=target(w.prefix),slide=w.doc?.slides[Number(w.slide.value)];w.target=t;w.schema=w.prefix==='label'?t.type:t.theme+'-'+t.template;w.fields.replaceChildren();w.sources.replaceChildren();w.inputs={};resetMediaPreview(w);w.assets=[];w.media.replaceChildren();w.apply.disabled=!slide;w.body.hidden=!slide;if(!slide)return;
- const fields=specs(w.prefix,t),blocks=slide.blocks,opts={label:w.prefix==='label',banner:t.type==='banner'},monthly=monthlySuggestions(slide,fields,opts),rawValues={...monthly.values,...suggest(blocks,fields,opts)},values=opts.label&&!opts.banner?splitSourceTitle(rawValues):rawValues;
+ const fields=specs(w.prefix,t),blocks=slide.blocks,opts={label:w.prefix==='label',banner:t.type==='banner'},monthly=monthlySuggestions(slide,fields,opts),rawValues={...monthly.values,...suggest(blocks,fields,opts)},values=opts.label&&!opts.banner?splitSourceTitle(rawValues):opts.label?rawValues:{...rawValues,notes:globalThis.SableAd.cleanNotes(rawValues.notes)};
  w.sourceDetails.hidden=!blocks.length;w.sourceSummary.textContent='Textes d’origine ('+blocks.length+')';for(const b of blocks){const li=document.createElement('li');li.textContent=(b.name?b.name+' : ':'')+b.text;w.sources.append(li);}
  if(!blocks.length)w.message.textContent='Cette diapositive ne contient pas de texte éditable détecté. Saisissez les champs manuellement.';else w.message.textContent=(monthly.recognized?'Structure de promotion mensuelle reconnue. ':'')+'Corrigez les propositions et choisissez les textes à utiliser. Les champs non reconnus restent vides.';if(monthly.warnings.length)w.message.textContent+=' '+monthly.warnings.join(' ');
  for(const field of fields){const div=document.createElement('div');div.className='pptx-field';const id=w.prefix+'-pptx-field-'+field.id;const label=document.createElement('label');label.htmlFor=id;label.textContent=field.label;div.append(label);
