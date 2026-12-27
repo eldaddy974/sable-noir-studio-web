@@ -54,7 +54,7 @@ let doc=null,plan=[],fileName='',pendingFileName='',rows=[],busy=false,sequence=
 const normalizeTransform=A.normalizeImageTransform||(()=>({scale:1,x:0,y:0,rotation:0}));
 try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved?.rows?.length&&saved.rows.length<=120&&saved.rows.every(r=>Object.hasOwn(A.themes,r.ad?.theme)&&r.id)){rows=saved.rows.map(r=>({...r,ad:{...A.upgradePalette(r.ad),imageTransform:normalizeTransform(r.ad.imageTransform)}}));fileName=saved.fileName||'';}}catch{}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify({rows,fileName}));}catch{el('status').textContent='Le stockage local est indisponible. Enregistrez les créations avant de fermer.';}}
-function setBusy(on){busy=on;for(const id of ['file','create','save','pdf','playlist','layout','start','end','duration','apply-style'])el(id).disabled=on;for(const n of [...el('list').querySelectorAll('input,textarea,select,button'),...el('theme-all').querySelectorAll('input,select')])n.disabled=on;}
+function setBusy(on){busy=on;for(const id of ['file','create','save','pdf','playlist','layout','start','end','duration','apply-style'])el(id).disabled=on;for(const n of [...el('list').querySelectorAll('input,textarea,select,button'),...el('theme-all').querySelectorAll('input,select,button')])n.disabled=on;}
 function report(msg){el('status').textContent=msg;}
 function optionalControl(callback){try{return callback();}catch(e){console.warn('Oté — réglage avancé indisponible :',e.message);return null;}}
 const make=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n;};

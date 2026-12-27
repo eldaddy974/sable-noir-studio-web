@@ -5,7 +5,7 @@ const A=globalThis.SableAd;
 if(!A)return;
 const make=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
 const normalize=A.normalizeImageTransform;
-function styleOf(ad){const t=A.themes[ad?.theme]||A.themes.ote2;return {theme:Object.hasOwn(A.themes,ad?.theme)?ad.theme:'ote2',bg:ad?.bg||t.bg,accent:ad?.accent||t.accent};}
+function styleOf(ad){const a=A.upgradePalette({...ad,theme:Object.hasOwn(A.themes,ad?.theme)?ad.theme:'ote2'});return {theme:a.theme,bg:a.bg,accent:a.accent,textColor:a.textColor,priceTextColor:a.priceTextColor};}
 function themeStyle(theme){const t=A.themes[theme]||A.themes.ote2;return {theme:Object.hasOwn(A.themes,theme)?theme:'ote2',bg:t.bg,accent:t.accent};}
 function paletteStyle(theme,index){const p=A.themes[theme]?.palettes?.[index];return p?{theme,bg:p[1],accent:p[2]}:null;}
 function mountStyle(host,{id,getStyle,change,title='Thème et couleurs'}){
@@ -13,16 +13,25 @@ function mountStyle(host,{id,getStyle,change,title='Thème et couleurs'}){
  const label=(title,node,key)=>{node.id=id+'-'+key;const l=make('label','',title);l.htmlFor=node.id;const box=make('div','ad-control-field');box.append(l,node);return box;};
  theme.replaceChildren(...Object.entries(A.themes).map(([k,t])=>new Option(t.label,k)));
  bg.type=accent.type='color';colors.append(label('Fond',bg,'bg'),label('Prix / accents',accent,'accent'));
- field.append(legend,label('Thème',theme,'theme'),label('Palette',palette,'palette'),colors);host.append(field);
+ const inkColors=make('div','ad-color-pair ad-ink-colors'),inkControls=new Map();
+ for(const [key,name] of [['textColor','Couleur des textes'],['priceTextColor','Couleur des chiffres / prix']]){
+  const input=make('input'),reset=make('button','btn secondary ad-ink-auto','Auto');input.type='color';reset.type='button';reset.id=id+'-'+key+'-auto';reset.title='Revenir à la couleur automatique du thème';
+  const box=label(name,input,key);box.append(reset);inkColors.append(box);inkControls.set(key,{input,reset});
+  input.oninput=()=>{change({...styleOf(getStyle()),[key]:input.value});sync();};
+  reset.onclick=()=>{change({...styleOf(getStyle()),[key]:null});sync();};
+ }
+ field.append(legend,label('Thème',theme,'theme'),label('Palette',palette,'palette'),colors,inkColors);host.append(field);
  function sync(){
   const s=styleOf(getStyle()),presets=A.themes[s.theme].palettes;
   theme.value=s.theme;palette.replaceChildren(...presets.map(([n],i)=>new Option(n,String(i))),new Option('Personnalisée','custom'));
   const index=presets.findIndex(([,b,a])=>b.toLowerCase()===s.bg.toLowerCase()&&a.toLowerCase()===s.accent.toLowerCase());
   palette.value=index<0?'custom':String(index);bg.value=s.bg;accent.value=s.accent;
+  const resolved=A.resolvedTextColors(s);
+  for(const [key,{input,reset}] of inkControls){input.value=resolved[key];reset.textContent=s[key]?'Auto':'Auto ✓';reset.setAttribute?.('aria-pressed',String(!s[key]));}
  }
- theme.onchange=()=>{change(themeStyle(theme.value));sync();};
- palette.onchange=()=>{const p=paletteStyle(theme.value,Number(palette.value));if(p){change(p);sync();}};
- bg.oninput=accent.oninput=()=>{change({theme:theme.value,bg:bg.value,accent:accent.value});sync();};
+ theme.onchange=()=>{change({...styleOf(getStyle()),...themeStyle(theme.value)});sync();};
+ palette.onchange=()=>{const p=paletteStyle(theme.value,Number(palette.value));if(p){change({...styleOf(getStyle()),...p});sync();}};
+ bg.oninput=accent.oninput=()=>{change({...styleOf(getStyle()),theme:theme.value,bg:bg.value,accent:accent.value});sync();};
  sync();return {sync,field};
 }
 function angleWrap(value){return ((value+180)%360+360)%360-180;}

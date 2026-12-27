@@ -35,19 +35,19 @@ function normalizeImageTransform(value){
  return {scale:numberIn(t.scale,.35,2.5,1),x:numberIn(t.x,-45,45,0),y:numberIn(t.y,-45,45,0),rotation:numberIn(t.rotation,-180,180,0)};
 }
 function defaults(theme='sable',template='price'){
- const t=themes[theme]||themes.sable;return {theme,template,bg:t.bg,accent:t.accent,fields:{signature:'Pharmacie du Sable Noir'},mediaId:null,productCode:'',photoCredit:'',imageTransform:normalizeImageTransform()};
+ const t=themes[theme]||themes.sable;return {theme,template,bg:t.bg,accent:t.accent,textColor:null,priceTextColor:null,fields:{signature:'Pharmacie du Sable Noir'},mediaId:null,productCode:'',photoCredit:'',imageTransform:normalizeImageTransform()};
 }
 // Upgrade only the original paired defaults; retain separately customized colours.
 function upgradePalette(input){
  const t=themes[input.theme]||themes.sable;const legacy=input.theme==='ote2'?['#F9D44A','#CB4031']:['#174A3F','#E6C685'];
  const old=String(input.bg).toUpperCase()===legacy[0]&&String(input.accent).toUpperCase()===legacy[1];
- return {...input,bg:old?t.bg:color(input.bg,t.bg),accent:old?t.accent:color(input.accent,t.accent)};
+ return {...input,bg:old?t.bg:color(input.bg,t.bg),accent:old?t.accent:color(input.accent,t.accent),textColor:color(input.textColor,null),priceTextColor:color(input.priceTextColor,null)};
 }
 function sanitize(input){
  if(!input||!Object.hasOwn(themes,input.theme)||!Object.hasOwn(templates,input.template))throw Error('Thème ou type de publicité invalide.');
  input=upgradePalette(input);const t=themes[input.theme],spec=templates[input.template],values=input.fields||{},fields={};
  for(const f of spec.fields){const value=typeof values[f.id]==='string'?values[f.id].trim().slice(0,f.max):'';if(f.required&&!value)throw Error('Renseignez le champ « '+f.label+' ».');fields[f.id]=value;}
- return {theme:input.theme,template:input.template,bg:color(input.bg,t.bg),accent:color(input.accent,t.accent),fields,mediaId:spec.image&&typeof input.mediaId==='string'&&input.mediaId?input.mediaId:null,productCode:typeof input.productCode==='string'&&/^\d{7,14}$/.test(input.productCode)?input.productCode:'',photoCredit:typeof input.photoCredit==='string'?input.photoCredit.slice(0,170):'',imageTransform:normalizeImageTransform(spec.image?input.imageTransform:undefined)};
+ return {theme:input.theme,template:input.template,bg:color(input.bg,t.bg),accent:color(input.accent,t.accent),textColor:input.textColor,priceTextColor:input.priceTextColor,fields,mediaId:spec.image&&typeof input.mediaId==='string'&&input.mediaId?input.mediaId:null,productCode:typeof input.productCode==='string'&&/^\d{7,14}$/.test(input.productCode)?input.productCode:'',photoCredit:typeof input.photoCredit==='string'?input.photoCredit.slice(0,170):'',imageTransform:normalizeImageTransform(spec.image?input.imageTransform:undefined)};
 }
 function circle(ctx,x,y,r,fill){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();}
 function round(ctx,x,y,w,h,r,fill){const rad=Math.max(0,Math.min(r,w/2,h/2));ctx.beginPath();ctx.moveTo(x+rad,y);ctx.lineTo(x+w-rad,y);ctx.quadraticCurveTo(x+w,y,x+w,y+rad);ctx.lineTo(x+w,y+h-rad);ctx.quadraticCurveTo(x+w,y+h,x+w-rad,y+h);ctx.lineTo(x+rad,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-rad);ctx.lineTo(x,y+rad);ctx.quadraticCurveTo(x,y,x+rad,y);ctx.closePath();ctx.fillStyle=fill;ctx.fill();}
@@ -71,6 +71,11 @@ const layers=['backdrop','product','copy','price','footer'];
 function mix(a,b,t){
  const val=i=>Math.round(parseInt(a.slice(i,i+2),16)*(1-t)+parseInt(b.slice(i,i+2),16)*t).toString(16).padStart(2,'0');
  return '#'+[1,3,5].map(val).join('');
+}
+// Colour swatches reflect the exact renderer defaults until the user overrides them.
+function resolvedTextColors(input){
+ const ad=upgradePalette(input),ote=ad.theme==='ote2',sableLight=!ote&&textColor(ad.bg)!=='#FFFFFF';
+ return {textColor:ad.textColor||(ote||sableLight?'#20252D':'#FFFFFF'),priceTextColor:ad.priceTextColor||textColor(mix(ad.accent,'#FFFFFF',ote?.08:.2))};
 }
 function gradient(ctx,a,b,x0=0,y0=0,x1=1920,y1=1080){const g=ctx.createLinearGradient(x0,y0,x1,y1);g.addColorStop(0,a);g.addColorStop(1,b);return g;}
 function ring(ctx,x,y,r,stroke,width=4){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.stroke();}
@@ -126,13 +131,13 @@ function imageGeometry(ctx,input,img){
 function render(ctx,input,img=null,{placeholders=false,layer='all'}={}){
  input=upgradePalette(input);const theme=themes[input.theme]||themes.sable,ote=theme.style==='bold';
  const template=Object.hasOwn(templates,input.template)?input.template:'price';
- const bg=input.bg,ac=input.accent,sableLight=!ote&&textColor(bg)!=='#FFFFFF',fg=ote||sableLight?'#20252D':'#FFFFFF',f={...(input.fields||{})};
+ const bg=input.bg,ac=input.accent,sableLight=!ote&&textColor(bg)!=='#FFFFFF',inks=resolvedTextColors(input),fg=inks.textColor,f={...(input.fields||{})};
  if(placeholders){for(const field of templates[template].fields)if(field.required&&!f[field.id])f[field.id]=field.placeholder.replace(/^Ex\. /,'');}
  const W=ctx.canvas.width,H=ctx.canvas.height;ctx.save();ctx.scale(W/1920,H/1080);
  const hasImage=!!img&&templates[template].image,hasPrice=['price','crossed','bundle','reduction'].includes(template);
- const inkBase=sableLight?mix(bg,'#FFFFFF',.40):mix(bg,'#14222B',ote?.30:.63),light=mix(ac,'#FFFFFF',ote?.08:.2),priceInk=textColor(light);
+ const inkBase=sableLight?mix(bg,'#FFFFFF',.40):mix(bg,'#14222B',ote?.30:.63),light=mix(ac,'#FFFFFF',ote?.08:.2),priceInk=inks.priceTextColor;
  const brandCandidate=ote?mix(bg,'#10151D',.16):sableLight?mix(ac,'#10151D',.38):mix(ac,'#FFFFFF',.53);
- const brandInk=(ote||sableLight)&&textColor(brandCandidate)!=='#FFFFFF'?fg:brandCandidate;
+ const brandInk=input.textColor||((ote||sableLight)&&textColor(brandCandidate)!=='#FFFFFF'?fg:brandCandidate);
  const layout=hasImage?{x:875,w:965,align:'left'}:{x:172,w:1576,align:'center'};
  const {x,w,align}=layout;
  const stage=imageStage;
@@ -195,7 +200,7 @@ function render(ctx,input,img=null,{placeholders=false,layer='all'}={}){
        // The hook is user-supplied, never a fabricated promotion or slogan.
        font(ctx,42,800);const pillW=Math.min(w,Math.max(260,ctx.measureText(f.hook).width+74)),pillX=align==='center'?x+(w-pillW)/2:x;
        round(ctx,pillX,top,pillW,70,ote?35:13,ote?bg:mix(bg,'#FFFFFF',.16));
-       block(ctx,f.hook,pillX+24,top+6,pillW-48,58,{size:40,min:24,color:textColor(ote?bg:mix(bg,'#FFFFFF',.16)),align:'center',v:'center',weight:800});
+       block(ctx,f.hook,pillX+24,top+6,pillW-48,58,{size:40,min:24,color:input.textColor||textColor(ote?bg:mix(bg,'#FFFFFF',.16)),align:'center',v:'center',weight:800});
        top+=91;
      }
      if(f.brand){block(ctx,f.brand.toLocaleUpperCase('fr-FR'),x,top,w,76,{size:58,min:25,color:brandInk,align,v:'center',weight:800});top+=82;}
@@ -243,7 +248,7 @@ function render(ctx,input,img=null,{placeholders=false,layer='all'}={}){
    if(template==='crossed'){
      const oldW=Math.min(boxW*.7,410),ox=bx+(boxW-oldW)/2;
      round(ctx,ox,by+25,oldW,85,42,mix(light,'#FFFFFF',.32));
-     drawOldPrice(ctx,f.oldPrice,ox,by+25,oldW,85,textColor(mix(light,'#FFFFFF',.32)));
+     drawOldPrice(ctx,f.oldPrice,ox,by+25,oldW,85,input.priceTextColor||textColor(mix(light,'#FFFFFF',.32)));
      priceGlyph(ctx,f.price,bx+20,by+108,boxW-40,boxH-128,priceInk);
    }else if(template==='bundle'){
      const divider=bx+boxW*.60;
@@ -257,7 +262,7 @@ function render(ctx,input,img=null,{placeholders=false,layer='all'}={}){
    }else priceGlyph(ctx,f.price,bx+20,by+15,boxW-40,boxH-30,priceInk);
  }
  if(doLayer('footer')){
-   if(hasImage&&input.photoCredit)block(ctx,input.photoCredit,stage.x,884,stage.w,42,{size:24,min:18,color:ote?textColor(bg):fg,weight:500,align:'center',v:'center'});
+   if(hasImage&&input.photoCredit)block(ctx,input.photoCredit,stage.x,884,stage.w,42,{size:24,min:18,color:input.textColor||(ote?textColor(bg):fg),weight:500,align:'center',v:'center'});
    // Fixed and readable even when the product and price are in motion.
    const sig=!!f.signature,notes=!!f.notes;
    if(notes)block(ctx,f.notes,76,955,sig?1170:1768,86,{size:35,min:23,color:fg,weight:400,v:'center',align:sig?'left':'center'});
@@ -275,5 +280,5 @@ function mountAnimated(container,input,img=null,{width=1920,height=1080,placehol
  }
  container.replaceChildren(root);return root;
 }
-globalThis.SableAd={themes,templates,defaults,sanitize,render,upgradePalette,mountAnimated,normalizeImageTransform,imageGeometry};
+globalThis.SableAd={themes,templates,defaults,sanitize,render,upgradePalette,mountAnimated,normalizeImageTransform,imageGeometry,resolvedTextColors};
 })();
