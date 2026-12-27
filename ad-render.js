@@ -324,10 +324,16 @@ function imageGeometry(ctx,input,img){
  const scale=Math.min((stage.w-(ote?178:95))/crop[2],(stage.h-(ote?189:105))/crop[3])*t.scale;
  return {stage,crop,cx:stage.x+stage.w/2+t.x*stage.w/100,cy:stage.y+stage.h/2+t.y*stage.h/100,w:crop[2]*scale,h:crop[3]*scale,angle:t.rotation*Math.PI/180,transform:t};
 }
-const monthlyHeading='Nos stars du mois';
-function hasMonthlyHeading(input){
- const hook=String(input.fields?.hook||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
- return ['price','crossed','bundle','reduction'].includes(input.template)&&(/\b(?:janv(?:ier)?|fevr(?:ier)?|mars|avr(?:il)?|mai|juin|juil(?:let)?|aout|sept(?:embre)?|oct(?:obre)?|nov(?:embre)?|dec(?:embre)?)\b/.test(hook)||/\bdu mois\b/.test(hook));
+function promotionHeading(input){
+ const raw=String(input.fields?.hook||'').trim();
+ if(!['price','crossed','bundle','reduction'].includes(input.template))return {text:raw,automatic:false};
+ const hook=raw.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ');
+ // Old imports keep their month and schedule in the source fields; only
+ // their visual badge changes. An intentional free-text hook remains usable.
+ const month=/^(?:mois de )?(?:janv(?:ier)?|fevr(?:ier)?|mars|avr(?:il)?|mai|juin|juil(?:let)?|aout|sept(?:embre)?|oct(?:obre)?|nov(?:embre)?|dec(?:embre)?)\.?(?:\s*\d{4})?$/i.test(hook);
+ const generic=/^(?:(?:les|nos) )?(?:offres?|promos?|promotions?|stars?) du (?:mois|moment)$/.test(hook);
+ const automatic=!hook||month||generic;
+ return {text:automatic?(input.theme==='ote2'?'Nos stars du mois':'Nos stars du moment'):raw,automatic};
 }
 function render(ctx,input,img=null,{placeholders=false,layer='all',collectOrnament=null}={}){
  input=upgradePalette(input);const theme=themes[input.theme]||themes.sable,ote=theme.style==='bold';
@@ -404,22 +410,16 @@ function render(ctx,input,img=null,{placeholders=false,layer='all',collectOrname
  if(doLayer('copy')){
    if(hasPrice){
      let top=119;
-     if(f.hook){
-       // A single, two-line month badge, lifted towards the upper edge
-       // to leave a generous gap before the brand without moving the price.
-       const monthly=hasMonthlyHeading(input);
-       font(ctx,42,800);const hookWidth=ctx.measureText(f.hook).width;
-       font(ctx,52,800);const titleWidth=monthly?ctx.measureText(monthlyHeading).width:0;
-       const pillW=Math.min(w,Math.max(260,hookWidth+74,titleWidth+74)),pillX=align==='center'?x+(w-pillW)/2:x;
-       if(monthly){
-         const pillY=18,pillH=134;
-         round(ctx,pillX,pillY,pillW,pillH,ote?42:16,zoneBg.backgroundTextColor[0]);
-         block(ctx,monthlyHeading,pillX+24,pillY+5,pillW-48,68,{size:52,min:34,color:inks.backgroundTextColor,align:'center',v:'center',weight:800});
-         block(ctx,f.hook,pillX+24,pillY+77,pillW-48,51,{size:40,min:24,color:inks.backgroundTextColor,align:'center',v:'center',weight:800});
-       }else{
-         round(ctx,pillX,top,pillW,70,ote?35:13,zoneBg.backgroundTextColor[0]);
-         block(ctx,f.hook,pillX+24,top+6,pillW-48,58,{size:40,min:24,color:inks.backgroundTextColor,align:'center',v:'center',weight:800});
-       }
+     const heading=promotionHeading(input);
+     if(heading.text){
+       // A single, larger thematic headline. Keep a comfortable gap to
+       // the brand and do not alter the product or price layout.
+       const size=heading.automatic?64:40;
+       font(ctx,heading.automatic?64:42,800);
+       const pillW=Math.min(w,Math.max(260,ctx.measureText(heading.text).width+(heading.automatic?96:74))),pillX=align==='center'?x+(w-pillW)/2:x;
+       const pillY=heading.automatic?30:top,pillH=heading.automatic?112:70;
+       round(ctx,pillX,pillY,pillW,pillH,ote?(heading.automatic?42:35):16,zoneBg.backgroundTextColor[0]);
+       block(ctx,heading.text,pillX+24,pillY+6,pillW-48,pillH-12,{size,min:24,color:inks.backgroundTextColor,align:'center',v:'center',weight:800});
        top+=91;
      }
      if(f.brand){block(ctx,f.brand.toLocaleUpperCase('fr-FR'),x,top,w,76,{size:58,min:25,color:brandInk,align,v:'center',weight:800});top+=82;}
@@ -504,7 +504,7 @@ function render(ctx,input,img=null,{placeholders=false,layer='all',collectOrname
 }
 function mountAnimated(container,input,img=null,{width=1920,height=1080,placeholders=false}={}){
  const doc=container.ownerDocument,root=doc.createElement('div');root.className='animated-ad motion-enabled';
- root.setAttribute('role','img');root.setAttribute('aria-label',[hasMonthlyHeading(input)?monthlyHeading:'',input.fields?.hook,input.fields?.brand,input.fields?.product||input.fields?.title,input.fields?.oldPrice?'Ancien prix : '+input.fields.oldPrice:'',input.fields?.price||input.fields?.discount,input.fields?.quantity,input.fields?.message,input.fields?.signature].filter(Boolean).join(' · ')||'Publicité');
+ root.setAttribute('role','img');root.setAttribute('aria-label',[promotionHeading(input).text,input.fields?.brand,input.fields?.product||input.fields?.title,input.fields?.oldPrice?'Ancien prix : '+input.fields.oldPrice:'',input.fields?.price||input.fields?.discount,input.fields?.quantity,input.fields?.message,input.fields?.signature].filter(Boolean).join(' · ')||'Publicité');
  let index=0;
  for(const layer of layers){
    const canvas=doc.createElement('canvas');canvas.width=width;canvas.height=height;
