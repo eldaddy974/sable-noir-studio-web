@@ -180,6 +180,11 @@ function imageGeometry(ctx,input,img){
  const scale=Math.min((stage.w-(ote?178:95))/crop[2],(stage.h-(ote?189:105))/crop[3])*t.scale;
  return {stage,crop,cx:stage.x+stage.w/2+t.x*stage.w/100,cy:stage.y+stage.h/2+t.y*stage.h/100,w:crop[2]*scale,h:crop[3]*scale,angle:t.rotation*Math.PI/180,transform:t};
 }
+const monthlyHeading='Nos stars du mois';
+function hasMonthlyHeading(input){
+ const hook=String(input.fields?.hook||'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ return ['price','crossed','bundle','reduction'].includes(input.template)&&(/\b(?:janv(?:ier)?|fevr(?:ier)?|mars|avr(?:il)?|mai|juin|juil(?:let)?|aout|sept(?:embre)?|oct(?:obre)?|nov(?:embre)?|dec(?:embre)?)\b/.test(hook)||/\bdu mois\b/.test(hook));
+}
 function render(ctx,input,img=null,{placeholders=false,layer='all',collectOrnament=null}={}){
  input=upgradePalette(input);const theme=themes[input.theme]||themes.sable,ote=theme.style==='bold';
  const template=Object.hasOwn(templates,input.template)?input.template:'price';
@@ -254,6 +259,15 @@ function render(ctx,input,img=null,{placeholders=false,layer='all',collectOrname
  }
  if(doLayer('copy')){
    if(hasPrice){
+     // The monthly headline belongs to the existing date's colour zone.
+     // Keep it in the fixed copy layer, above any zooming/rotating packshot.
+     if(hasMonthlyHeading(input)){
+       const hx=62,hy=16,hh=64;
+       font(ctx,42,800);const hw=Math.min(690,Math.max(260,ctx.measureText(monthlyHeading).width+74));
+       round(ctx,hx,hy,hw,hh,ote?32:13,zoneBg.backgroundTextColor[0]);
+       ctx.strokeStyle=mix(zoneBg.backgroundTextColor[0],inks.backgroundTextColor,.30);ctx.lineWidth=2;ctx.stroke();
+       block(ctx,monthlyHeading,hx+24,hy+3,hw-48,hh-6,{size:40,min:24,color:inks.backgroundTextColor,align:'center',v:'center',weight:800});
+     }
      let top=119;
      if(f.hook){
        // The hook is user-supplied, never a fabricated promotion or slogan.
@@ -331,7 +345,7 @@ function render(ctx,input,img=null,{placeholders=false,layer='all',collectOrname
 }
 function mountAnimated(container,input,img=null,{width=1920,height=1080,placeholders=false}={}){
  const doc=container.ownerDocument,root=doc.createElement('div');root.className='animated-ad motion-enabled';
- root.setAttribute('role','img');root.setAttribute('aria-label',[input.fields?.hook,input.fields?.brand,input.fields?.product||input.fields?.title,input.fields?.oldPrice?'Ancien prix : '+input.fields.oldPrice:'',input.fields?.price||input.fields?.discount,input.fields?.quantity,input.fields?.message].filter(Boolean).join(' · ')||'Publicité');
+ root.setAttribute('role','img');root.setAttribute('aria-label',[hasMonthlyHeading(input)?monthlyHeading:'',input.fields?.hook,input.fields?.brand,input.fields?.product||input.fields?.title,input.fields?.oldPrice?'Ancien prix : '+input.fields.oldPrice:'',input.fields?.price||input.fields?.discount,input.fields?.quantity,input.fields?.message].filter(Boolean).join(' · ')||'Publicité');
  let index=0;
  for(const layer of layers){
    const canvas=doc.createElement('canvas');canvas.width=width;canvas.height=height;
