@@ -107,7 +107,7 @@ $('ad-save-creation').onclick=()=>saveAd(false);
 $('ad-add-mixed').onclick=()=>saveAd(true);
 $('mix-new-yellow').onclick=()=>{show('labels');if(hasContent(labels[active])){if(labels.length>=120){notify('La planche locale est pleine. Libérez un emplacement.',true);return;}selectLabel(labels.length);persistLabels();}};
 $('mix-plan-jump').onclick=()=>$('mix-sheet').scrollIntoView({behavior:'smooth',block:'center'});
-$('mix-new-ad').onclick=()=>{globalThis.AdEditor.reset(true);show('ads');};
+$('mix-new-ad').onclick=()=>globalThis.AdEditor.beginIndividual();
 $('mix-search').oninput=()=>{page=0;render();};$('mix-filter').onchange=()=>{page=0;render();};
 $('mix-layout').onchange=()=>savePlan({...currentPlan(),layout:$('mix-layout').value});
 $('mix-clear').onclick=()=>{if(confirm('Vider les six emplacements ? Les créations enregistrées seront conservées.'))savePlan({...currentPlan(),slots:[]});};

@@ -4,23 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sable Noir Studio</title>
-  <link rel="stylesheet" href="styles.css?v=1.0.23">
-  <link rel="stylesheet" href="visual-group.css?v=1.0.23">
-  <link rel="stylesheet" href="ad-motion.css?v=1.0.23">
-  <link rel="stylesheet" href="ad-controls.css?v=1.0.23">
-  <script defer src="label-pdf.js?v=1.0.23"></script>
-  <script defer src="ad-render.js?v=1.0.23"></script>
-  <script defer src="ad-controls.js?v=1.0.23"></script>
-  <script defer src="print-render.js?v=1.0.23"></script>
-  <script defer src="app.js?v=1.0.23"></script>
-  <script defer src="ad-editor.js?v=1.0.23"></script>
-  <script defer src="print-studio.js?v=1.0.23"></script>
-  <script defer src="packshot.js?v=1.0.23"></script>
-  <script defer src="ppt-legacy.js?v=1.0.23"></script>
-  <script defer src="visual-group.js?v=1.0.23"></script>
-  <script defer src="product-finder.js?v=1.0.23"></script>
-  <script defer src="pptx-draft.js?v=1.0.23"></script>
-  <script defer src="ote-batch.js?v=1.0.23"></script>
+  <link rel="stylesheet" href="styles.css?v=1.0.24">
+  <link rel="stylesheet" href="visual-group.css?v=1.0.24">
+  <link rel="stylesheet" href="ad-motion.css?v=1.0.24">
+  <link rel="stylesheet" href="ad-controls.css?v=1.0.24">
+  <script defer src="label-pdf.js?v=1.0.24"></script>
+  <script defer src="ad-render.js?v=1.0.24"></script>
+  <script defer src="ad-controls.js?v=1.0.24"></script>
+  <script defer src="print-render.js?v=1.0.24"></script>
+  <script defer src="app.js?v=1.0.24"></script>
+  <script defer src="ad-editor.js?v=1.0.24"></script>
+  <script defer src="print-studio.js?v=1.0.24"></script>
+  <script defer src="packshot.js?v=1.0.24"></script>
+  <script defer src="ppt-legacy.js?v=1.0.24"></script>
+  <script defer src="visual-group.js?v=1.0.24"></script>
+  <script defer src="product-finder.js?v=1.0.24"></script>
+  <script defer src="pptx-draft.js?v=1.0.24"></script>
+  <script defer src="ote-batch.js?v=1.0.24"></script>
 <style id="print-page-style"></style>
 </head>
 <body>
@@ -92,12 +92,12 @@
         </div>
       </section>
       <section id="view-ads" class="view" hidden>
-        <div class="page-head"><div><h1>Créateur de publicités</h1><p>Choisissez le thème, le type d’annonce et renseignez ses champs.</p></div><div class="page-actions"><a class="btn secondary server-nav" id="ad-ote-import-shortcut" href="#ad-ote-batch">Importer PowerPoint Oté</a><button class="btn secondary" id="ad-reset">Nouvelle création</button><button class="btn secondary" id="ad-export-pdf">PDF A4</button><button class="btn primary" id="ad-export-png">Télécharger PNG</button></div></div>
-        <section class="panel ote-import-panel server-nav"><details id="ad-ote-batch" class="visual-group pptx-draft" open><summary>Importer les promotions mensuelles (Oté)</summary><div class="ote-batch"><p class="helper">Un seul PowerPoint : une promotion Oté par diapositive, pour l’impression et l’écran.</p><label for="ote-batch-file">Choisir le PowerPoint (.ppt, .pptx…)</label><input id="ote-batch-file" type="file" accept=".ppt,.pptx,.pptm,.pps,.ppsx,.ppsm,.pot,.potx,.potm" aria-describedby="ote-batch-status"><p id="ote-batch-plan" role="status" class="product-status"></p><button id="ote-batch-create" type="button" class="btn primary wide" hidden>Créer toutes les promotions</button><progress id="ote-batch-progress" hidden max="1" value="0"></progress><p id="ote-batch-status" class="product-status" role="status" aria-live="polite">Chargement de l’importateur… Si ce message reste affiché, actualisez la page.</p><section id="ote-batch-results" hidden><div class="ote-batch-theme-all" id="ote-batch-theme-all"><div id="ote-batch-style-all"></div><button id="ote-batch-apply-style" type="button" class="btn secondary wide">Appliquer le thème et les couleurs à toutes les diapos</button><p class="helper">Ou choisissez un thème et des couleurs différents dans chaque diapo.</p></div><div id="ote-batch-list" class="ote-batch-list"></div><label for="ote-batch-layout">Disposition des étiquettes A4 paysage</label><select id="ote-batch-layout"><option value="large">2 × 3, grandes</option><option value="compact">3 × 2, compactes</option></select><button id="ote-batch-save" type="button" class="btn secondary wide">Enregistrer toutes dans Mes créations</button><button id="ote-batch-pdf" type="button" class="btn primary wide">Télécharger toutes les planches PDF</button><details class="ote-batch-screen"><summary>Préparer la diffusion écran</summary><div class="field-grid"><div><label for="ote-batch-start">Début (facultatif)</label><input id="ote-batch-start" type="date"></div><div><label for="ote-batch-end">Fin (facultatif)</label><input id="ote-batch-end" type="date"></div></div><label for="ote-batch-duration">Durée par publicité (secondes)</label><input id="ote-batch-duration" type="number" min="2" max="180" value="10"><button id="ote-batch-playlist" type="button" class="btn primary wide">Ajouter toutes à la playlist</button><p class="helper">La diffusion ne change pas tant que vous ne publiez pas la playlist.</p></details><p class="helper">Modifiez les promotions ici avant d’enregistrer, d’imprimer ou de préparer la diffusion. Si vous modifiez un prix, vérifiez également les prix au litre/kg repris dans les mentions du PowerPoint. Après enregistrement, les créations et campagnes sont aussi modifiables séparément dans leurs espaces respectifs.</p></section></div></details></section>
+        <div class="page-head"><div><h1>Créateur de publicités</h1><p>Créez une publicité individuelle ou importez les promotions mensuelles.</p></div><div class="page-actions"><button type="button" class="btn primary" id="ad-open-single">Créer une publicité individuelle</button><a class="btn secondary server-nav" id="ad-ote-import-shortcut" href="#ad-ote-batch">Importer PowerPoint Oté</a><button class="btn secondary" id="ad-reset">Nouvelle création</button><button class="btn secondary" id="ad-export-pdf">PDF A4</button><button class="btn primary" id="ad-export-png">Télécharger PNG</button></div></div>
+        <section class="panel ote-import-panel server-nav"><details id="ad-ote-batch" class="visual-group pptx-draft"><summary>Importer les promotions mensuelles (Oté)</summary><div class="ote-batch"><p class="helper">Un seul PowerPoint : une promotion Oté par diapositive, pour l’impression et l’écran.</p><label for="ote-batch-file">Choisir le PowerPoint (.ppt, .pptx…)</label><input id="ote-batch-file" type="file" accept=".ppt,.pptx,.pptm,.pps,.ppsx,.ppsm,.pot,.potx,.potm" aria-describedby="ote-batch-status"><p id="ote-batch-plan" role="status" class="product-status"></p><button id="ote-batch-create" type="button" class="btn primary wide" hidden>Créer toutes les promotions</button><progress id="ote-batch-progress" hidden max="1" value="0"></progress><p id="ote-batch-status" class="product-status" role="status" aria-live="polite">Chargement de l’importateur… Si ce message reste affiché, actualisez la page.</p><section id="ote-batch-results" hidden><div class="ote-batch-theme-all" id="ote-batch-theme-all"><div id="ote-batch-style-all"></div><button id="ote-batch-apply-style" type="button" class="btn secondary wide">Appliquer le thème et les couleurs à toutes les diapos</button><p class="helper">Ou choisissez un thème et des couleurs différents dans chaque diapo.</p></div><button type="button" id="ote-batch-open-single" class="btn primary wide">Créer une publicité individuelle</button><div id="ote-batch-list" class="ote-batch-list"></div><label for="ote-batch-layout">Disposition des étiquettes A4 paysage</label><select id="ote-batch-layout"><option value="large">2 × 3, grandes</option><option value="compact">3 × 2, compactes</option></select><button id="ote-batch-save" type="button" class="btn secondary wide">Enregistrer toutes dans Mes créations</button><button id="ote-batch-pdf" type="button" class="btn primary wide">Télécharger toutes les planches PDF</button><details class="ote-batch-screen"><summary>Préparer la diffusion écran</summary><div class="field-grid"><div><label for="ote-batch-start">Début (facultatif)</label><input id="ote-batch-start" type="date"></div><div><label for="ote-batch-end">Fin (facultatif)</label><input id="ote-batch-end" type="date"></div></div><label for="ote-batch-duration">Durée par publicité (secondes)</label><input id="ote-batch-duration" type="number" min="2" max="180" value="10"><button id="ote-batch-playlist" type="button" class="btn primary wide">Ajouter toutes à la playlist</button><p class="helper">La diffusion ne change pas tant que vous ne publiez pas la playlist.</p></details><p class="helper">Modifiez les promotions ici avant d’enregistrer, d’imprimer ou de préparer la diffusion. Si vous modifiez un prix, vérifiez également les prix au litre/kg repris dans les mentions du PowerPoint. Après enregistrement, les créations et campagnes sont aussi modifiables séparément dans leurs espaces respectifs.</p></section></div></details></section>
         <div class="ad-layout">
           <div class="ad-editor-column">
-            <section class="panel ad-editor">
-              <div class="panel-head"><div><h2>Modèle</h2><p>Deux thèmes, huit types de créations.</p></div></div>
+            <section class="panel ad-editor" id="ad-individual-panel">
+              <div class="panel-head"><div><h2>Publicité individuelle</h2><p>Une seule publicité, indépendante du lot mensuel.</p></div></div>
               <form id="ad-form" novalidate>
                 <label id="ad-theme-label">Thème graphique</label>
                 <div class="theme-options" id="ad-theme-options" role="group" aria-labelledby="ad-theme-label">
