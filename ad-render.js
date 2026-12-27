@@ -262,7 +262,7 @@ function render(ctx,input,img=null,{placeholders=false,layer='all',collectOrname
      // The monthly headline belongs to the existing date's colour zone.
      // Keep it in the fixed copy layer, above any zooming/rotating packshot.
      if(hasMonthlyHeading(input)){
-       const hx=62,hy=16,hh=64;
+       const hx=16,hy=16,hh=64;
        font(ctx,42,800);const hw=Math.min(690,Math.max(260,ctx.measureText(monthlyHeading).width+74));
        round(ctx,hx,hy,hw,hh,ote?32:13,zoneBg.backgroundTextColor[0]);
        ctx.strokeStyle=mix(zoneBg.backgroundTextColor[0],inks.backgroundTextColor,.30);ctx.lineWidth=2;ctx.stroke();
@@ -338,8 +338,30 @@ function render(ctx,input,img=null,{placeholders=false,layer='all',collectOrname
    if(hasImage&&input.photoCredit)block(ctx,input.photoCredit,stage.x,884,stage.w,42,{size:24,min:18,color:input.backgroundTextColor||(ote?textColor(bg):(sableLight?'#20252D':'#FFFFFF')),weight:500,align:'center',v:'center'});
    // Fixed and readable even when the product and ornaments are in motion.
    const sig=!!f.signature,footer=footerNotes(f.notes),notes=!!footer.text;
-   if(notes)block(ctx,footer.text,76,955,sig?1170:1768,86,{size:36,min:23,color:fg,weight:700,v:'center',align:sig?'left':'center',strikes:footer.strikes});
-   if(sig)block(ctx,f.signature,notes?1295:76,955,notes?549:1768,86,{size:36,min:21,color:fg,align:'right',v:'center',weight:700});
+   // Unit prices belong under the price/content column, not on the coloured
+   // decoration at the bottom left. Leave the signature's right edge fixed.
+   const unitPrice=hasPrice&&notes&&/€\s*(?:\d{1,2})?\s*\/\s*(?:l|kg)\b/i.test(footer.text);
+   if(unitPrice){
+     const left=hasImage?875:265,right=1844,available=right-left,gap=24;
+     font(ctx,36,700);
+     const sigWidth=sig?Math.ceil(ctx.measureText(f.signature).width)+12:0;
+     const noteWidth=Math.ceil(ctx.measureText(footer.text).width)+12;
+     const noteStyle={size:36,min:23,color:fg,weight:700,v:'center',align:'left',strikes:footer.strikes};
+     const signatureStyle={size:36,min:21,color:fg,align:'right',v:'center',weight:700};
+     if(!sig||noteWidth+sigWidth+gap<=available){
+       const sw=sig?Math.min(available-gap,sigWidth):0;
+       block(ctx,footer.text,left,955,available-(sig?sw+gap:0),86,noteStyle);
+       if(sig)block(ctx,f.signature,right-sw,955,sw,86,signatureStyle);
+     }else{
+       // When an unusually long price mention or signature cannot share a
+       // line, stack the two in the same main-background column.
+       block(ctx,footer.text,left,940,available,64,noteStyle);
+       block(ctx,f.signature,left,1005,available,48,signatureStyle);
+     }
+   }else{
+     if(notes)block(ctx,footer.text,76,955,sig?1170:1768,86,{size:36,min:23,color:fg,weight:700,v:'center',align:sig?'left':'center',strikes:footer.strikes});
+     if(sig)block(ctx,f.signature,notes?1295:76,955,notes?549:1768,86,{size:36,min:21,color:fg,align:'right',v:'center',weight:700});
+   }
  }
  ctx.restore();
 }
