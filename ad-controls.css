@@ -33,4 +33,16 @@
 .ote-import-panel .ote-batch-fields>.ad-style-controls,.ote-import-panel .ote-batch-fields>.ote-visual-tuning{max-width:800px}
 @media(max-width:600px){.ote-import-panel{padding:10px;margin-bottom:12px}.ote-import-panel #ote-batch-file{font-size:.84rem}}
 
-.ad-ink-colors{margin-top:10px}.ad-ink-colors .ad-ink-auto{width:100%;margin-top:5px;padding:5px 8px;min-height:32px;font-size:.81rem}.ad-ink-auto[aria-pressed=true]{color:#22674c;background:#eef5ef}
+
+/* Three independent live samples, all usable on narrow phone screens. */
+.ad-ink-colors{display:grid;gap:12px;margin:14px 0 5px}
+.ad-ink-zone{min-width:0}
+.ad-ink-zone>label{display:block;font-weight:650;font-size:.85rem;margin:0 0 5px}
+.ad-ink-line{display:grid;grid-template-columns:minmax(0,1fr) 50px 68px;gap:7px;align-items:stretch}
+.ad-ink-line .ad-ink-sample{display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;margin:0;padding:8px;box-sizing:border-box;border:1px solid #0002;border-radius:7px;font-size:.9rem;font-weight:800;line-height:1.15;cursor:pointer;overflow-wrap:anywhere}
+.ad-ink-line input[type=color]{height:44px;min-height:44px;width:50px;padding:3px;box-sizing:border-box;cursor:pointer;margin:0}
+.ad-ink-line .ad-ink-auto{min-height:44px;width:100%;margin:0;padding:4px;font-size:.82rem;white-space:nowrap}
+.ad-ink-auto[aria-pressed=true]{color:#22674c;background:#eef5ef}
+.ad-ink-warning{display:block;font-size:.75rem;color:#986014;margin-top:3px}
+.ad-ink-warning[hidden]{display:none}
+@media(max-width:360px){.ad-ink-line{grid-template-columns:minmax(0,1fr) 44px 62px;gap:5px}.ad-ink-line input[type=color]{width:44px}.ad-ink-line .ad-ink-sample{font-size:.8rem;padding:5px}}

@@ -6,7 +6,7 @@ const draftKey='sable-noir-ad-drafts-v1';
 let saved={},draft=A.defaults(),editingId=null,localImageURL='',localImageName='',imageCache=null,imageCacheSource='',imagePromise=null,generation=0,adBusy=false,libraryId=null;
 try{const v=JSON.parse(localStorage.getItem(draftKey)||'{}');if(v&&typeof v==='object'&&!Array.isArray(v))saved=v;}catch{}
 function key(){return draft.theme+'-'+draft.template;}
-const makeDraft=(theme,template,previous={})=>A.upgradePalette({...A.defaults(theme,template),...previous,theme,template,fields:{...A.defaults(theme,template).fields,...(previous.fields||{})}});
+const makeDraft=(theme,template,previous={})=>A.upgradePalette({...A.defaults(theme,template),...previous,backgroundTextColor:Object.hasOwn(previous,'backgroundTextColor')?previous.backgroundTextColor:previous.textColor??null,theme,template,fields:{...A.defaults(theme,template).fields,...(previous.fields||{})}});
 if(saved.last&&A.themes[saved.last.theme]&&A.templates[saved.last.template]){const k=saved.last.theme+'-'+saved.last.template;draft=makeDraft(saved.last.theme,saved.last.template,saved[k]);libraryId=typeof draft.libraryId==='string'?draft.libraryId:null;}
 function persist(){try{draft.libraryId=libraryId;saved[key()]=structuredClone(draft);saved.last={theme:draft.theme,template:draft.template};localStorage.setItem(draftKey,JSON.stringify(saved));}catch{}}
 function imageSource(){if(!A.templates[draft.template].image)return '';if(localImageURL)return localImageURL;return state.media.find(x=>x.id===draft.mediaId&&x.type.startsWith('image/'))?.url||'';}
@@ -39,10 +39,10 @@ function syncPalette(){
  const index=palettes.findIndex(([,bg,accent])=>bg.toLowerCase()===draft.bg.toLowerCase()&&accent.toLowerCase()===draft.accent.toLowerCase());
  $('ad-palette').value=index<0?'custom':String(index);
 }
-const inkFields=[['textColor','ad-text-color'],['priceTextColor','ad-price-text-color']];
+const inkFields=[['backgroundTextColor','ad-background-text-color'],['priceTextColor','ad-price-text-color'],['textColor','ad-text-color']];
 function syncInkColors(){
- const resolved=A.resolvedTextColors(draft);
- for(const [key,id] of inkFields){const input=$(id),reset=$(id+'-auto');if(input)input.value=resolved[key];if(reset){reset.textContent=draft[key]?'Auto':'Auto ✓';reset.setAttribute?.('aria-pressed',String(!draft[key]));}}
+ const zones=A.textZonePreviews(draft);
+ for(const [key,id] of inkFields){const input=$(id),reset=$(id+'-auto'),sample=$(id+'-sample'),warning=$(id+'-warning'),zone=zones[key];if(input)input.value=zone.ink;if(reset){reset.textContent=draft[key]?'Auto':'Auto ✓';reset.setAttribute?.('aria-pressed',String(!draft[key]));}if(sample?.style){sample.style.background=zone.background;sample.style.color=zone.ink;}if(warning)warning.hidden=!zone.lowContrast;}
 }
 for(const [key,id] of inkFields){
  const input=$(id),reset=$(id+'-auto');
@@ -65,11 +65,11 @@ function renderForm(){
 }
 function onShow(){renderForm();}
 function reset(force=false){if(!force&&!confirm('Commencer une nouvelle création ? Les champs de ce brouillon seront effacés.'))return;clearLocal();editingId=null;libraryId=null;draft=A.defaults(draft.theme,draft.template);$('ad-name').value='';$('ad-start').value='';$('ad-end').value='';$('ad-duration').value='10';persist();renderForm();}
-function edit(c){clearLocal();libraryId=null;editingId=c.id;draft=makeDraft(c.theme,c.template,{bg:c.bg,accent:c.accent,textColor:c.textColor,priceTextColor:c.priceTextColor,fields:structuredClone(c.fields),mediaId:c.mediaId,productCode:c.productCode,photoCredit:c.photoCredit,imageTransform:A.normalizeImageTransform(c.imageTransform)});$('ad-name').value=c.name;$('ad-start').value=c.start||'';$('ad-end').value=c.end||'';$('ad-duration').value=c.duration;show('ads');renderForm();}
-document.querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>{if(b.dataset.theme===draft.theme)return;persist();const old=draft;const d=A.defaults(b.dataset.theme,old.template);draft={...d,textColor:old.textColor,priceTextColor:old.priceTextColor,fields:{...old.fields},mediaId:old.mediaId,productCode:old.productCode,photoCredit:old.photoCredit,imageTransform:A.normalizeImageTransform(old.imageTransform)};persist();renderForm();});
+function edit(c){clearLocal();libraryId=null;editingId=c.id;draft=makeDraft(c.theme,c.template,{bg:c.bg,accent:c.accent,textColor:c.textColor,priceTextColor:c.priceTextColor,backgroundTextColor:A.upgradePalette(c).backgroundTextColor,fields:structuredClone(c.fields),mediaId:c.mediaId,productCode:c.productCode,photoCredit:c.photoCredit,imageTransform:A.normalizeImageTransform(c.imageTransform)});$('ad-name').value=c.name;$('ad-start').value=c.start||'';$('ad-end').value=c.end||'';$('ad-duration').value=c.duration;show('ads');renderForm();}
+document.querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>{if(b.dataset.theme===draft.theme)return;persist();const old=draft;const d=A.defaults(b.dataset.theme,old.template);draft={...d,textColor:old.textColor,priceTextColor:old.priceTextColor,backgroundTextColor:old.backgroundTextColor,fields:{...old.fields},mediaId:old.mediaId,productCode:old.productCode,photoCredit:old.photoCredit,imageTransform:A.normalizeImageTransform(old.imageTransform)};persist();renderForm();});
 $('ad-template').onchange=()=>{const template=$('ad-template').value;if(!A.templates[template]||template===draft.template)return;persist();const prior=draft;
  const previous=(editingId||libraryId)?null:saved[prior.theme+'-'+template];const common=Object.fromEntries(A.templates[template].fields.filter(f=>prior.fields[f.id]!==undefined).map(f=>[f.id,prior.fields[f.id]]));
- draft=makeDraft(prior.theme,template,previous||{bg:prior.bg,accent:prior.accent,textColor:prior.textColor,priceTextColor:prior.priceTextColor,fields:common,mediaId:prior.mediaId,productCode:prior.productCode,photoCredit:prior.photoCredit,imageTransform:A.normalizeImageTransform(prior.imageTransform)});
+ draft=makeDraft(prior.theme,template,previous||{bg:prior.bg,accent:prior.accent,textColor:prior.textColor,priceTextColor:prior.priceTextColor,backgroundTextColor:prior.backgroundTextColor,fields:common,mediaId:prior.mediaId,productCode:prior.productCode,photoCredit:prior.photoCredit,imageTransform:A.normalizeImageTransform(prior.imageTransform)});
  if(!A.templates[template].image){draft.mediaId=null;draft.photoCredit='';draft.imageTransform=A.normalizeImageTransform();clearLocal();}persist();renderForm();};
 $('ad-palette').onchange=()=>{const p=A.themes[draft.theme].palettes[Number($('ad-palette').value)];if(!p)return;draft.bg=p[1];draft.accent=p[2];$('ad-bg').value=draft.bg;$('ad-accent').value=draft.accent;syncInkColors();persist();drawPreview();};
 $('ad-bg').oninput=()=>{draft.bg=$('ad-bg').value;syncPalette();syncInkColors();persist();drawPreview();};

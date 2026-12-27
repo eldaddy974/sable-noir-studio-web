@@ -5,7 +5,7 @@ const A=globalThis.SableAd;
 if(!A)return;
 const make=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
 const normalize=A.normalizeImageTransform;
-function styleOf(ad){const a=A.upgradePalette({...ad,theme:Object.hasOwn(A.themes,ad?.theme)?ad.theme:'ote2'});return {theme:a.theme,bg:a.bg,accent:a.accent,textColor:a.textColor,priceTextColor:a.priceTextColor};}
+function styleOf(ad){const a=A.upgradePalette({...ad,theme:Object.hasOwn(A.themes,ad?.theme)?ad.theme:'ote2'});return {theme:a.theme,bg:a.bg,accent:a.accent,textColor:a.textColor,priceTextColor:a.priceTextColor,backgroundTextColor:a.backgroundTextColor};}
 function themeStyle(theme){const t=A.themes[theme]||A.themes.ote2;return {theme:Object.hasOwn(A.themes,theme)?theme:'ote2',bg:t.bg,accent:t.accent};}
 function paletteStyle(theme,index){const p=A.themes[theme]?.palettes?.[index];return p?{theme,bg:p[1],accent:p[2]}:null;}
 function mountStyle(host,{id,getStyle,change,title='Thème et couleurs'}){
@@ -13,10 +13,11 @@ function mountStyle(host,{id,getStyle,change,title='Thème et couleurs'}){
  const label=(title,node,key)=>{node.id=id+'-'+key;const l=make('label','',title);l.htmlFor=node.id;const box=make('div','ad-control-field');box.append(l,node);return box;};
  theme.replaceChildren(...Object.entries(A.themes).map(([k,t])=>new Option(t.label,k)));
  bg.type=accent.type='color';colors.append(label('Fond',bg,'bg'),label('Prix / accents',accent,'accent'));
- const inkColors=make('div','ad-color-pair ad-ink-colors'),inkControls=new Map();
- for(const [key,name] of [['textColor','Couleur des textes'],['priceTextColor','Couleur des chiffres / prix']]){
-  const input=make('input'),reset=make('button','btn secondary ad-ink-auto','Auto');input.type='color';reset.type='button';reset.id=id+'-'+key+'-auto';reset.title='Revenir à la couleur automatique du thème';
-  const box=label(name,input,key);box.append(reset);inkColors.append(box);inkControls.set(key,{input,reset});
+ const inkColors=make('div','ad-ink-colors'),inkControls=new Map();
+ for(const [key,name,example] of [['backgroundTextColor','Texte sur le fond coloré','Votre accroche'],['priceTextColor','Texte sur le fond du prix','12,99 €'],['textColor','Texte sur le fond principal','Nom du produit']]){
+  const box=make('div','ad-ink-zone'),l=make('label','',name),line=make('div','ad-ink-line'),sample=make('label','ad-ink-sample',example),input=make('input'),reset=make('button','btn secondary ad-ink-auto','Auto'),warning=make('small','ad-ink-warning','Contraste faible');
+  input.id=id+'-'+key;input.type='color';l.htmlFor=sample.htmlFor=input.id;sample.id=input.id+'-sample';reset.type='button';reset.id=input.id+'-auto';reset.title='Revenir à la couleur automatique du thème';warning.id=input.id+'-warning';warning.hidden=true;
+  line.append(sample,input,reset);box.append(l,line,warning);inkColors.append(box);inkControls.set(key,{input,reset,sample,warning});
   input.oninput=()=>{change({...styleOf(getStyle()),[key]:input.value});sync();};
   reset.onclick=()=>{change({...styleOf(getStyle()),[key]:null});sync();};
  }
@@ -26,8 +27,8 @@ function mountStyle(host,{id,getStyle,change,title='Thème et couleurs'}){
   theme.value=s.theme;palette.replaceChildren(...presets.map(([n],i)=>new Option(n,String(i))),new Option('Personnalisée','custom'));
   const index=presets.findIndex(([,b,a])=>b.toLowerCase()===s.bg.toLowerCase()&&a.toLowerCase()===s.accent.toLowerCase());
   palette.value=index<0?'custom':String(index);bg.value=s.bg;accent.value=s.accent;
-  const resolved=A.resolvedTextColors(s);
-  for(const [key,{input,reset}] of inkControls){input.value=resolved[key];reset.textContent=s[key]?'Auto':'Auto ✓';reset.setAttribute?.('aria-pressed',String(!s[key]));}
+  const zones=A.textZonePreviews(s);
+  for(const [key,{input,reset,sample,warning}] of inkControls){const zone=zones[key];input.value=zone.ink;reset.textContent=s[key]?'Auto':'Auto ✓';reset.setAttribute?.('aria-pressed',String(!s[key]));if(sample.style){sample.style.background=zone.background;sample.style.color=zone.ink;}warning.hidden=!zone.lowContrast;}
  }
  theme.onchange=()=>{change({...styleOf(getStyle()),...themeStyle(theme.value)});sync();};
  palette.onchange=()=>{const p=paletteStyle(theme.value,Number(palette.value));if(p){change({...styleOf(getStyle()),...p});sync();}};
