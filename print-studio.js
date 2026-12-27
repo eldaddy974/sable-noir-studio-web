@@ -225,5 +225,18 @@ async function syncPlanFromServer(){
 }
 setInterval(syncPlanFromServer,30000);
 window.addEventListener('focus',syncPlanFromServer);
-globalThis.PrintStudio={onShow:()=>render(),refresh,updateYellowButton};updateYellowButton();
+async function exportCreations(creations,layout='large',filename='promotions'){
+ if(!Array.isArray(creations)||!creations.length)throw Error('Aucune création à imprimer.');
+ if(!['large','compact'].includes(layout))throw Error('Disposition A4 inconnue.');
+ await document.fonts?.ready;
+ const output=[],media=[...state.media];
+ for(let i=0;i<creations.length;i+=6){
+   const chunk=creations.slice(i,i+6),canvas=await P.renderPage({layout,slots:chunk.map(c=>c.id)},chunk,options(media));
+   const blob=await canvasBlob(canvas);
+   output.push({bytes:new Uint8Array(await blob.arrayBuffer()),width:canvas.width,height:canvas.height});canvas.width=1;canvas.height=1;
+ }
+ const bytes=globalThis.sableNoirPdfBytes(output,297,210);
+ fileDownload(new Blob([bytes],{type:'application/pdf'}),filename+'.pdf');return output.length;
+}
+globalThis.PrintStudio={onShow:()=>render(),refresh,updateYellowButton,saveRecords,exportCreations};updateYellowButton();
 })();

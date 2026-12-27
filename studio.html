@@ -4,18 +4,19 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sable Noir Studio</title>
-  <link rel="stylesheet" href="styles.css?v=1.0.4">
-  <link rel="stylesheet" href="visual-group.css?v=1.0.4">
-  <script defer src="label-pdf.js?v=1.0.4"></script>
-  <script defer src="ad-render.js?v=1.0.4"></script>
-  <script defer src="print-render.js?v=1.0.4"></script>
-  <script defer src="app.js?v=1.0.4"></script>
-  <script defer src="ad-editor.js?v=1.0.4"></script>
-  <script defer src="print-studio.js?v=1.0.4"></script>
-  <script defer src="packshot.js?v=1.0.4"></script>
-  <script defer src="visual-group.js?v=1.0.4"></script>
-  <script defer src="product-finder.js?v=1.0.4"></script>
-  <script defer src="pptx-draft.js?v=1.0.4"></script>
+  <link rel="stylesheet" href="styles.css?v=1.0.5">
+  <link rel="stylesheet" href="visual-group.css?v=1.0.5">
+  <script defer src="label-pdf.js?v=1.0.5"></script>
+  <script defer src="ad-render.js?v=1.0.5"></script>
+  <script defer src="print-render.js?v=1.0.5"></script>
+  <script defer src="app.js?v=1.0.5"></script>
+  <script defer src="ad-editor.js?v=1.0.5"></script>
+  <script defer src="print-studio.js?v=1.0.5"></script>
+  <script defer src="packshot.js?v=1.0.5"></script>
+  <script defer src="visual-group.js?v=1.0.5"></script>
+  <script defer src="product-finder.js?v=1.0.5"></script>
+  <script defer src="pptx-draft.js?v=1.0.5"></script>
+  <script defer src="ote-batch.js?v=1.0.5"></script>
 <style id="print-page-style"></style>
 </head>
 <body>
@@ -100,6 +101,7 @@
                 </div>
                 <label for="ad-template">Type de publicité</label><select id="ad-template"></select>
                 <label for="ad-palette">Palette de couleurs</label><select id="ad-palette" aria-label="Palette de couleurs"></select><div class="field-grid"><div><label for="ad-bg">Couleur de fond</label><input id="ad-bg" type="color" value="#344B59"></div><div><label for="ad-accent">Couleur du prix</label><input id="ad-accent" type="color" value="#B4541E"></div></div>
+                <details id="ad-ote-batch" class="visual-group pptx-draft server-nav" open></details>
                 <details id="ad-pptx-draft" class="visual-group pptx-draft server-nav"></details>
                 <section id="ad-product-finder" class="product-finder server-nav" aria-label="Recherche du visuel produit">
  <label for="ad-product-code">Code produit (EAN / CIP / ACL)</label><div class="product-search-row"><input id="ad-product-code" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="Scannez ou saisissez le code"><button type="button" class="btn primary" id="ad-product-search">Chercher un visuel</button></div><div class="product-visual-actions"><button type="button" class="btn secondary" id="ad-product-retry">Relancer la recherche</button></div>
