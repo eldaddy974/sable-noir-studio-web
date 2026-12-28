@@ -297,3 +297,5 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 .illustration-finder{margin:10px 0;padding:12px;min-width:0}.illustration-finder summary{cursor:pointer;color:#285443;font-weight:700;line-height:1.35}.illustration-finder[open] summary{margin-bottom:10px}.illustration-finder .product-gallery-grid:empty{display:none}.illustration-finder .product-results{margin-top:7px}.illustration-finder .product-preview{margin-top:10px}.illustration-finder .packshot-checker img{object-fit:contain;max-height:300px;width:100%}.illustration-finder .product-result-text small{color:#486858}
 .illustration-finder:not([open])>*:not(summary){display:none!important}
+
+.illustration-search-actions .btn{display:flex;align-items:center;justify-content:center;text-decoration:none;text-align:center;min-height:44px}.illustration-finder .packshot-checker img.select-background{cursor:crosshair;outline:2px solid #285d4f;outline-offset:-2px}

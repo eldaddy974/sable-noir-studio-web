@@ -1,26 +1,26 @@
 <!doctype html>
 <html lang="fr">
-<head><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://rbuxbkzluqckhvpavcre.supabase.co https://images.openbeautyfacts.org https://static.openbeautyfacts.org https://images.openfoodfacts.org https://static.openfoodfacts.org https://upload.wikimedia.org; media-src 'self' blob: https://rbuxbkzluqckhvpavcre.supabase.co; connect-src 'self' https://rbuxbkzluqckhvpavcre.supabase.co; font-src 'self' data:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'"><script src="cloud-client.js?v=2"></script>
+<head><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://rbuxbkzluqckhvpavcre.supabase.co https://images.openbeautyfacts.org https://static.openbeautyfacts.org https://images.openfoodfacts.org https://static.openfoodfacts.org https://upload.wikimedia.org; media-src 'self' blob: https://rbuxbkzluqckhvpavcre.supabase.co; connect-src 'self' https://rbuxbkzluqckhvpavcre.supabase.co https://commons.wikimedia.org https://upload.wikimedia.org; font-src 'self' data:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'"><script src="cloud-client.js?v=2"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sable Noir Studio</title>
-  <link rel="stylesheet" href="styles.css?v=1.0.27">
-  <link rel="stylesheet" href="visual-group.css?v=1.0.27">
-  <link rel="stylesheet" href="ad-motion.css?v=1.0.27">
-  <link rel="stylesheet" href="ad-controls.css?v=1.0.27">
-  <script defer src="label-pdf.js?v=1.0.27"></script>
-  <script defer src="ad-render.js?v=1.0.27"></script>
-  <script defer src="ad-controls.js?v=1.0.27"></script>
-  <script defer src="print-render.js?v=1.0.27"></script>
-  <script defer src="app.js?v=1.0.27"></script>
-  <script defer src="ad-editor.js?v=1.0.27"></script>
-  <script defer src="print-studio.js?v=1.0.27"></script>
-  <script defer src="packshot.js?v=1.0.27"></script>
-  <script defer src="ppt-legacy.js?v=1.0.27"></script>
-  <script defer src="visual-group.js?v=1.0.27"></script>
-  <script defer src="product-finder.js?v=1.0.27"></script>
-  <script defer src="pptx-draft.js?v=1.0.27"></script>
-  <script defer src="ote-batch.js?v=1.0.27"></script>
+  <link rel="stylesheet" href="styles.css?v=1.0.28">
+  <link rel="stylesheet" href="visual-group.css?v=1.0.28">
+  <link rel="stylesheet" href="ad-motion.css?v=1.0.28">
+  <link rel="stylesheet" href="ad-controls.css?v=1.0.28">
+  <script defer src="label-pdf.js?v=1.0.28"></script>
+  <script defer src="ad-render.js?v=1.0.28"></script>
+  <script defer src="ad-controls.js?v=1.0.28"></script>
+  <script defer src="print-render.js?v=1.0.28"></script>
+  <script defer src="app.js?v=1.0.28"></script>
+  <script defer src="ad-editor.js?v=1.0.28"></script>
+  <script defer src="print-studio.js?v=1.0.28"></script>
+  <script defer src="packshot.js?v=1.0.28"></script>
+  <script defer src="ppt-legacy.js?v=1.0.28"></script>
+  <script defer src="visual-group.js?v=1.0.28"></script>
+  <script defer src="product-finder.js?v=1.0.28"></script>
+  <script defer src="pptx-draft.js?v=1.0.28"></script>
+  <script defer src="ote-batch.js?v=1.0.28"></script>
 <style id="print-page-style"></style>
 </head>
 <body>
@@ -134,22 +134,32 @@
                 <div id="ad-image-block"><label for="ad-image-upload">Image du produit ou visuel <span>facultatif</span></label>
                 <div id="ad-media-picker" class="server-nav"><select id="ad-media"><option value="">Aucun visuel</option></select></div>
                 <details id="ad-illustration-finder" class="product-finder illustration-finder server-nav">
-                  <summary>Rechercher une illustration ou une photo sur le Web</summary>
+                  <summary>Rechercher ou importer une illustration</summary>
                   <label for="ad-illustration-query">Sujet de l’image</label>
-                  <div class="product-search-row"><input type="search" id="ad-illustration-query" maxlength="120" placeholder="Ex. vaccination, prévention, diabète"><button type="button" class="btn primary" id="ad-illustration-search">Rechercher</button></div>
-                  <label for="ad-illustration-kind">Type de visuel</label><select id="ad-illustration-kind"><option value="illustration">Dessin / illustration en priorité</option><option value="photo">Photographie en priorité</option></select>
-                  <p class="helper">Wikimedia Commons : visuels dont la licence indiquée permet la réutilisation commerciale. Le crédit est conservé sur la diapo. Vérifiez la licence sur la page source.</p>
-                  <a id="ad-illustration-web" class="text-btn" target="_blank" rel="noopener noreferrer" href="https://www.google.com/imghp">Élargir sur Google Images (nouvel onglet)</a>
+                  <input type="search" id="ad-illustration-query" maxlength="120" placeholder="Ex. vaccination, prévention, diabète">
+                  <label for="ad-illustration-kind">Type de visuel</label><select id="ad-illustration-kind"><option value="illustration">Dessin / illustration</option><option value="photo">Photographie</option></select>
+                  <div class="product-visual-actions illustration-search-actions"><a id="ad-illustration-web" class="btn primary" target="_blank" rel="noopener noreferrer" href="https://www.google.com/imghp">Google Images</a><button type="button" class="btn secondary" id="ad-illustration-search">Galerie Wikimedia</button></div>
+                  <p class="helper">Google Images s’ouvre dans un onglet. Copiez l’image (pas son adresse) ou enregistrez-la, puis revenez ici.</p>
+                  <div id="ad-illustration-drop" class="product-drop-zone" tabindex="0" aria-label="Déposer ou coller une illustration">
+                    <strong>Importer et détourer une image</strong>
+                    <div class="product-visual-actions"><label class="btn secondary" for="ad-illustration-file">Choisir un fichier</label><button type="button" class="btn secondary" id="ad-illustration-paste">Coller une image</button></div>
+                    <input id="ad-illustration-file" type="file" accept="image/*,.jfif,.avif,.bmp,.svg,.tif,.tiff,.heic,.heif,.ico" hidden>
+                    <small>Glisser-déposer possible. Détourage et ombre portée automatiques ; 30 Mo maximum.</small>
+                  </div>
                   <p class="product-status" id="ad-illustration-status" role="status" aria-live="polite"></p>
                   <div id="ad-illustration-results" class="product-results product-gallery-grid"></div>
                   <div id="ad-illustration-preview" class="product-preview" hidden>
-                    <div class="packshot-checker"><img id="ad-illustration-photo" alt="Illustration à vérifier"></div>
+                    <div class="packshot-checker"><img id="ad-illustration-photo" alt="Illustration à vérifier" tabindex="0"></div>
                     <strong id="ad-illustration-title"></strong><small id="ad-illustration-credit"></small>
-                    <a id="ad-illustration-source" target="_blank" rel="noopener noreferrer">Vérifier la source et la licence</a>
-                    <button id="ad-illustration-use" type="button" class="btn primary wide" disabled>Utiliser cette illustration</button>
+                    <a id="ad-illustration-source" target="_blank" rel="noopener noreferrer" hidden>Vérifier la source et la licence</a>
+                    <p id="ad-illustration-cutout" class="helper"></p>
+                    <div class="cutout-tools"><label for="ad-illustration-tolerance">Tolérance du détourage <output id="ad-illustration-tolerance-value">36</output></label><input id="ad-illustration-tolerance" type="range" min="8" max="95" step="1" value="36"><div class="product-visual-actions"><button type="button" class="btn secondary" id="ad-illustration-recut">Détourer de nouveau</button><button type="button" class="btn secondary" id="ad-illustration-sample">Choisir le fond</button></div><p class="helper">Sur fond coloré, choisissez le fond de l’image originale. Réduisez la tolérance si le sujet disparaît.</p></div>
+                    <label class="product-original"><input type="checkbox" id="ad-illustration-original"> Conserver l’image originale</label>
+                    <div id="ad-illustration-provenance" class="product-provenance" hidden><label for="ad-illustration-source-url">Lien vers la page source (facultatif)</label><input id="ad-illustration-source-url" type="url" maxlength="350" placeholder="https://…"><label for="ad-illustration-credit-input">Auteur et licence (facultatif)</label><input id="ad-illustration-credit-input" type="text" maxlength="125" placeholder="Ex. Auteur · CC BY 4.0"><p class="helper">Vérifiez que l’image peut être réutilisée sur vos écrans. Google Images ne garantit pas les droits.</p></div>
+                    <button id="ad-illustration-use" type="button" class="btn primary wide" disabled>Utiliser ce visuel</button>
                   </div>
                 </details>
-                <div class="image-input-row"><label class="btn secondary" for="ad-image-upload">Importer une image</label><input hidden type="file" id="ad-image-upload" accept="image/*,.jfif,.avif,.bmp,.svg,.tif,.tiff,.heic,.heif,.ico"><button type="button" id="ad-image-clear" class="text-btn">Retirer</button></div><small id="ad-image-name" class="helper"></small>
+                <div class="image-input-row"><label class="btn secondary" for="ad-image-upload">Importer sans détourage</label><input hidden type="file" id="ad-image-upload" accept="image/*,.jfif,.avif,.bmp,.svg,.tif,.tiff,.heic,.heif,.ico"><button type="button" id="ad-image-clear" class="text-btn">Retirer</button></div><small id="ad-image-name" class="helper"></small>
                 </div><div class="creation-save-actions server-nav"><button type="button" id="ad-save-creation" class="btn primary">Enregistrer la création</button><button type="button" class="btn secondary" id="ad-add-mixed">Ajouter à la planche mixte</button></div>
               </form>
             </section>

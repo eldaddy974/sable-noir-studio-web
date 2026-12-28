@@ -236,52 +236,139 @@ function setup(prefix){
  w.code.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();w.info?lookupInfo(w):search(w);}};w.code.oninput=()=>{resetResult(w);w.lastSearchMode='code';updateWebLink(w);if(w.info)w.info.disabled=false;message(w,'');};
  w.query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();search(w,false,'text');}};w.query.oninput=()=>{resetResult(w);w.lastSearchMode='text';updateWebLink(w);message(w,'');};w.file.onchange=e=>{const f=e.target.files?.[0];e.target.value='';return importFile(w,f);};w.originalToggle.onchange=()=>{w.sampling=false;showPreview(w);};w.tolerance.oninput=()=>{w.toleranceValue.textContent=w.tolerance.value;};w.recut.onclick=()=>recut(w,++w.generation);w.sample.onclick=()=>{if(!w.original)return;w.sampling=true;w.originalToggle.checked=true;showPreview(w);w.image.focus();};w.image.onclick=e=>{if(!w.sampling)return;const r=w.image.getBoundingClientRect();if(!r.width||!r.height)return;w.samplePoint={x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))};recut(w,++w.generation);};w.use.onclick=()=>save(w);w.remove.onclick=()=>remove(prefix);sync(prefix);
 }
+function clearIllustrationPreview(w){
+ w.selected=null;w.original=null;w.processed=null;w.samplePoint=null;w.sampling=false;w.preview.hidden=true;w.use.disabled=true;
+ if(w.objectURL){URL.revokeObjectURL(w.objectURL);w.objectURL='';}w.photo.removeAttribute('src');w.photo.classList.remove('select-background');
+ w.tolerance.value='36';w.toleranceValue.textContent='36';w.originalToggle.checked=false;w.recut.disabled=w.sample.disabled=false;
+ w.sourceURL.value='';w.creditInput.value='';
+}
 function resetIllustration(clearQuery=false){
- const w=illustration;if(!w)return;w.generation++;w.rows=[];w.selected=null;w.blob=null;w.results.innerHTML='';w.preview.hidden=true;w.use.disabled=true;
- if(w.objectURL){URL.revokeObjectURL(w.objectURL);w.objectURL='';}w.photo.removeAttribute('src');w.status.textContent='';if(clearQuery)w.query.value='';
+ const w=illustration;if(!w)return;w.generation++;w.rows=[];w.results.innerHTML='';clearIllustrationPreview(w);
+ w.status.textContent='';if(clearQuery)w.query.value='';updateIllustrationGoogle(w);
+}
+function illustrationQuery(w){return String(w.query.value.trim()||w.target?.fields?.title||w.target?.fields?.product||'').trim().slice(0,120);}
+function updateIllustrationGoogle(w){
+ const q=illustrationQuery(w);w.web.href=q?'https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q+' '+(w.kind.value==='photo'?'photo':'illustration')):'https://www.google.com/imghp';
 }
 function syncIllustration(){
  const w=illustration;if(!w)return;const target=context('ad');
  if(target!==w.target){resetIllustration(true);w.target=target;w.root.open=!SableAd.templates[target.template].fields.some(f=>f.id==='product');}
- w.root.hidden=!SableAd.templates[target.template].image;
+ w.root.hidden=!SableAd.templates[target.template].image;updateIllustrationGoogle(w);
 }
 function illustrationThumb(url){
  try{const u=new URL(url);return u.protocol==='https:'&&u.hostname==='upload.wikimedia.org'&&!u.username&&!u.password&&!u.port&&u.pathname.startsWith('/wikipedia/commons/')?u.href:'';}catch{return '';}
 }
+// Commons also supports anonymous browser requests. In case the server's
+// outbound connection is unavailable, query the public API from the browser.
+// No studio token, cookies or arbitrary image URL is sent outside Studio.
+function commonsClientPlain(raw,max=300){
+ return String(raw||'').replace(/<[^>]*>/g,' ').replace(/&(?:amp|quot|apos|nbsp|lt|gt|#\d+|#x[0-9a-f]+);/gi,m=>({'&amp;':'&','&quot;':'"','&apos;':"'",'&nbsp;':' ','&lt;':'<','&gt;':'>'}[m.toLowerCase()]||' ')).replace(/\s+/g,' ').trim().slice(0,max);
+}
+function commonsClientCandidate(page){
+ const i=page?.imageinfo?.[0],id=Number(page?.pageid);if(!i||!Number.isSafeInteger(id)||id<1)return null;
+ const e=i.extmetadata||{},v=k=>e[k]?.value||'',license=commonsClientPlain(v('LicenseShortName'),85),licenseURL=String(v('LicenseUrl')||'');
+ const creator=commonsClientPlain(v('Artist')),title=commonsClientPlain(String(page.title||'').replace(/^File:/i,'').replace(/\.[a-z0-9]{2,5}$/i,''));
+ const pd=/^(?:public domain|domaine public|cc0(?: 1\.0)?|pdm(?: 1\.0)?)$/i.test(license)&&(!v('Copyrighted')||String(v('Copyrighted')).toLowerCase()==='false'||/cc0/i.test(license));
+ const by=/^CC BY (?:2\.0|2\.5|3\.0|4\.0)$/i.test(license)&&/^https?:\/\/creativecommons\.org\/licenses\/by\/(?:2\.0|2\.5|3\.0|4\.0)\//i.test(licenseURL)&&creator.length>0;
+ if(!pd&&!by)return null;
+ const mime=String(i.mime||'');if(!['image/jpeg','image/png','image/webp','image/svg+xml','image/gif','image/tiff'].includes(mime))return null;
+ const thumbnailURL=illustrationThumb(i.thumburl)||(mime!=='image/svg+xml'&&i.size<=12*1024*1024?illustrationThumb(i.url):'');
+ const credit=by?title+' — '+creator+' · '+license:license+' · Wikimedia Commons';
+ if(!title||!thumbnailURL||credit.length>125)return null;
+ return {id,title:title.slice(0,140),credit,license,sourcePage:'https://commons.wikimedia.org/?curid='+id,thumbnailURL,vector:mime==='image/svg+xml',index:Number(page.index)||999};
+}
+async function commonsClientRequest(params){
+ const url='https://commons.wikimedia.org/w/api.php?'+new URLSearchParams({action:'query',format:'json',formatversion:'2',origin:'*',prop:'imageinfo',iiprop:'url|mime|size|extmetadata',iiurlwidth:'330',iiextmetadatafilter:'Artist|LicenseShortName|LicenseUrl|Copyrighted',...params});
+ const r=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(8500),redirect:'error'});if(!r.ok)throw Error('Wikimedia indisponible');
+ const data=await r.json();if(data.error)throw Error('Wikimedia indisponible');return (data.query?.pages||[]).map(commonsClientCandidate).filter(Boolean);
+}
+async function commonsClientSearch(q,kind){
+ const style=kind==='photo'?'photo':'illustration';
+ const run=term=>commonsClientRequest({generator:'search',gsrnamespace:'6',gsrlimit:'35',gsrsearch:term});
+ let rows=await run(q+' '+style);
+ if(rows.length<4)try{rows.push(...await run(q));}catch{}
+ const unique=[...new Map(rows.map(r=>[r.id,r])).values()];unique.sort((a,b)=>(style==='illustration'?Number(b.vector)-Number(a.vector):Number(a.vector)-Number(b.vector))||a.index-b.index);
+ return {candidates:unique.slice(0,24),provider:'Wikimedia Commons'};
+}
 async function searchIllustrations(){
- const w=illustration,target=w.target,q=w.query.value.trim()||target.fields.title||target.fields.product||'';
- if(q.trim().length<2){w.status.textContent='Saisissez un sujet, par exemple « vaccination ».';return;}
- resetIllustration();w.query.value=q.slice(0,120);const g=w.generation;
- w.search.disabled=true;w.status.textContent='Recherche de visuels réutilisables…';
+ const w=illustration,target=w.target,q=illustrationQuery(w);
+ if(q.length<2){w.status.textContent='Saisissez un sujet, par exemple « vaccination ».';return;}
+ resetIllustration();w.query.value=q;updateIllustrationGoogle(w);const g=w.generation;
+ w.search.disabled=true;w.status.textContent='Recherche dans la galerie Wikimedia…';
  try{
-  const result=await api('/api/illustrations?'+new URLSearchParams({q:w.query.value,kind:w.kind.value}));if(g!==w.generation||target!==w.target)return;
+  let result;try{result=await api('/api/illustrations?'+new URLSearchParams({q,kind:w.kind.value}));}catch(e){if(g!==w.generation)return;w.status.textContent='Connexion directe à Wikimedia…';result=await commonsClientSearch(q,w.kind.value);}
+  if(g!==w.generation||target!==w.target)return;
   w.rows=(result.candidates||[]).filter(c=>illustrationThumb(c.thumbnailURL));
   w.results.innerHTML=w.rows.map((c,i)=>'<button type="button" class="product-result" aria-pressed="false" data-illustration="'+i+'"><span class="product-thumb"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+esc(illustrationThumb(c.thumbnailURL))+'" alt="" data-illustration-thumb><small hidden>Aperçu indisponible</small></span><span class="product-result-text"><strong>'+esc(c.title)+'</strong><small>'+esc(c.license)+'</small></span><span class="product-result-action">Choisir</span></button>').join('');
   w.results.querySelectorAll('[data-illustration-thumb]').forEach(img=>img.onerror=()=>{img.hidden=true;if(img.nextElementSibling)img.nextElementSibling.hidden=false;});
   w.results.querySelectorAll('[data-illustration]').forEach(b=>b.onclick=()=>chooseIllustration(Number(b.dataset.illustration)));
-  w.status.textContent=w.rows.length?w.rows.length+' visuel(s) trouvé(s). Choisissez celui qui convient.':'Aucun visuel réutilisable trouvé. Essayez un sujet plus court ou en anglais, ou importez une image.';
- }catch(e){if(g===w.generation)w.status.textContent=e.message;}finally{w.search.disabled=false;}
+  w.status.textContent=w.rows.length?w.rows.length+' visuel(s) trouvé(s). Choisissez celui qui convient.':'Aucun visuel réutilisable trouvé. Utilisez Google Images puis importez votre image.';
+ }catch(e){if(g===w.generation)w.status.textContent='Galerie Wikimedia indisponible. Google Images et l’import par fichier ou collage restent utilisables.';}finally{w.search.disabled=false;}
+}
+function showIllustrationPreview(w){
+ if(!w.selected||!w.original)return;
+ const useOriginal=w.originalToggle.checked||!w.processed||w.processed.kind==='original',blob=useOriginal?w.original:w.processed.blob;
+ if(w.objectURL)URL.revokeObjectURL(w.objectURL);w.objectURL=URL.createObjectURL(blob);w.photo.src=w.objectURL;
+ w.preview.hidden=false;w.title.textContent=w.selected.title;w.credit.textContent=w.selected.credit||'';
+ w.source.hidden=!w.selected.sourcePage;if(w.selected.sourcePage)w.source.href=w.selected.sourcePage;
+ w.provenance.hidden=!w.selected.manual;w.use.disabled=false;w.originalToggle.disabled=!w.processed;
+ w.cutoutStatus.textContent=w.sampling?'Cliquez sur une zone du fond à supprimer (pas sur le sujet).':w.processed?.kind==='original'?w.processed.reason:useOriginal?'Image originale.':w.processed.reason;
+ w.photo.classList.toggle('select-background',w.sampling);
+}
+async function recutIllustration(w,g=w.generation){
+ if(!w.original||!w.selected)return;w.sampling=false;w.use.disabled=w.recut.disabled=w.sample.disabled=true;w.originalToggle.checked=false;
+ w.status.textContent='Détourage de l’image et création de l’ombre portée…';
+ let processed;try{processed=await S.processBlob(w.original,{tolerance:Number(w.tolerance.value),sample:w.samplePoint,shadow:true});}catch{processed={blob:w.original,kind:'original',reason:'Détourage impossible. Ajustez le fond ou conservez l’original.'};}
+ if(g!==w.generation)return;w.processed=processed;w.recut.disabled=w.sample.disabled=false;showIllustrationPreview(w);w.status.textContent='Vérifiez le résultat avant de l’utiliser.';
+}
+async function prepareIllustration(w,c,file,g,target){
+ const normalized=await S.normalizeImage(file);if(g!==w.generation||target!==w.target)return;
+ w.selected=c;w.original=normalized.blob;w.processed=null;w.samplePoint=null;w.originalToggle.checked=false;
+ await recutIllustration(w,g);if(g===w.generation)w.preview.scrollIntoView?.({behavior:'smooth',block:'start'});
+}
+async function commonsDirectImage(c){
+ const rows=await commonsClientRequest({pageids:String(c.id),iiurlwidth:'1280'}),found=rows.find(x=>x.id===c.id);
+ if(!found)throw Error('Licence ou illustration indisponible.');
+ const url=illustrationThumb(found.thumbnailURL);if(!url)throw Error('Adresse de visuel non approuvée.');
+ const res=await fetch(url,{credentials:'omit',referrerPolicy:'no-referrer',redirect:'error',signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error('Image indisponible.');
+ const type=(res.headers.get('content-type')||'').split(';')[0];if(!['image/png','image/jpeg','image/webp','image/gif'].includes(type))throw Error('Format indisponible.');
+ if(Number(res.headers.get('content-length'))>12*1024*1024)throw Error('Image trop grande.');const blob=await res.blob();if(blob.size>12*1024*1024)throw Error('Image trop grande.');
+ return {blob,c:found};
 }
 async function chooseIllustration(i){
  const w=illustration,c=w.rows[i];if(!c)return;const g=++w.generation,target=w.target;
- w.preview.hidden=true;w.selected=null;w.blob=null;w.use.disabled=true;w.status.textContent='Préparation de l’illustration…';
+ clearIllustrationPreview(w);w.status.textContent='Préparation de l’illustration…';
  w.results.querySelectorAll('[data-illustration]').forEach(b=>{const selected=Number(b.dataset.illustration)===i;b.setAttribute('aria-pressed',String(selected));b.classList.toggle('selected',selected);});
  try{
-  const url='/api/illustration-image?'+new URLSearchParams({id:String(c.id)}),response=globalThis.StudioCloud?await StudioCloud.request(url):await fetch(url);
-  if(!response.ok)throw Error('Cette illustration n’est plus disponible. Essayez une autre image.');
-  const normalized=await S.normalizeImage(await response.blob());if(g!==w.generation||target!==w.target)return;
-  if(w.objectURL)URL.revokeObjectURL(w.objectURL);w.objectURL=URL.createObjectURL(normalized.blob);w.photo.src=w.objectURL;
-  w.selected=c;w.blob=normalized.blob;w.title.textContent=c.title;w.credit.textContent=c.credit;w.source.href=c.sourcePage;w.preview.hidden=false;w.use.disabled=false;
-  w.status.textContent='Vérifiez l’image et sa licence avant utilisation.';w.preview.scrollIntoView?.({behavior:'smooth',block:'start'});
- }catch(e){if(g===w.generation)w.status.textContent=e.message;}
+  let file,chosen=c;try{const url='/api/illustration-image?'+new URLSearchParams({id:String(c.id)}),response=globalThis.StudioCloud?await StudioCloud.request(url):await fetch(url);if(!response.ok)throw Error('Téléchargement impossible');file=await response.blob();}catch(e){if(g!==w.generation)return;const direct=await commonsDirectImage(c);file=direct.blob;chosen=direct.c;}
+  await prepareIllustration(w,chosen,file,g,target);
+ }catch(e){if(g===w.generation)w.status.textContent='Image indisponible. Essayez un autre résultat ou importez-la depuis le Web.';}
+}
+async function importIllustration(file){
+ const w=illustration;if(!file)return;const q=illustrationQuery(w),target=w.target;resetIllustration();const g=w.generation;
+ const c={manual:true,title:q||String(file.name||'Illustration importée').slice(0,140),credit:'',sourcePage:''};
+ w.status.textContent='Lecture et conversion de l’image…';
+ try{await prepareIllustration(w,c,file,g,target);}catch(e){if(g===w.generation)w.status.textContent=e.message;}
+}
+async function pasteIllustration(){
+ const w=illustration,g=w.generation,target=w.target;w.drop.focus?.();
+ try{
+  if(!globalThis.navigator?.clipboard?.read)throw Error();
+  const items=await navigator.clipboard.read();if(g!==w.generation||target!==w.target)return;
+  for(const item of items){const type=item.types.find(t=>t.startsWith('image/'));if(type){const blob=await item.getType(type);if(g===w.generation&&target===w.target)return importIllustration(blob);return;}}
+  w.status.textContent='Aucune image copiée. Choisissez « Copier l’image » dans Google Images, pas « Copier le lien ».';
+ }catch{if(g===w.generation&&target===w.target)w.status.textContent='Collez avec Ctrl+V ou téléchargez l’image puis choisissez le fichier.';}
 }
 async function saveIllustration(){
- const w=illustration,c=w.selected,blob=w.blob,target=w.target,g=w.generation;if(!c||!blob||w.use.disabled)return;
+ const w=illustration,c=w.selected,target=w.target,g=w.generation;if(!c||!w.original||w.use.disabled)return;
+ let sourcePage=c.sourcePage||'',credit=c.credit||'';
+ if(c.manual){credit=w.creditInput.value.trim();const raw=w.sourceURL.value.trim();if(raw){try{const u=new URL(raw);if(u.protocol!=='https:'||u.username||u.password)throw Error();sourcePage=u.href;}catch{w.status.textContent='Indiquez un lien HTTPS valide ou laissez le champ de source vide.';return;}}}
+ const original=w.originalToggle.checked||!w.processed||w.processed.kind==='original',blob=original?w.original:w.processed.blob;
+ if(credit&&!original){if(w.processed.kind==='cutout')credit+=' · détourée';if(w.processed.shadowAdded)credit+=' · ombre portée';}
  w.use.disabled=true;w.status.textContent='Enregistrement dans la médiathèque…';
  try{
-  // Preserve the artwork as supplied, not a cutout intended for packshots.
-  // Source and licence credit are stored with the image and printed on slides.
-  const p=new URLSearchParams({name:c.title,credit:c.credit,visualSources:JSON.stringify([{name:c.title,source:c.sourcePage,credit:c.credit}])});
+  const p=new URLSearchParams({name:c.title,credit});
+  if(sourcePage||credit)p.set('visualSources',JSON.stringify([{name:c.title,source:sourcePage,credit}]));
   const media=await api('/api/media?'+p,{method:'POST',headers:{'Content-Type':blob.type},body:blob});await load();
   if(g!==w.generation||target!==w.target){notify('Illustration enregistrée dans la médiathèque.');return;}
   globalThis.AdEditor.applyGroup(target,media,'','');w.status.textContent='Illustration ajoutée à cette publicité.';notify('Illustration ajoutée.');
@@ -289,9 +376,23 @@ async function saveIllustration(){
 }
 function setupIllustration(){
  const root=$('ad-illustration-finder');if(!root)return;
- const w={root,target:null,generation:0,rows:[],selected:null,blob:null,objectURL:''};
- for(const k of ['query','kind','search','status','results','preview','photo','title','credit','source','use','web'])w[k]=$('ad-illustration-'+k);
- illustration=w;w.search.onclick=searchIllustrations;w.query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();searchIllustrations();}};w.query.oninput=()=>resetIllustration();w.kind.onchange=()=>resetIllustration();w.web.onclick=()=>{const q=w.query.value.trim()||w.target.fields.title||w.target.fields.product||'';w.web.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q+' '+(w.kind.value==='photo'?'photo':'illustration'));};w.use.onclick=saveIllustration;syncIllustration();
+ const w={root,target:null,generation:0,rows:[],selected:null,original:null,processed:null,objectURL:''};
+ for(const [k,id] of Object.entries({query:'query',kind:'kind',search:'search',status:'status',results:'results',preview:'preview',photo:'photo',title:'title',credit:'credit',source:'source',use:'use',web:'web',drop:'drop',file:'file',paste:'paste',cutoutStatus:'cutout',tolerance:'tolerance',toleranceValue:'tolerance-value',recut:'recut',sample:'sample',originalToggle:'original',provenance:'provenance',sourceURL:'source-url',creditInput:'credit-input'}))w[k]=$('ad-illustration-'+id);
+ illustration=w;w.search.onclick=searchIllustrations;w.query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();updateIllustrationGoogle(w);w.web.click?.();}};
+ w.query.oninput=()=>resetIllustration();w.kind.onchange=()=>resetIllustration();w.web.onclick=()=>{updateIllustrationGoogle(w);w.status.textContent='Après avoir choisi une image, revenez ici pour la coller ou importer le fichier.';};
+ w.file.onchange=e=>{const file=e.target.files?.[0];e.target.value='';return importIllustration(file);};w.paste.onclick=pasteIllustration;
+ root.addEventListener('paste',e=>{const file=imageTransfer(e.clipboardData);if(file){e.preventDefault();return importIllustration(file);}});
+ w.drop.addEventListener('dragover',e=>{e.preventDefault();w.drop.classList.add('drag-over');if(e.dataTransfer)e.dataTransfer.dropEffect='copy';});
+ w.drop.addEventListener('dragleave',()=>w.drop.classList.remove('drag-over'));
+ w.drop.addEventListener('drop',e=>{e.preventDefault();w.drop.classList.remove('drag-over');const file=imageTransfer(e.dataTransfer);if(file)return importIllustration(file);w.status.textContent='Le navigateur a transmis un lien. Enregistrez ou copiez l’image elle-même.';});
+ w.originalToggle.onchange=()=>{w.sampling=false;showIllustrationPreview(w);};w.tolerance.oninput=()=>{w.toleranceValue.textContent=w.tolerance.value;};
+ w.recut.onclick=()=>recutIllustration(w,++w.generation);
+ w.sample.onclick=()=>{if(!w.original)return;w.sampling=true;w.originalToggle.checked=true;showIllustrationPreview(w);w.photo.focus?.();};
+ w.photo.onclick=e=>{if(!w.sampling)return;const r=w.photo.getBoundingClientRect();if(!r.width||!r.height)return;
+  const iw=w.photo.naturalWidth||r.width,ih=w.photo.naturalHeight||r.height,scale=Math.min(r.width/iw,r.height/ih),dw=iw*scale,dh=ih*scale,x=(e.clientX-r.left-(r.width-dw)/2)/dw,y=(e.clientY-r.top-(r.height-dh)/2)/dh;
+  if(x<0||x>1||y<0||y>1)return;w.samplePoint={x,y};return recutIllustration(w,++w.generation);
+ };
+ w.use.onclick=saveIllustration;syncIllustration();
 }
 globalThis.ProductFinder={sync};if(!standalone){setup('label');setup('ad');setupIllustration();}
 })();
