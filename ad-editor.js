@@ -32,7 +32,7 @@ $('ad-toggle-motion').onclick=()=>{motionEnabled=!motionEnabled;$('ad-preview').
 function refreshMedia(){const images=state.media.filter(x=>x.type.startsWith('image/'));$('ad-media').innerHTML='<option value="">Aucun visuel</option>'+images.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
  $('ad-media').value=images.some(x=>x.id===draft.mediaId)?draft.mediaId:'';
  $('ad-image-name').textContent=localImageName?localImageName+' — visuel de cette session':(images.find(x=>x.id===draft.mediaId)?.name||'');
- drawPreview();globalThis.ProductFinder?.sync('ad');
+ qualityAvailability();drawPreview();globalThis.ProductFinder?.sync('ad');
 }
 function syncPalette(){
  const palettes=A.themes[draft.theme].palettes;
@@ -89,6 +89,61 @@ $('ad-image-upload').onchange=async e=>{const file=e.target.files?.[0];e.target.
  draft.imageTransform=A.normalizeImageTransform();if(standalone){clearLocal();localImageURL=URL.createObjectURL(blob);localImageName=name;draft.mediaId=null;}
  else{status('Import du visuel…');const media=await api('/api/media?name='+encodeURIComponent(name),{method:'POST',headers:{'Content-Type':blob.type},body:blob});if(draft!==target){await load();notify('Visuel conservé dans la médiathèque.');return;}clearLocal();draft.mediaId=media.id;draft.photoCredit='';await load();status('Visuel importé');}
  persist();refreshMedia();if(!standalone)refresh();}catch(err){notify(err.message,true);}};
+// Enhance the image already attached to this slide, including after
+// opening it through Campagnes > Modifier.
+let qualityResult=null,qualityTarget=null,qualityUrls=[],qualityRun=0;
+function qualityAvailability(){
+ const button=$('ad-enhance-existing'),hint=$('ad-enhance-hint');if(!button)return;
+ const available=!!imageSource();button.disabled=!available;
+ hint.textContent=available?'Comparer et améliorer le visuel déjà associé.':'Associez une image pour activer l’amélioration.';
+}
+function clearQuality(){
+ qualityRun++;qualityResult=null;qualityTarget=null;
+ for(const url of qualityUrls)URL.revokeObjectURL(url);qualityUrls=[];
+ $('ad-quality-before').removeAttribute('src');$('ad-quality-after').removeAttribute('src');
+}
+async function openQuality(){
+ const source=imageSource();if(!source)return;
+ const target=draft;clearQuality();qualityTarget=target;const run=qualityRun;
+ $('ad-quality-apply').disabled=true;$('ad-quality-status').textContent='Préparation du comparatif…';
+ $('ad-quality-dialog').showModal();
+ try{
+  const img=await resolveImage(source);if(run!==qualityRun)return;
+  const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+  canvas.getContext('2d').drawImage(img,0,0);
+  const original=await toBlob(canvas,'image/png');canvas.width=1;canvas.height=1;
+  if(run!==qualityRun)return;
+  const before=URL.createObjectURL(original);qualityUrls.push(before);$('ad-quality-before').src=before;
+  const result=await SablePackshot.enhanceBlob(original);if(run!==qualityRun)return;
+  const after=URL.createObjectURL(result.blob);qualityUrls.push(after);$('ad-quality-after').src=after;
+  qualityResult=result;$('ad-quality-status').textContent=result.fromWidth+' × '+result.fromHeight+' → '+result.width+' × '+result.height+' px · netteté renforcée';
+  $('ad-quality-apply').disabled=false;
+ }catch(e){if(run===qualityRun)$('ad-quality-status').textContent=e.message||'Amélioration impossible. Le visuel précédent est conservé.';}
+}
+if($('ad-enhance-existing')){
+ $('ad-enhance-existing').onclick=openQuality;
+ $('ad-quality-cancel').onclick=()=>$('ad-quality-dialog').close();
+ $('ad-quality-dialog').addEventListener('close',clearQuality);
+ $('ad-quality-apply').onclick=async()=>{
+  if(!qualityResult||draft!==qualityTarget)return;
+  const target=draft,result=qualityResult,old=state.media.find(m=>m.id===target.mediaId);
+  $('ad-quality-apply').disabled=true;
+  try{
+   if(standalone){clearLocal();localImageURL=URL.createObjectURL(result.blob);localImageName='Visuel amélioré';target.mediaId=null;}
+   else{
+    const p=old?.product||{},params=new URLSearchParams({name:(old?.name||'Visuel').replace(/\.[^.]+$/,'').slice(0,160)+' - amélioré.png'});
+    if(p.code)for(const [k,v] of Object.entries({code:p.code,productName:p.name,brand:p.brand,source:p.source,provider:p.provider,sourceDate:p.date,quantityText:p.quantityText,credit:p.credit,license:p.license,sourcePage:p.sourcePage,transparent:p.transparent?'1':'0',shadowed:p.shadowed?'1':'0',manufacturer:p.manufacturer?'1':'0'}))if(v)params.set(k,v);
+    if(old?.visualSources)params.set('visualSources',JSON.stringify(old.visualSources));
+    const savedMedia=await api('/api/media?'+params,{method:'POST',headers:{'Content-Type':'image/png'},body:result.blob});
+    if(draft!==target){await load();throw Error('Le visuel a été conservé dans la médiathèque. La création a changé.');}
+    clearLocal();target.mediaId=savedMedia.id;await load();
+   }
+   persist();refreshMedia();$('ad-quality-dialog').close();
+   notify('Visuel amélioré. Enregistrez la modification de la campagne.');
+  }catch(e){$('ad-quality-status').textContent=e.message;$('ad-quality-apply').disabled=false;}
+ };
+}
+
 $('ad-reset').onclick=()=>{if(reset())openIndividual();};
 $('ad-open-single').onclick=beginIndividual;
 $('ote-batch-open-single').onclick=beginIndividual;

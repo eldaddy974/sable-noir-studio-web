@@ -4,23 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sable Noir Studio</title>
-  <link rel="stylesheet" href="styles.css?v=1.0.34">
-  <link rel="stylesheet" href="visual-group.css?v=1.0.34">
-  <link rel="stylesheet" href="ad-motion.css?v=1.0.34">
-  <link rel="stylesheet" href="ad-controls.css?v=1.0.34">
-  <script defer src="label-pdf.js?v=1.0.34"></script>
-  <script defer src="ad-render.js?v=1.0.34"></script>
-  <script defer src="ad-controls.js?v=1.0.34"></script>
-  <script defer src="print-render.js?v=1.0.34"></script>
-  <script defer src="app.js?v=1.0.34"></script>
-  <script defer src="ad-editor.js?v=1.0.34"></script>
-  <script defer src="print-studio.js?v=1.0.34"></script>
-  <script defer src="packshot.js?v=1.0.34"></script>
-  <script defer src="ppt-legacy.js?v=1.0.34"></script>
-  <script defer src="visual-group.js?v=1.0.34"></script>
-  <script defer src="product-finder.js?v=1.0.34"></script>
-  <script defer src="pptx-draft.js?v=1.0.34"></script>
-  <script defer src="ote-batch.js?v=1.0.34"></script>
+  <link rel="stylesheet" href="styles.css?v=1.0.35">
+  <link rel="stylesheet" href="visual-group.css?v=1.0.35">
+  <link rel="stylesheet" href="ad-motion.css?v=1.0.35">
+  <link rel="stylesheet" href="ad-controls.css?v=1.0.35">
+  <script defer src="label-pdf.js?v=1.0.35"></script>
+  <script defer src="ad-render.js?v=1.0.35"></script>
+  <script defer src="ad-controls.js?v=1.0.35"></script>
+  <script defer src="print-render.js?v=1.0.35"></script>
+  <script defer src="app.js?v=1.0.35"></script>
+  <script defer src="ad-editor.js?v=1.0.35"></script>
+  <script defer src="print-studio.js?v=1.0.35"></script>
+  <script defer src="packshot.js?v=1.0.35"></script>
+  <script defer src="ppt-legacy.js?v=1.0.35"></script>
+  <script defer src="visual-group.js?v=1.0.35"></script>
+  <script defer src="product-finder.js?v=1.0.35"></script>
+  <script defer src="pptx-draft.js?v=1.0.35"></script>
+  <script defer src="ote-batch.js?v=1.0.35"></script>
 <style id="print-page-style"></style>
 </head>
 <body>
@@ -163,6 +163,8 @@
                   </div>
                 </details>
                 <div class="image-input-row"><label class="btn secondary" for="ad-image-upload">Importer sans détourage</label><input hidden type="file" id="ad-image-upload" accept="image/*,.jfif,.avif,.bmp,.svg,.tif,.tiff,.heic,.heif,.ico"><button type="button" id="ad-image-clear" class="text-btn">Retirer</button></div><small id="ad-image-name" class="helper"></small>
+                <button type="button" class="btn secondary" id="ad-enhance-existing">Améliorer la qualité du visuel</button>
+                <small class="helper" id="ad-enhance-hint" role="status"></small>
                 </div><div class="creation-save-actions server-nav"><button type="button" id="ad-save-creation" class="btn primary">Enregistrer la création</button><button type="button" class="btn secondary" id="ad-add-mixed">Ajouter à la planche mixte</button></div>
               </form>
             </section>
@@ -248,5 +250,15 @@
     </nav>
     <footer class="google-gallery-footer"><a id="google-gallery-external" href="https://www.google.com/imghp" target="_blank" rel="noopener noreferrer">Ouvrir Google Images ↗</a></footer>
   </dialog>
+<dialog id="ad-quality-dialog" aria-labelledby="ad-quality-title" style="width:min(720px,94vw);max-height:90vh;overflow:auto;border:1px solid #cbd9ce;border-radius:12px;padding:18px">
+<h2 id="ad-quality-title">Améliorer la qualité du visuel</h2>
+<p>Comparez les deux versions avant de remplacer le visuel de cette diapositive.</p>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+<figure style="margin:0;min-width:0"><figcaption>Avant</figcaption><img id="ad-quality-before" alt="Visuel précédent" style="width:100%;height:180px;object-fit:contain;background:#e4e9e5"></figure>
+<figure style="margin:0;min-width:0"><figcaption>Après</figcaption><img id="ad-quality-after" alt="Visuel amélioré" style="width:100%;height:180px;object-fit:contain;background:#e4e9e5"></figure>
+</div><p id="ad-quality-status" role="status"></p>
+<p>Le visuel précédent reste dans la médiathèque.</p>
+<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn secondary" id="ad-quality-cancel">Annuler</button><button type="button" class="btn primary" id="ad-quality-apply" disabled>Utiliser le visuel amélioré</button></div>
+</dialog>
 </body>
 </html>
