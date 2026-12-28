@@ -379,8 +379,14 @@ function render(ctx,input,img=null,{placeholders=false,layer='all',collectOrname
      }
    }else{
      // Editorial but not static-looking: a sculptural stage, fine lines and warm accents.
-     circle(ctx,1850,58,450,mix(inkBase,bg,.68));ring(ctx,1850,58,338,mix(bg,ac,.22),3);
-     ring(ctx,1850,58,392,mix(bg,'#FFFFFF',.19),2);
+     circle(ctx,1850,58,450,mix(inkBase,bg,.68));
+     ornament(1850,58,398,(c,a,b)=>{ring(c,a,b,338,mix(bg,ac,.36),4);ring(c,a,b,392,mix(bg,'#FFFFFF',.26),3);
+       c.save();c.strokeStyle=mix(bg,ac,.70);c.lineWidth=7;c.lineCap='round';c.beginPath();c.arc(a,b,392,1.9,2.38);c.stroke();c.restore();
+     },'orbit');
+     // Small accents occupy the margins, away from the copy and price digits.
+     star(hasImage?842:105,hasImage?135:178,19,mix(ac,'#FFFFFF',.32));
+     star(1815,104,15,mix(bg,ac,.68));
+     ornament(1812,898,27,(c,a,b)=>{ring(c,a,b,15,mix(bg,ac,.52),3);circle(c,a+12,b-13,5,ac);},'halo');
      ctx.fillStyle=mix(bg,'#FFFFFF',.22);ctx.fillRect(72,73,1776,2);
      ornament(159,76.5,87,(c,a,b)=>{c.fillStyle=ac;c.fillRect(a-87,b-3.5,174,7);},'line');
      if(hasImage){
@@ -388,8 +394,11 @@ function render(ctx,input,img=null,{placeholders=false,layer='all',collectOrname
        round(ctx,stage.x,stage.y,stage.w,stage.h,68,'#F6EDE0');
        round(ctx,stage.x+19,stage.y+19,stage.w-38,stage.h-38,55,'#FFFFFF');
        ornament(stage.x+84,stage.y+39.5,49,(c,a,b)=>round(c,a-49,b-4.5,98,9,4,ac),'line');
+       star(stage.x+stage.w-20,stage.y+45,24,mix(ac,'#FFFFFF',.28));
+       ornament(stage.x+26,stage.y+stage.h-28,26,(c,a,b)=>{ring(c,a,b,15,mix(bg,ac,.60),3);circle(c,a+13,b-13,4,ac);},'halo');
+       ornament(stage.x+stage.w-73,stage.y+stage.h-32,48,(c,a,b)=>round(c,a-43,b-3.5,86,7,3,ac),'streak');
      }else{
-       ring(ctx,130,916,269,mix(bg,'#FFFFFF',.16),2);ring(ctx,130,916,216,mix(bg,ac,.22),3);
+       ornament(130,916,274,(c,a,b)=>{ring(c,a,b,269,mix(bg,'#FFFFFF',.22),3);ring(c,a,b,216,mix(bg,ac,.34),4);},'orbit');
      }
    }
    // Footer separator stays fixed in the print and on-screen versions.
@@ -428,13 +437,13 @@ function render(ctx,input,img=null,{placeholders=false,layer='all',collectOrname
      if(template==='reduction'&&f.message)block(ctx,f.message,x,802,w,108,{size:46,min:23,color:fg,align,v:'center',weight:500});
    }else if(template==='headline'){
      block(ctx,f.title,x,155,w,f.subtitle?475:685,{size:174,min:45,color:fg,align:'center',v:'center',weight:900,line:1.03});
-     if(f.subtitle){round(ctx,882,661,156,10,5,ac);block(ctx,f.subtitle,x+42,707,w-84,167,{size:66,min:28,color:fg,align:'center',v:'center',weight:500});}
+     if(f.subtitle){if(ote)round(ctx,882,661,156,10,5,ac);else ornament(960,666,80,(c,a,b)=>round(c,a-78,b-5,156,10,5,ac),'underline');block(ctx,f.subtitle,x+42,707,w-84,167,{size:66,min:28,color:fg,align:'center',v:'center',weight:500});}
    }else if(template==='multi'){
      block(ctx,f.title,x,110,w,183,{size:hasImage?98:115,min:36,color:fg,align,v:'center',weight:800,line:1.04});
      if(hasImage){
        let y=315;
        for(let n=1;n<=2;n++){
-         round(ctx,x,y+12,10,220,5,ote?ac:light);
+         if(ote)round(ctx,x,y+12,10,220,5,ac);else ornament(x+5,y+122,112,(c,a,b)=>round(c,a-5,b-110,10,220,5,light),'vertical');
          block(ctx,f['section'+n],x+34,y,w-34,84,{size:56,min:27,color:brandInk,weight:800});
          block(ctx,f['message'+n],x+34,y+89,w-34,172,{size:42,min:25,color:fg,weight:400});
          y+=287;
@@ -443,7 +452,7 @@ function render(ctx,input,img=null,{placeholders=false,layer='all',collectOrname
        const col=(w-42)/2;
        for(let n=1;n<=2;n++){
          const xx=x+(n-1)*(col+42);round(ctx,xx,324,col,558,ote?44:25,ote?mix(bg,'#FFFFFF',.89):mix(bg,'#FFFFFF',.10));
-         round(ctx,xx+40,363,105,10,5,ac);
+         if(ote)round(ctx,xx+40,363,105,10,5,ac);else ornament(xx+92.5,368,55,(c,a,b)=>round(c,a-52.5,b-5,105,10,5,ac),'underline');
          block(ctx,f['section'+n],xx+40,405,col-80,154,{size:65,min:28,color:fg,weight:800});
          block(ctx,f['message'+n],xx+40,579,col-80,257,{size:49,min:26,color:fg,weight:400});
        }
@@ -453,7 +462,7 @@ function render(ctx,input,img=null,{placeholders=false,layer='all',collectOrname
      let top=135;
      if(template==='productMessage'&&f.brand){block(ctx,f.brand.toLocaleUpperCase('fr-FR'),x,top,w,80,{size:56,min:26,color:brandInk,align,v:'center',weight:800});top+=86;}
      block(ctx,heading,x,top,w,474-top,{size:hasImage?98:137,min:36,color:fg,align,v:'center',weight:900,line:1.04});
-     round(ctx,align==='center'?x+(w-142)/2:x,492,142,10,5,ac);
+     if(ote)round(ctx,align==='center'?x+(w-142)/2:x,492,142,10,5,ac);else ornament(align==='center'?x+w/2:x+71,497,73,(c,a,b)=>round(c,a-71,b-5,142,10,5,ac),'underline');
      block(ctx,f.message,x,537,w,355,{size:hasImage?57:70,min:27,color:fg,align,v:'center',weight:400});
    }
  }
@@ -464,6 +473,11 @@ function render(ctx,input,img=null,{placeholders=false,layer='all',collectOrname
    round(ctx,bx+9,by+12,boxW,boxH,rad,ote?mix(bg,'#FFFFFF',.54):mix(bg,'#10151D',.39));
    round(ctx,bx,by,boxW,boxH,rad,fill);
    if(ote){star(bx+67,by+67,23,mix(bg,'#FFFFFF',.15));star(bx+boxW-65,by+boxH-62,26,mix(bg,'#FFFFFF',.15));}
+   else{
+     // Decorative glints remain in the corners, not on the numerals.
+     ornament(bx+31,by+31,19,(c,a,b)=>spark(c,a,b,13,mix(light,priceInk,.45)));
+     ornament(bx+boxW-31,by+boxH-31,19,(c,a,b)=>spark(c,a,b,13,mix(light,priceInk,.45)));
+   }
    if(template==='crossed'){
      const oldW=Math.min(boxW*.7,410),ox=bx+(boxW-oldW)/2;
      round(ctx,ox,by+25,oldW,85,42,mix(light,'#FFFFFF',.32));

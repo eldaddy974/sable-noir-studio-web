@@ -1,26 +1,26 @@
 <!doctype html>
 <html lang="fr">
-<head><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://rbuxbkzluqckhvpavcre.supabase.co https://images.openbeautyfacts.org https://static.openbeautyfacts.org https://images.openfoodfacts.org https://static.openfoodfacts.org; media-src 'self' blob: https://rbuxbkzluqckhvpavcre.supabase.co; connect-src 'self' https://rbuxbkzluqckhvpavcre.supabase.co; font-src 'self' data:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'"><script src="cloud-client.js?v=2"></script>
+<head><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://rbuxbkzluqckhvpavcre.supabase.co https://images.openbeautyfacts.org https://static.openbeautyfacts.org https://images.openfoodfacts.org https://static.openfoodfacts.org https://upload.wikimedia.org; media-src 'self' blob: https://rbuxbkzluqckhvpavcre.supabase.co; connect-src 'self' https://rbuxbkzluqckhvpavcre.supabase.co; font-src 'self' data:; worker-src 'self' blob:; base-uri 'none'; form-action 'none'"><script src="cloud-client.js?v=2"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sable Noir Studio</title>
-  <link rel="stylesheet" href="styles.css?v=1.0.26">
-  <link rel="stylesheet" href="visual-group.css?v=1.0.26">
-  <link rel="stylesheet" href="ad-motion.css?v=1.0.26">
-  <link rel="stylesheet" href="ad-controls.css?v=1.0.26">
-  <script defer src="label-pdf.js?v=1.0.26"></script>
-  <script defer src="ad-render.js?v=1.0.26"></script>
-  <script defer src="ad-controls.js?v=1.0.26"></script>
-  <script defer src="print-render.js?v=1.0.26"></script>
-  <script defer src="app.js?v=1.0.26"></script>
-  <script defer src="ad-editor.js?v=1.0.26"></script>
-  <script defer src="print-studio.js?v=1.0.26"></script>
-  <script defer src="packshot.js?v=1.0.26"></script>
-  <script defer src="ppt-legacy.js?v=1.0.26"></script>
-  <script defer src="visual-group.js?v=1.0.26"></script>
-  <script defer src="product-finder.js?v=1.0.26"></script>
-  <script defer src="pptx-draft.js?v=1.0.26"></script>
-  <script defer src="ote-batch.js?v=1.0.26"></script>
+  <link rel="stylesheet" href="styles.css?v=1.0.27">
+  <link rel="stylesheet" href="visual-group.css?v=1.0.27">
+  <link rel="stylesheet" href="ad-motion.css?v=1.0.27">
+  <link rel="stylesheet" href="ad-controls.css?v=1.0.27">
+  <script defer src="label-pdf.js?v=1.0.27"></script>
+  <script defer src="ad-render.js?v=1.0.27"></script>
+  <script defer src="ad-controls.js?v=1.0.27"></script>
+  <script defer src="print-render.js?v=1.0.27"></script>
+  <script defer src="app.js?v=1.0.27"></script>
+  <script defer src="ad-editor.js?v=1.0.27"></script>
+  <script defer src="print-studio.js?v=1.0.27"></script>
+  <script defer src="packshot.js?v=1.0.27"></script>
+  <script defer src="ppt-legacy.js?v=1.0.27"></script>
+  <script defer src="visual-group.js?v=1.0.27"></script>
+  <script defer src="product-finder.js?v=1.0.27"></script>
+  <script defer src="pptx-draft.js?v=1.0.27"></script>
+  <script defer src="ote-batch.js?v=1.0.27"></script>
 <style id="print-page-style"></style>
 </head>
 <body>
@@ -133,6 +133,22 @@
                 <div id="ad-fields" class="ad-dynamic-fields"></div>
                 <div id="ad-image-block"><label for="ad-image-upload">Image du produit ou visuel <span>facultatif</span></label>
                 <div id="ad-media-picker" class="server-nav"><select id="ad-media"><option value="">Aucun visuel</option></select></div>
+                <details id="ad-illustration-finder" class="product-finder illustration-finder server-nav">
+                  <summary>Rechercher une illustration ou une photo sur le Web</summary>
+                  <label for="ad-illustration-query">Sujet de l’image</label>
+                  <div class="product-search-row"><input type="search" id="ad-illustration-query" maxlength="120" placeholder="Ex. vaccination, prévention, diabète"><button type="button" class="btn primary" id="ad-illustration-search">Rechercher</button></div>
+                  <label for="ad-illustration-kind">Type de visuel</label><select id="ad-illustration-kind"><option value="illustration">Dessin / illustration en priorité</option><option value="photo">Photographie en priorité</option></select>
+                  <p class="helper">Wikimedia Commons : visuels dont la licence indiquée permet la réutilisation commerciale. Le crédit est conservé sur la diapo. Vérifiez la licence sur la page source.</p>
+                  <a id="ad-illustration-web" class="text-btn" target="_blank" rel="noopener noreferrer" href="https://www.google.com/imghp">Élargir sur Google Images (nouvel onglet)</a>
+                  <p class="product-status" id="ad-illustration-status" role="status" aria-live="polite"></p>
+                  <div id="ad-illustration-results" class="product-results product-gallery-grid"></div>
+                  <div id="ad-illustration-preview" class="product-preview" hidden>
+                    <div class="packshot-checker"><img id="ad-illustration-photo" alt="Illustration à vérifier"></div>
+                    <strong id="ad-illustration-title"></strong><small id="ad-illustration-credit"></small>
+                    <a id="ad-illustration-source" target="_blank" rel="noopener noreferrer">Vérifier la source et la licence</a>
+                    <button id="ad-illustration-use" type="button" class="btn primary wide" disabled>Utiliser cette illustration</button>
+                  </div>
+                </details>
                 <div class="image-input-row"><label class="btn secondary" for="ad-image-upload">Importer une image</label><input hidden type="file" id="ad-image-upload" accept="image/*,.jfif,.avif,.bmp,.svg,.tif,.tiff,.heic,.heif,.ico"><button type="button" id="ad-image-clear" class="text-btn">Retirer</button></div><small id="ad-image-name" class="helper"></small>
                 </div><div class="creation-save-actions server-nav"><button type="button" id="ad-save-creation" class="btn primary">Enregistrer la création</button><button type="button" class="btn secondary" id="ad-add-mixed">Ajouter à la planche mixte</button></div>
               </form>

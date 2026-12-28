@@ -20,3 +20,13 @@
 .ad-canvas-wrap .animated-ad{border-radius:5px;box-shadow:0 4px 16px #28372c25}
 .ad-canvas-wrap .animated-ad .ad-layer{height:100%;background:transparent;box-shadow:none;border-radius:0}
 .ad-canvas-wrap .animated-ad .ad-ornament{aspect-ratio:auto;background:transparent;box-shadow:none;border-radius:0}
+
+/* Additional pharmacy-only ornaments; the product animation is unchanged. */
+.ad-ornament.ad-ornament-orbit{animation-name:ad-orbit-drift;animation-duration:7s!important;transform-origin:center}
+.ad-ornament.ad-ornament-halo{animation-name:ad-halo-float;animation-duration:4.7s!important}
+.ad-ornament.ad-ornament-underline{animation-name:ad-underline-breathe;animation-duration:3.4s!important}
+.ad-ornament.ad-ornament-vertical{animation-name:ad-vertical-breathe;animation-duration:4s!important}
+@keyframes ad-orbit-drift{0%{transform:translate(-1.5%,.5%) rotate(-7deg) scale(.99)}100%{transform:translate(1.5%,-.5%) rotate(9deg) scale(1.035)}}
+@keyframes ad-halo-float{0%{transform:translate(-8%,12%) rotate(-16deg) scale(.85);opacity:.65}100%{transform:translate(11%,-16%) rotate(25deg) scale(1.12);opacity:1}}
+@keyframes ad-underline-breathe{0%{transform:scaleX(.82);opacity:.82}100%{transform:scaleX(1.10);opacity:1}}
+@keyframes ad-vertical-breathe{0%{transform:scaleY(.9);opacity:.82}100%{transform:scaleY(1.05);opacity:1}}

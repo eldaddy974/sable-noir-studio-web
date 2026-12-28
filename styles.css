@@ -294,3 +294,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 .product-gallery-grid .product-result-text strong{font-size:12px;line-height:1.3}.product-gallery-grid .product-result-text small{font-size:11px;line-height:1.3}
 .product-gallery-grid .product-result-action{margin-top:auto;padding-top:5px;border-top:1px solid #e0e9e3;text-align:center;font-size:12px}
 @media(max-width:350px){.product-results.product-gallery-grid{grid-template-columns:minmax(0,1fr)}}
+
+.illustration-finder{margin:10px 0;padding:12px;min-width:0}.illustration-finder summary{cursor:pointer;color:#285443;font-weight:700;line-height:1.35}.illustration-finder[open] summary{margin-bottom:10px}.illustration-finder .product-gallery-grid:empty{display:none}.illustration-finder .product-results{margin-top:7px}.illustration-finder .product-preview{margin-top:10px}.illustration-finder .packshot-checker img{object-fit:contain;max-height:300px;width:100%}.illustration-finder .product-result-text small{color:#486858}
+.illustration-finder:not([open])>*:not(summary){display:none!important}
