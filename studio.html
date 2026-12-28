@@ -4,23 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sable Noir Studio</title>
-  <link rel="stylesheet" href="styles.css?v=1.0.33">
-  <link rel="stylesheet" href="visual-group.css?v=1.0.33">
-  <link rel="stylesheet" href="ad-motion.css?v=1.0.33">
-  <link rel="stylesheet" href="ad-controls.css?v=1.0.33">
-  <script defer src="label-pdf.js?v=1.0.33"></script>
-  <script defer src="ad-render.js?v=1.0.33"></script>
-  <script defer src="ad-controls.js?v=1.0.33"></script>
-  <script defer src="print-render.js?v=1.0.33"></script>
-  <script defer src="app.js?v=1.0.33"></script>
-  <script defer src="ad-editor.js?v=1.0.33"></script>
-  <script defer src="print-studio.js?v=1.0.33"></script>
-  <script defer src="packshot.js?v=1.0.33"></script>
-  <script defer src="ppt-legacy.js?v=1.0.33"></script>
-  <script defer src="visual-group.js?v=1.0.33"></script>
-  <script defer src="product-finder.js?v=1.0.33"></script>
-  <script defer src="pptx-draft.js?v=1.0.33"></script>
-  <script defer src="ote-batch.js?v=1.0.33"></script>
+  <link rel="stylesheet" href="styles.css?v=1.0.34">
+  <link rel="stylesheet" href="visual-group.css?v=1.0.34">
+  <link rel="stylesheet" href="ad-motion.css?v=1.0.34">
+  <link rel="stylesheet" href="ad-controls.css?v=1.0.34">
+  <script defer src="label-pdf.js?v=1.0.34"></script>
+  <script defer src="ad-render.js?v=1.0.34"></script>
+  <script defer src="ad-controls.js?v=1.0.34"></script>
+  <script defer src="print-render.js?v=1.0.34"></script>
+  <script defer src="app.js?v=1.0.34"></script>
+  <script defer src="ad-editor.js?v=1.0.34"></script>
+  <script defer src="print-studio.js?v=1.0.34"></script>
+  <script defer src="packshot.js?v=1.0.34"></script>
+  <script defer src="ppt-legacy.js?v=1.0.34"></script>
+  <script defer src="visual-group.js?v=1.0.34"></script>
+  <script defer src="product-finder.js?v=1.0.34"></script>
+  <script defer src="pptx-draft.js?v=1.0.34"></script>
+  <script defer src="ote-batch.js?v=1.0.34"></script>
 <style id="print-page-style"></style>
 </head>
 <body>
@@ -72,7 +72,7 @@
  <section id="label-product-gallery" class="product-gallery" aria-label="Galerie de visuels" hidden><div class="product-gallery-head"><strong>Galerie de visuels</strong><span id="label-product-count" aria-live="polite"></span></div><div id="label-product-results" class="product-results product-gallery-grid"></div></section>
  <div class="product-preview" id="label-product-preview" hidden><div class="packshot-checker"><img id="label-product-photo" alt="Visuel du produit à vérifier"></div><strong id="label-product-title"></strong><small id="label-product-details"></small><a id="label-product-source" target="_blank" rel="noopener noreferrer" hidden>Consulter la source</a><p class="helper" id="label-product-cutout"></p>
  <div class="cutout-tools"><label for="label-product-tolerance">Tolérance du détourage <output id="label-product-tolerance-value">36</output></label><input id="label-product-tolerance" type="range" min="8" max="95" step="1" value="36"><div class="product-visual-actions"><button type="button" class="btn secondary" id="label-product-recut">Détourer de nouveau</button><button type="button" class="btn secondary" id="label-product-sample">Choisir le fond</button></div><p class="helper">Sur fond coloré, choisissez le fond directement sur la photo originale. Réduisez la tolérance si le produit est effacé.</p></div>
- <div id="label-product-provenance" class="product-provenance" hidden><label for="label-product-source-url">Lien de la page fabricant (facultatif)</label><input id="label-product-source-url" type="url" placeholder="https://…" maxlength="350"><label class="product-original"><input id="label-product-manufacturer" type="checkbox"> Photo provenant du fabricant (à confirmer)</label><label for="label-product-date">Date de la photo, si connue</label><input id="label-product-date" type="date"></div><label class="product-original"><input type="checkbox" id="label-product-original"> Conserver l’image originale</label><button class="btn primary wide" type="button" id="label-product-use">Utiliser ce visuel</button></div></section>
+ <div id="label-product-provenance" class="product-provenance" hidden><label for="label-product-source-url">Lien de la page fabricant (facultatif)</label><input id="label-product-source-url" type="url" placeholder="https://…" maxlength="350"><label class="product-original"><input id="label-product-manufacturer" type="checkbox"> Photo provenant du fabricant (à confirmer)</label><label for="label-product-date">Date de la photo, si connue</label><input id="label-product-date" type="date"></div><label class="product-original"><input type="checkbox" id="label-product-original"> Conserver l’image originale</label><div class="visual-quality-tools"><button type="button" class="btn secondary wide" id="label-product-enhance" aria-pressed="false">Améliorer la qualité du visuel</button><small id="label-product-quality-status" class="visual-quality-status" role="status" aria-live="polite"></small></div><button class="btn primary wide" type="button" id="label-product-use">Utiliser ce visuel</button></div></section>
                 <div id="label-brand-block"><label for="label-brand">Marque <span>facultatif</span></label>
                 <input id="label-brand" maxlength="45" placeholder="Ex. AMILAB"></div>
                 <label for="label-name"><span id="label-name-caption" style="float:none;font-size:13px;font-weight:700;color:inherit">Nom du produit *</span></label>
@@ -129,7 +129,7 @@
  <section id="ad-product-gallery" class="product-gallery" aria-label="Galerie de visuels" hidden><div class="product-gallery-head"><strong>Galerie de visuels</strong><span id="ad-product-count" aria-live="polite"></span></div><div id="ad-product-results" class="product-results product-gallery-grid"></div></section>
  <div class="product-preview" id="ad-product-preview" hidden><div class="packshot-checker"><img id="ad-product-photo" alt="Visuel du produit à vérifier"></div><strong id="ad-product-title"></strong><small id="ad-product-details"></small><a id="ad-product-source" target="_blank" rel="noopener noreferrer" hidden>Consulter la source</a><p class="helper" id="ad-product-cutout"></p>
  <div class="cutout-tools"><label for="ad-product-tolerance">Tolérance du détourage <output id="ad-product-tolerance-value">36</output></label><input id="ad-product-tolerance" type="range" min="8" max="95" step="1" value="36"><div class="product-visual-actions"><button type="button" class="btn secondary" id="ad-product-recut">Détourer de nouveau</button><button type="button" class="btn secondary" id="ad-product-sample">Choisir le fond</button></div><p class="helper">Sur fond coloré, choisissez le fond directement sur la photo originale. Réduisez la tolérance si le produit est effacé.</p></div>
- <div id="ad-product-provenance" class="product-provenance" hidden><label for="ad-product-source-url">Lien de la page fabricant (facultatif)</label><input id="ad-product-source-url" type="url" placeholder="https://…" maxlength="350"><label class="product-original"><input id="ad-product-manufacturer" type="checkbox"> Photo provenant du fabricant (à confirmer)</label><label for="ad-product-date">Date de la photo, si connue</label><input id="ad-product-date" type="date"></div><label class="product-original"><input type="checkbox" id="ad-product-original"> Conserver l’image originale</label><button class="btn primary wide" type="button" id="ad-product-use">Utiliser ce visuel</button></div></section>
+ <div id="ad-product-provenance" class="product-provenance" hidden><label for="ad-product-source-url">Lien de la page fabricant (facultatif)</label><input id="ad-product-source-url" type="url" placeholder="https://…" maxlength="350"><label class="product-original"><input id="ad-product-manufacturer" type="checkbox"> Photo provenant du fabricant (à confirmer)</label><label for="ad-product-date">Date de la photo, si connue</label><input id="ad-product-date" type="date"></div><label class="product-original"><input type="checkbox" id="ad-product-original"> Conserver l’image originale</label><div class="visual-quality-tools"><button type="button" class="btn secondary wide" id="ad-product-enhance" aria-pressed="false">Améliorer la qualité du visuel</button><small id="ad-product-quality-status" class="visual-quality-status" role="status" aria-live="polite"></small></div><button class="btn primary wide" type="button" id="ad-product-use">Utiliser ce visuel</button></div></section>
                 <div id="ad-fields" class="ad-dynamic-fields"></div>
                 <div id="ad-image-block"><label for="ad-image-upload">Image du produit ou visuel <span>facultatif</span></label>
                 <div id="ad-media-picker" class="server-nav"><select id="ad-media"><option value="">Aucun visuel</option></select></div>
@@ -157,7 +157,7 @@
                     <a id="ad-illustration-source" target="_blank" rel="noopener noreferrer" hidden>Vérifier la source et la licence</a>
                     <p id="ad-illustration-cutout" class="helper"></p>
                     <div class="cutout-tools"><label for="ad-illustration-tolerance">Tolérance du détourage <output id="ad-illustration-tolerance-value">36</output></label><input id="ad-illustration-tolerance" type="range" min="8" max="95" step="1" value="36"><div class="product-visual-actions"><button type="button" class="btn secondary" id="ad-illustration-recut">Détourer de nouveau</button><button type="button" class="btn secondary" id="ad-illustration-sample">Choisir le fond</button></div><p class="helper">Sur fond coloré, choisissez le fond de l’image originale. Réduisez la tolérance si le sujet disparaît.</p></div>
-                    <label class="product-original"><input type="checkbox" id="ad-illustration-original"> Conserver l’image originale</label>
+                    <label class="product-original"><input type="checkbox" id="ad-illustration-original"> Conserver l’image originale</label><div class="visual-quality-tools"><button type="button" class="btn secondary wide" id="ad-illustration-enhance" aria-pressed="false">Améliorer la qualité du visuel</button><small id="ad-illustration-quality-status" class="visual-quality-status" role="status" aria-live="polite"></small></div>
                     <div id="ad-illustration-provenance" class="product-provenance" hidden><label for="ad-illustration-source-url">Lien vers la page source (facultatif)</label><input id="ad-illustration-source-url" type="url" maxlength="350" placeholder="https://…"><label for="ad-illustration-credit-input">Auteur et licence (facultatif)</label><input id="ad-illustration-credit-input" type="text" maxlength="125" placeholder="Ex. Auteur · CC BY 4.0"><p class="helper">Vérifiez que l’image peut être réutilisée sur vos écrans. Google Images ne garantit pas les droits.</p></div>
                     <button id="ad-illustration-use" type="button" class="btn primary wide" disabled>Utiliser ce visuel</button>
                   </div>

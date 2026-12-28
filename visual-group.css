@@ -56,3 +56,5 @@
 
 #ad-illustration-wikimedia-filters[hidden]{display:none!important}
 #ad-illustration-wikimedia-filters .btn{margin-top:8px}
+
+.visual-quality-tools{display:grid;gap:6px;border-top:1px solid #e0e9e3;padding-top:9px}.visual-quality-tools .btn{min-height:44px;white-space:normal}.visual-quality-tools .btn[aria-pressed="true"]{background:#e4f0e9;border-color:#62947b;color:#205943}.visual-quality-status:not(:empty){display:block;font-size:12px;line-height:1.45;color:#496557}.visual-quality-status:empty{display:none}

@@ -120,5 +120,46 @@ async function processBlob(blob,options={}){
  return {blob:await canvasBlob(trim),kind:result.kind,shadowAdded,reason:(result.kind==='cutout'?'Fond détouré':'Photo transparente')+' · PNG transparent'+(shadowAdded?' avec ombre portée':'')+'. Vérifiez le produit et ses contours.'};
  }finally{URL.revokeObjectURL(url);}
 }
-globalThis.SablePackshot={cutoutPixels,processBlob,projectedShadow,detectImageType,normalizeImage};
+// Resolution enhancement is deliberately non-generative: interpolate and
+// gently sharpen luminance, without creating invented product details.
+function enhancementDimensions(w,h){
+ if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1)throw Error('Dimensions de l’image invalides.');
+ const longest=Math.max(w,h);
+ if(longest>2400||w*h>5760000)throw Error('Ce visuel dispose déjà d’une définition élevée. L’original est conservé.');
+ const ratio=Math.max(1,Math.min(3,2400/longest,Math.sqrt(5760000/(w*h))));
+ return {width:Math.min(2400,Math.max(1,Math.round(w*ratio))),height:Math.min(2400,Math.max(1,Math.round(h*ratio)))};
+}
+function sharpenPixels(data,w,h){
+ if(!Number.isSafeInteger(w)||!Number.isSafeInteger(h)||w<1||h<1||data.length!==w*h*4)throw Error('Image invalide.');
+ const out=new Uint8ClampedArray(data),stride=w*4;
+ const luma=i=>(data[i]*77+data[i+1]*150+data[i+2]*29)/256;
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){
+  const i=y*stride+x*4;
+  // Skip translucent pixels and the immediate alpha boundary. The existing
+  // cutout silhouette and soft shadow are untouched by sharpening.
+  if(data[i+3]<240||data[i-4+3]<240||data[i+4+3]<240||data[i-stride+3]<240||data[i+stride+3]<240)continue;
+  const center=luma(i),blur=(4*center+luma(i-4)+luma(i+4)+luma(i-stride)+luma(i+stride))/8;
+  const detail=center-blur;
+  if(Math.abs(detail)<2.5)continue;
+  const delta=Math.max(-20,Math.min(20,detail*.9));
+  for(let k=0;k<3;k++)out[i+k]=data[i+k]+delta;
+ }
+ return out;
+}
+async function enhanceBlob(blob){
+ const url=URL.createObjectURL(blob),im=new Image();im.src=url;
+ let canvas;
+ try{
+  await im.decode();
+  const fromWidth=im.naturalWidth,fromHeight=im.naturalHeight,{width,height}=enhancementDimensions(fromWidth,fromHeight);
+  canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true});if(!ctx)throw Error('Traitement d’image indisponible.');
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';ctx.drawImage(im,0,0,width,height);
+  const pixels=ctx.getImageData(0,0,width,height);pixels.data.set(sharpenPixels(pixels.data,width,height));ctx.putImageData(pixels,0,0);
+  const output=await canvasBlob(canvas);
+  if(output.size>30*1024*1024)throw Error('Le PNG amélioré est trop volumineux. Le visuel précédent est conservé.');
+  return {blob:output,fromWidth,fromHeight,width,height};
+ }finally{URL.revokeObjectURL(url);if(canvas){canvas.width=1;canvas.height=1;}}
+}
+globalThis.SablePackshot={cutoutPixels,processBlob,projectedShadow,detectImageType,normalizeImage,enhanceBlob,enhancementDimensions,sharpenPixels};
 })();
