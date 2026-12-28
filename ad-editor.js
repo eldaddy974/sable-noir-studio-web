@@ -144,6 +144,42 @@ if($('ad-enhance-existing')){
  };
 }
 
+// Full-size viewer for both comparison images.
+if($('quality-viewer')){
+ const viewer=$('quality-viewer'),image=$('quality-view-image'),viewport=$('quality-viewport');
+ let zoom=1,fitMode=true,trigger=null;
+ function displayZoom(value,keepCenter=false){
+  if(!image.naturalWidth)return;
+  const old=zoom,cx=(viewport.scrollLeft+viewport.clientWidth/2)/old,cy=(viewport.scrollTop+viewport.clientHeight/2)/old;
+  zoom=Math.max(.05,Math.min(4,value));
+  image.style.width=Math.round(image.naturalWidth*zoom)+'px';
+  image.style.height=Math.round(image.naturalHeight*zoom)+'px';
+  $('quality-zoom-value').textContent=Math.round(zoom*100)+' %';
+  if(keepCenter){viewport.scrollLeft=Math.max(0,cx*zoom-viewport.clientWidth/2);viewport.scrollTop=Math.max(0,cy*zoom-viewport.clientHeight/2);}
+  else{viewport.scrollLeft=0;viewport.scrollTop=0;}
+ }
+ function fitImage(){
+  fitMode=true;if(!image.naturalWidth)return;
+  displayZoom(Math.min(viewport.clientWidth/image.naturalWidth,viewport.clientHeight/image.naturalHeight,1));
+ }
+ document.querySelectorAll('[data-quality-view]').forEach(button=>button.onclick=()=>{
+  const after=button.dataset.qualityView==='after',source=$(after?'ad-quality-after':'ad-quality-before');
+  if(!source.getAttribute('src'))return;
+  trigger=button;fitMode=true;
+  $('quality-viewer-title').textContent=after?'Visuel amélioré':'Visuel précédent';
+  image.alt=after?'Visuel amélioré en grand':'Visuel précédent en grand';
+  image.onload=()=>{if(fitMode)fitImage();};
+  image.src=source.src;viewer.showModal();
+  if(image.complete&&image.naturalWidth)fitImage();
+ });
+ $('quality-zoom-in').onclick=()=>{fitMode=false;displayZoom(zoom*1.5,true);};
+ $('quality-zoom-out').onclick=()=>{fitMode=false;displayZoom(zoom/1.5,true);};
+ $('quality-fit').onclick=fitImage;
+ $('quality-native').onclick=()=>{fitMode=false;displayZoom(1);};
+ $('quality-view-close').onclick=()=>viewer.close();
+ viewer.addEventListener('close',()=>{image.removeAttribute('src');trigger?.focus();trigger=null;});
+ window.addEventListener('resize',()=>{if(viewer.open&&fitMode)fitImage();});
+}
 $('ad-reset').onclick=()=>{if(reset())openIndividual();};
 $('ad-open-single').onclick=beginIndividual;
 $('ote-batch-open-single').onclick=beginIndividual;

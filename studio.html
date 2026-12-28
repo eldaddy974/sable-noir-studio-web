@@ -4,23 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sable Noir Studio</title>
-  <link rel="stylesheet" href="styles.css?v=1.0.35">
-  <link rel="stylesheet" href="visual-group.css?v=1.0.35">
-  <link rel="stylesheet" href="ad-motion.css?v=1.0.35">
-  <link rel="stylesheet" href="ad-controls.css?v=1.0.35">
-  <script defer src="label-pdf.js?v=1.0.35"></script>
-  <script defer src="ad-render.js?v=1.0.35"></script>
-  <script defer src="ad-controls.js?v=1.0.35"></script>
-  <script defer src="print-render.js?v=1.0.35"></script>
-  <script defer src="app.js?v=1.0.35"></script>
-  <script defer src="ad-editor.js?v=1.0.35"></script>
-  <script defer src="print-studio.js?v=1.0.35"></script>
-  <script defer src="packshot.js?v=1.0.35"></script>
-  <script defer src="ppt-legacy.js?v=1.0.35"></script>
-  <script defer src="visual-group.js?v=1.0.35"></script>
-  <script defer src="product-finder.js?v=1.0.35"></script>
-  <script defer src="pptx-draft.js?v=1.0.35"></script>
-  <script defer src="ote-batch.js?v=1.0.35"></script>
+  <link rel="stylesheet" href="styles.css?v=1.0.36">
+  <link rel="stylesheet" href="visual-group.css?v=1.0.36">
+  <link rel="stylesheet" href="ad-motion.css?v=1.0.36">
+  <link rel="stylesheet" href="ad-controls.css?v=1.0.36">
+  <script defer src="label-pdf.js?v=1.0.36"></script>
+  <script defer src="ad-render.js?v=1.0.36"></script>
+  <script defer src="ad-controls.js?v=1.0.36"></script>
+  <script defer src="print-render.js?v=1.0.36"></script>
+  <script defer src="app.js?v=1.0.36"></script>
+  <script defer src="ad-editor.js?v=1.0.36"></script>
+  <script defer src="print-studio.js?v=1.0.36"></script>
+  <script defer src="packshot.js?v=1.0.36"></script>
+  <script defer src="ppt-legacy.js?v=1.0.36"></script>
+  <script defer src="visual-group.js?v=1.0.36"></script>
+  <script defer src="product-finder.js?v=1.0.36"></script>
+  <script defer src="pptx-draft.js?v=1.0.36"></script>
+  <script defer src="ote-batch.js?v=1.0.36"></script>
 <style id="print-page-style"></style>
 </head>
 <body>
@@ -254,11 +254,30 @@
 <h2 id="ad-quality-title">Améliorer la qualité du visuel</h2>
 <p>Comparez les deux versions avant de remplacer le visuel de cette diapositive.</p>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-<figure style="margin:0;min-width:0"><figcaption>Avant</figcaption><img id="ad-quality-before" alt="Visuel précédent" style="width:100%;height:180px;object-fit:contain;background:#e4e9e5"></figure>
-<figure style="margin:0;min-width:0"><figcaption>Après</figcaption><img id="ad-quality-after" alt="Visuel amélioré" style="width:100%;height:180px;object-fit:contain;background:#e4e9e5"></figure>
-</div><p id="ad-quality-status" role="status"></p>
+<figure style="margin:0;min-width:0"><figcaption>Avant</figcaption><button type="button" class="quality-open-image" style="display:block;width:100%;padding:0;border:1px solid #cbd9ce;border-radius:4px;overflow:hidden;cursor:zoom-in" data-quality-view="before" aria-label="Agrandir le visuel avant"><img id="ad-quality-before" alt="Visuel précédent" style="width:100%;height:180px;object-fit:contain;background:#e4e9e5"></button></figure>
+<figure style="margin:0;min-width:0"><figcaption>Après</figcaption><button type="button" class="quality-open-image" style="display:block;width:100%;padding:0;border:1px solid #cbd9ce;border-radius:4px;overflow:hidden;cursor:zoom-in" data-quality-view="after" aria-label="Agrandir le visuel après"><img id="ad-quality-after" alt="Visuel amélioré" style="width:100%;height:180px;object-fit:contain;background:#e4e9e5"></button></figure>
+</div><p>Appuyez sur une image pour l’agrandir et zoomer.</p><p id="ad-quality-status" role="status"></p>
 <p>Le visuel précédent reste dans la médiathèque.</p>
 <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn secondary" id="ad-quality-cancel">Annuler</button><button type="button" class="btn primary" id="ad-quality-apply" disabled>Utiliser le visuel amélioré</button></div>
+</dialog>
+<dialog id="quality-viewer" aria-labelledby="quality-viewer-title" style="width:96vw;height:94vh;height:94dvh;max-width:none;max-height:none;padding:12px;border:1px solid #cbd9ce;border-radius:12px;box-sizing:border-box">
+<div style="display:flex;flex-direction:column;height:100%;gap:8px">
+<h2 id="quality-viewer-title" style="margin:0">Visuel agrandi</h2>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+<button type="button" class="btn secondary" id="quality-zoom-out" aria-label="Réduire le zoom">−</button>
+<output id="quality-zoom-value" aria-live="polite">100 %</output>
+<button type="button" class="btn secondary" id="quality-zoom-in" aria-label="Augmenter le zoom">+</button>
+<button type="button" class="btn secondary" id="quality-fit">Ajuster à l’écran</button>
+<button type="button" class="btn secondary" id="quality-native">Taille réelle</button>
+<button type="button" class="btn primary" id="quality-view-close">Fermer</button>
+</div>
+<div id="quality-viewport" tabindex="0" aria-label="Image agrandie, zone défilante" style="flex:1;min-height:0;overflow:auto;background:#e4e9e5;overscroll-behavior:contain">
+<div style="display:grid;place-items:center;min-width:100%;min-height:100%;width:max-content;height:max-content">
+<img id="quality-view-image" alt="" style="display:block;max-width:none;max-height:none">
+</div>
+</div>
+<small>Faites défiler l’image pour voir les détails lorsque vous zoomez.</small>
+</div>
 </dialog>
 </body>
 </html>
