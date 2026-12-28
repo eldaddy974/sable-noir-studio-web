@@ -9,7 +9,7 @@ function createSession(doc){
  let pending=0;
  function record(slide,paths){
   const key=keyOf(slide,paths);
-  if(!records.has(key))records.set(key,{chosen:'original',result:null,original:null,loading:null,enhancing:null});
+  if(!records.has(key))records.set(key,{chosen:'original',result:null,source:null,original:null,loading:null,enhancing:null});
   return records.get(key);
  }
  async function original(slide,paths){
@@ -39,13 +39,16 @@ function createSession(doc){
  function choose(slide,paths,choice){
   const r=record(slide,paths);
   if(choice==='enhanced'&&!r.result)throw Error('Le visuel amélioré est indisponible.');
-  r.chosen=choice==='enhanced'?'enhanced':'original';
+  if(choice==='source'&&!r.source)throw Error('Le visuel source est indisponible.');
+  r.chosen=['enhanced','source'].includes(choice)?choice:'original';
  }
+ function selectSource(slide,paths,source){const r=record(slide,paths);r.source=source;r.chosen='source';}
+ function sourceInfo(slide,paths){const r=records.get(keyOf(slide,paths));return r?.chosen==='source'?r.source:null;}
  function override(slide,paths){
   const r=records.get(keyOf(slide,paths));
-  return r?.chosen==='enhanced'?r.result?.blob||null:null;
+  return r?.chosen==='enhanced'?r.result?.blob||null:r?.chosen==='source'?r.source?.blob||null:null;
  }
- return {original,enhance,choose,override,record,get busy(){return pending>0;}};
+ return {original,enhance,choose,selectSource,sourceInfo,override,record,get busy(){return pending>0;}};
 }
 function node(tag,cls,text){
  const el=document.createElement(tag);if(cls)el.className=cls;if(text)el.textContent=text;return el;
@@ -54,10 +57,11 @@ function mount(host,session,slide,paths){
  const r=session.record(slide,paths),id='pptx-quality-'+(++nextId);
  let alive=true,urls=[];
  const url=blob=>{const u=URL.createObjectURL(blob);urls.push(u);return u;};
- const wrap=node('section','pptx-quality'),button=node('button','btn secondary wide','Améliorer la qualité du visuel');
+ const wrap=node('section','pptx-quality'),button=node('button','btn secondary wide','Agrandir localement');
  button.type='button';button.disabled=true;
- const grid=node('div','pptx-quality-grid'),before=node('img'),after=node('img');
+ const grid=node('div','pptx-quality-grid'),before=node('img'),after=node('img'),sourceImage=node('img');
  before.alt='Visuel PowerPoint avant amélioration';after.alt='Visuel après amélioration';
+ sourceImage.alt='Visuel source retrouvé';
  const status=node('p','helper');status.setAttribute('role','status');
  const choices=node('fieldset','pptx-quality-choices'),legend=node('legend','','Visuel à utiliser');choices.append(legend);
  const radios={};
@@ -71,7 +75,15 @@ function mount(host,session,slide,paths){
   line.append(radio,document.createTextNode(label));choices.append(line);radios[choice]=radio;
   return link;
  }
- const beforeLink=card('Original',before,'original'),afterLink=card('Amélioré',after,'enhanced');
+ const beforeLink=card('Original',before,'original'),afterLink=card('Amélioré',after,'enhanced'),sourceLink=card('Source retrouvée',sourceImage,'source');
+ sourceLink.parentElement.hidden=true;radios.source.disabled=true;radios.source.parentElement.hidden=true;
+ function showSource(){
+  if(!alive||!r.source)return;
+  sourceImage.src=url(r.source.blob);sourceLink.href=sourceImage.src;sourceLink.parentElement.hidden=false;
+  radios.source.disabled=false;radios.source.parentElement.hidden=false;radios.source.checked=r.chosen==='source';
+  radios.original.checked=r.chosen==='original';radios.enhanced.checked=r.chosen==='enhanced';
+  choices.hidden=false;grid.classList.add('has-source');
+ }
  function showResult(){
   if(!alive||!r.result)return;
   if(!afterLink.getAttribute('href')){after.src=url(r.result.blob);afterLink.href=after.src;}
@@ -79,16 +91,21 @@ function mount(host,session,slide,paths){
   const x=r.result;status.textContent=x.fromWidth+' × '+x.fromHeight+' → '+x.width+' × '+x.height+' px. Vérifiez le résultat et choisissez la version à utiliser.';
   button.hidden=true;
  }
- afterLink.parentElement.hidden=true;choices.hidden=true;wrap.append(grid,button,choices,status);host.replaceChildren(wrap);
+ const searchHost=node('div');
+ afterLink.parentElement.hidden=true;choices.hidden=true;wrap.append(grid,choices,status,searchHost,button);host.replaceChildren(wrap);
+ const searchView=root.SableVisualSearch?.mount(searchHost,()=>session.original(slide,paths),source=>{
+  session.selectSource(slide,paths,source);showSource();
+  status.textContent='Source retrouvée · '+source.width+' × '+source.height+' px. Vérifiez le produit et choisissez la version.';
+ });
  session.original(slide,paths).then(blob=>{
-  if(!alive)return;before.src=url(blob);beforeLink.href=before.src;button.disabled=false;showResult();
+  if(!alive)return;before.src=url(blob);beforeLink.href=before.src;button.disabled=false;showResult();showSource();
  }).catch(e=>{if(alive)status.textContent=e.message;});
  button.onclick=async()=>{
   button.disabled=true;status.textContent='Amélioration en cours…';
   try{await session.enhance(slide,paths);showResult();}
   catch(e){if(alive){status.textContent=e.message||'Amélioration impossible. L’original est conservé.';button.disabled=false;}}
  };
- return {destroy(){alive=false;for(const u of urls)URL.revokeObjectURL(u);urls=[];wrap.remove();}};
+ return {destroy(){alive=false;searchView?.destroy();for(const u of urls)URL.revokeObjectURL(u);urls=[];wrap.remove();}};
 }
 function mountBatch(host,session,plan){
  const rows=plan.filter(row=>row.imagePaths?.length);

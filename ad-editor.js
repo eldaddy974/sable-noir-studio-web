@@ -91,7 +91,7 @@ $('ad-image-upload').onchange=async e=>{const file=e.target.files?.[0];e.target.
  persist();refreshMedia();if(!standalone)refresh();}catch(err){notify(err.message,true);}};
 // Enhance the image already attached to this slide, including after
 // opening it through Campagnes > Modifier.
-let qualityResult=null,qualityTarget=null,qualityUrls=[],qualityRun=0;
+let qualityResult=null,qualityTarget=null,qualityUrls=[],qualityRun=0,qualitySearch=null;
 function qualityAvailability(){
  const button=$('ad-enhance-existing'),hint=$('ad-enhance-hint');if(!button)return;
  const available=!!imageSource();button.disabled=!available;
@@ -99,6 +99,7 @@ function qualityAvailability(){
 }
 function clearQuality(){
  qualityRun++;qualityResult=null;qualityTarget=null;
+ qualitySearch?.destroy();qualitySearch=null;
  for(const url of qualityUrls)URL.revokeObjectURL(url);qualityUrls=[];
  $('ad-quality-before').removeAttribute('src');$('ad-quality-after').removeAttribute('src');
 }
@@ -114,11 +115,26 @@ async function openQuality(){
   const original=await toBlob(canvas,'image/png');canvas.width=1;canvas.height=1;
   if(run!==qualityRun)return;
   const before=URL.createObjectURL(original);qualityUrls.push(before);$('ad-quality-before').src=before;document.querySelector('[data-quality-view="before"]')?.setAttribute('href',before);
-  const result=await SablePackshot.enhanceBlob(original);if(run!==qualityRun)return;
-  const after=URL.createObjectURL(result.blob);qualityUrls.push(after);$('ad-quality-after').src=after;document.querySelector('[data-quality-view="after"]')?.setAttribute('href',after);
-  qualityResult=result;$('ad-quality-status').textContent=result.fromWidth+' × '+result.fromHeight+' → '+result.width+' × '+result.height+' px · netteté renforcée';
-  $('ad-quality-apply').disabled=false;
- }catch(e){if(run===qualityRun)$('ad-quality-status').textContent=e.message||'Amélioration impossible. Le visuel précédent est conservé.';}
+  qualitySearch=globalThis.SableVisualSearch?.mount($('ad-quality-search'),()=>original,source=>{
+   if(run!==qualityRun||draft!==target)return;
+   const after=URL.createObjectURL(source.blob);qualityUrls.push(after);$('ad-quality-after').src=after;document.querySelector('[data-quality-view="after"]')?.setAttribute('href',after);
+   qualityResult={...source,source:true,fromWidth:img.naturalWidth,fromHeight:img.naturalHeight};
+   $('ad-quality-status').textContent='Source retrouvée · '+source.width+' × '+source.height+' px. Vérifiez le produit et les droits.';
+   $('ad-quality-apply').disabled=false;
+  });
+  $('ad-quality-status').textContent='Recherchez une source ou choisissez un agrandissement local.';
+  $('ad-quality-local').disabled=false;
+  $('ad-quality-local').onclick=async()=>{
+   $('ad-quality-local').disabled=true;
+   try{
+    const result=await SablePackshot.enhanceBlob(original);if(run!==qualityRun||qualityResult?.source)return;
+    const after=URL.createObjectURL(result.blob);qualityUrls.push(after);$('ad-quality-after').src=after;document.querySelector('[data-quality-view="after"]')?.setAttribute('href',after);
+    qualityResult=result;$('ad-quality-status').textContent=result.fromWidth+' × '+result.fromHeight+' → '+result.width+' × '+result.height+' px · agrandissement local';
+    $('ad-quality-apply').disabled=false;
+   }catch(e){if(run===qualityRun)$('ad-quality-status').textContent=e.message;}
+   finally{if(run===qualityRun)$('ad-quality-local').disabled=false;}
+  };
+ }catch(e){if(run===qualityRun&&!qualityResult?.source)$('ad-quality-status').textContent='Agrandissement local indisponible. Vous pouvez rechercher une source Google.';}
 }
 if($('ad-enhance-existing')){
  $('ad-enhance-existing').onclick=openQuality;
@@ -131,10 +147,11 @@ if($('ad-enhance-existing')){
   try{
    if(standalone){clearLocal();localImageURL=URL.createObjectURL(result.blob);localImageName='Visuel amélioré';target.mediaId=null;}
    else{
-    const p=old?.product||{},params=new URLSearchParams({name:(old?.name||'Visuel').replace(/\.[^.]+$/,'').slice(0,160)+' - amélioré.png'});
+    const p=result.source?{}:old?.product||{},ext=result.blob.type==='image/jpeg'?'jpg':result.blob.type==='image/webp'?'webp':result.blob.type==='image/avif'?'avif':'png',params=new URLSearchParams({name:(old?.name||'Visuel').replace(/\.[^.]+$/,'').slice(0,160)+' - source.'+ext});
     if(p.code)for(const [k,v] of Object.entries({code:p.code,productName:p.name,brand:p.brand,source:p.source,provider:p.provider,sourceDate:p.date,quantityText:p.quantityText,credit:p.credit,license:p.license,sourcePage:p.sourcePage,transparent:p.transparent?'1':'0',shadowed:p.shadowed?'1':'0',manufacturer:p.manufacturer?'1':'0'}))if(v)params.set(k,v);
-    if(old?.visualSources)params.set('visualSources',JSON.stringify(old.visualSources));
-    const savedMedia=await api('/api/media?'+params,{method:'POST',headers:{'Content-Type':'image/png'},body:result.blob});
+    if(result.source&&result.sourcePage)params.set('visualSources',JSON.stringify([{name:result.title,source:result.sourcePage}]));
+    else if(!result.source&&old?.visualSources)params.set('visualSources',JSON.stringify(old.visualSources));
+    const savedMedia=await api('/api/media?'+params,{method:'POST',headers:{'Content-Type':result.blob.type},body:result.blob});
     if(draft!==target){await load();throw Error('Le visuel a été conservé dans la médiathèque. La création a changé.');}
     clearLocal();target.mediaId=savedMedia.id;await load();
    }

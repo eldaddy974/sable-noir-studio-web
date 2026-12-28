@@ -155,10 +155,10 @@ function mergeLabelDrafts(existing,imported,limit=120){
 }
 // Ordered batch processing; uploads are independent, and partial failures never discard the text.
 async function processLabelBatch(doc,plan,{upload,compose,makeLabel,visualOverride=()=>null,onProgress=()=>{},concurrency=2}){
- const assets=new Map(doc.images.map(a=>[a.path,a])),cache=new Map(),output=new Array(plan.length);
+ const assets=new Map(doc.images.map(a=>[a.path,a])),cache=new Map(),variants=new Map(),output=new Array(plan.length);
  let cursor=0,done=0;
  const visual=async row=>{
-  const paths=row.imagePaths.slice(0,8),override=visualOverride(row,paths),key=JSON.stringify([paths,!!override]);
+  const paths=row.imagePaths.slice(0,8),override=visualOverride(row,paths);if(override&&!variants.has(override))variants.set(override,variants.size+1);const key=JSON.stringify([paths,override?variants.get(override):0]);
   if(!paths.length)return null;
   if(!cache.has(key))cache.set(key,(async()=>{
    const blobs=override?[]:await Promise.all(paths.map(async path=>({blob:await assets.get(path).blob(),name:assets.get(path).name})));
@@ -199,7 +199,7 @@ function sync(prefix){const w=controls[prefix];if(!w||!w.doc||w.busy)return;cons
 async function apply(w){if(w.busy)return;if(w.qualitySession?.busy){w.message.textContent='Attendez la fin de l’amélioration du visuel.';return;}const t=target(w.prefix);if(t!==w.target){render(w);w.message.textContent='Le brouillon a changé. Vérifiez la sélection.';return;}const originalDoc=w.doc,originalSlide=w.slide.value,originalSchema=w.schema,selected=w.doc?.slides[Number(w.slide.value)];if(!selected)return;
  const values=Object.fromEntries(Object.entries(w.inputs).map(([id,input])=>[id,input.value.trim()]));if(w.prefix==='label'&&values.quantity&&!['ml','l','g','kg'].includes(values.unit)){w.message.textContent='Choisissez l’unité de la contenance totale, ou laissez la contenance vide.';return;}
  // Do not guess missing price or publish. Standard Studio validation applies at export/save time.
- w.busy=true;w.apply.disabled=w.media.disabled=w.slide.disabled=w.file.disabled=true;w.qualityHost.inert=true;w.message.textContent='Préparation du brouillon…';try{let media=null;const paths=w.mediaBlock.hidden?[]:selectedPaths(w);if(paths.length){const blob=w.qualitySession.override(selected.number,paths)||await w.qualitySession.original(selected.number,paths);const name='PPTX · diapo '+selected.number+' · '+(paths.length===1?w.assets[Number(w.media.value)].name:'Montage');media=await api('/api/media?'+new URLSearchParams({name}),{method:'POST',headers:{'Content-Type':blob.type},body:blob});await load();}
+ w.busy=true;w.apply.disabled=w.media.disabled=w.slide.disabled=w.file.disabled=true;w.qualityHost.inert=true;w.message.textContent='Préparation du brouillon…';try{let media=null;const paths=w.mediaBlock.hidden?[]:selectedPaths(w);if(paths.length){const blob=w.qualitySession.override(selected.number,paths)||await w.qualitySession.original(selected.number,paths);const name='PPTX · diapo '+selected.number+' · '+(paths.length===1?w.assets[Number(w.media.value)].name:'Montage');const params=new URLSearchParams({name}),source=w.qualitySession.sourceInfo(selected.number,paths);if(source?.sourcePage)params.set('visualSources',JSON.stringify([{name:source.title,source:source.sourcePage}]));media=await api('/api/media?'+params,{method:'POST',headers:{'Content-Type':blob.type},body:blob});await load();}
   const latest=target(w.prefix),schema=w.prefix==='label'?latest.type:latest.theme+'-'+latest.template;if(latest!==t||schema!==originalSchema||w.doc!==originalDoc||w.slide.value!==originalSlide){w.message.textContent='Le brouillon actif a changé. Le visuel éventuellement importé reste dans la médiathèque.';return;}
   if(w.prefix==='label'){if(t.type==='banner'){t.brand='';t.price='';t.old='';t.quantity='';t.unit='ml';}for(const f of specs(w.prefix,t))t[f.id]=values[f.id]||'';if(!t.unit)t.unit='ml';t.mediaId=media?.id||null;t.productCode='';t.photoCredit='';persistLabels();readSelected();}
   else globalThis.AdEditor.applyImported(t,values,media);
@@ -245,7 +245,7 @@ async function applyBatch(w){
  try{
   const result=await processLabelBatch(doc,plan,{
    visualOverride:(row,paths)=>w.qualitySession.override(row.number,paths),
-   async upload(row,blob){const name=(fileName.replace(/\.(?:ppt[xm]?|pps[xm]?|pot[xm]?)$/i,'')+' · diapo '+row.number).slice(0,165);return api('/api/media?'+new URLSearchParams({name}),{method:'POST',headers:{'Content-Type':blob.type},body:blob});},
+   async upload(row,blob){const name=(fileName.replace(/\.(?:ppt[xm]?|pps[xm]?|pot[xm]?)$/i,'')+' · diapo '+row.number).slice(0,165),params=new URLSearchParams({name}),source=w.qualitySession.sourceInfo(row.number,row.imagePaths);if(source?.sourcePage)params.set('visualSources',JSON.stringify([{name:source.title,source:source.sourcePage}]));return api('/api/media?'+params,{method:'POST',headers:{'Content-Type':blob.type},body:blob});},
    compose:items=>SableVisualGroup.compose('mixed',items,items.length),
    makeLabel:(row,media)=>({...emptyLabel(),...row.fields,type:'price',mediaId:media?.id||null,productCode:'',photoCredit:'',pptxSource:{file:fileName.slice(0,160),slide:row.number}}),
    onProgress:(done,total)=>{w.batchProgress.value=done;w.batchStatus.textContent='Importation : '+done+' / '+total+' diapositives…';}

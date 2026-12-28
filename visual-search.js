@@ -1,0 +1,103 @@
+/* Optional Google Lens search. Only an explicitly selected image is sent. */
+(function(root){
+'use strict';
+const request=(path,init)=>root.StudioCloud?root.StudioCloud.request(path,init):fetch(path,init);
+function element(tag,text,cls){const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;}
+function httpsURL(raw){try{const u=new URL(String(raw||''));return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}}
+function decodeBlob(blob){return new Promise((resolve,reject)=>{
+ const url=URL.createObjectURL(blob),im=new Image();
+ const done=()=>URL.revokeObjectURL(url);
+ im.onload=()=>{done();resolve(im);};im.onerror=()=>{done();reject(Error('Image illisible.'));};im.src=url;
+});}
+async function searchJPEG(blob){
+ const im=await decodeBlob(blob),scale=Math.min(1,1500/Math.max(im.naturalWidth,im.naturalHeight));
+ const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(im.naturalWidth*scale));canvas.height=Math.max(1,Math.round(im.naturalHeight*scale));
+ const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(im,0,0,canvas.width,canvas.height);
+ for(const quality of [.86,.70,.52,.35]){
+  const out=await new Promise(r=>canvas.toBlob(r,'image/jpeg',quality));
+  if(out&&out.size<=480000){canvas.width=canvas.height=1;return out;}
+ }
+ canvas.width=canvas.height=1;throw Error('Le visuel est trop volumineux pour la recherche.');
+}
+async function directImage(raw){
+ const url=httpsURL(raw);if(!url)throw Error('Fichier source indisponible.');
+ const im=await new Promise((resolve,reject)=>{
+  const image=new Image(),timer=setTimeout(()=>{image.src='';reject(Error('Source indisponible.'));},7000);
+  image.crossOrigin='anonymous';image.referrerPolicy='no-referrer';
+  image.onload=()=>{clearTimeout(timer);resolve(image);};image.onerror=()=>{clearTimeout(timer);reject(Error('Source indisponible.'));};image.src=url;
+ });
+ const w=im.naturalWidth,h=im.naturalHeight;
+ if(!w||!h||w*h>16000000||Math.max(w,h)>4096)throw Error('Dimensions de la source non prises en charge.');
+ const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;canvas.getContext('2d').drawImage(im,0,0);
+ try{return await new Promise((ok,no)=>canvas.toBlob(b=>b?ok(b):no(Error('Source inaccessible.')),'image/png'));}
+ finally{canvas.width=canvas.height=1;}
+}
+async function inspect(blob){
+ if(!blob||!/^image\/(?:png|jpeg|webp|avif)$/i.test(blob.type)||blob.size>12*1024*1024)throw Error('Choisissez un JPEG, PNG, WebP ou AVIF de 12 Mo maximum.');
+ const im=await decodeBlob(blob),width=im.naturalWidth,height=im.naturalHeight;
+ if(Math.max(width,height)<800)throw Error('Cette source fait '+width+' × '+height+' px. Choisissez un fichier de meilleure définition.');
+ if(width*height>16000000||Math.max(width,height)>4096)throw Error('Dimensions de la source trop grandes.');
+ if(blob.type==='image/avif'){
+  const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;canvas.getContext('2d').drawImage(im,0,0);
+  try{blob=await new Promise((ok,no)=>canvas.toBlob(b=>b&&b.size<=12*1024*1024?ok(b):no(Error('Image convertie trop volumineuse.')),'image/png'));}
+  finally{canvas.width=canvas.height=1;}
+ }
+ return {blob,width,height};
+}
+async function originalFor(c){
+ try{return await directImage(c.originalURL);}catch{}
+ const r=await request('/api/google-lens-image?'+new URLSearchParams({token:c.token}));
+ if(!r.ok){let data;try{data=await r.json();}catch{}throw Error(data?.error||'Source inaccessible. Ouvrez le site source et importez son fichier.');}
+ return r.blob();
+}
+function mount(host,getBlob,onSelect){
+ let alive=true,busy=false,generation=0;
+ const panel=element('section','','visual-search'),title=element('h3','Retrouver le visuel source');
+ const note=element('p','Google Lens recherche des images identiques ou proches. Le visuel sélectionné est envoyé à SerpApi et Google pour cette recherche, dans la limite du quota disponible. Vérifiez le produit et les droits avant de choisir une source.','helper');
+ const start=element('button','Envoyer ce visuel à Google Lens','btn secondary wide');start.type='button';
+ const status=element('p','','helper');status.setAttribute('role','status');
+ const list=element('div','','visual-search-results');
+ const manual=element('label','Importer un fichier source depuis l’appareil','btn secondary');
+ const file=element('input');file.type='file';file.accept='image/png,image/jpeg,image/webp,image/avif';file.hidden=true;manual.append(file);
+ panel.append(title,note,start,status,list,manual);host.append(panel);
+ function setBusy(v){busy=v;start.disabled=v;file.disabled=v;for(const b of list.querySelectorAll('button'))b.disabled=v;}
+ async function select(blob,meta){
+  const current=generation;
+  setBusy(true);status.textContent='Vérification de la définition réelle…';
+  try{const source=await inspect(blob);if(!alive||current!==generation)return;onSelect({...source,...meta});status.textContent='Source sélectionnée · '+source.width+' × '+source.height+' px. Vérifiez le comparatif.';}
+  catch(e){if(alive&&current===generation)status.textContent=e.message;}finally{if(alive&&current===generation)setBusy(false);}
+ }
+ function render(candidates){
+  list.replaceChildren();
+  for(const c of candidates){
+   const card=element('article','','visual-search-card'),thumb=httpsURL(c.thumbnailURL);
+   if(thumb){const img=element('img');img.src=thumb;img.alt='Aperçu de la source';img.loading='lazy';img.referrerPolicy='no-referrer';card.append(img);}
+   card.append(element('strong',c.title),element('small',(c.match==='exact'?'Correspondance exacte':'Visuel proche')+' · '+c.source));
+   const source=httpsURL(c.sourcePage);
+   if(source){const a=element('a','Ouvrir la source');a.href=source;a.target='_blank';a.rel='noopener noreferrer';card.append(a);}
+   const use=element('button','Vérifier le fichier source','btn secondary');use.type='button';
+   use.onclick=async()=>{if(busy)return;const current=generation;setBusy(true);status.textContent='Récupération du fichier source…';
+    try{const blob=await originalFor(c);if(!alive||current!==generation)return;await select(blob,{title:c.title,sourcePage:source});}
+    catch(e){if(alive&&current===generation)status.textContent=e.message+' Vous pouvez importer le fichier depuis votre appareil.';}
+    finally{if(alive&&current===generation)setBusy(false);}
+   };card.append(use);list.append(card);
+  }
+ }
+ start.onclick=async()=>{
+  if(busy)return;const current=generation;setBusy(true);list.replaceChildren();status.textContent='Recherche Google Lens en cours…';
+  try{
+   const blob=await searchJPEG(await getBlob());
+   if(!alive||current!==generation)return;
+   const r=await request('/api/google-lens',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob});
+   let data;try{data=await r.json();}catch{}
+   if(!r.ok)throw Error(data?.error||'Recherche Google Lens indisponible.');
+   if(!alive||current!==generation)return;
+   const rows=Array.isArray(data?.candidates)?data.candidates:[];
+   render(rows);status.textContent=rows.length?rows.length+' résultat(s). Ouvrez la source ou vérifiez son fichier original.'+(data.partial?' Recherche partielle.':''):'Aucune correspondance trouvée. Vous pouvez importer une source depuis votre appareil.';
+  }catch(e){if(alive&&current===generation)status.textContent=e.message;}finally{if(alive&&current===generation)setBusy(false);}
+ };
+ file.onchange=()=>{const f=file.files?.[0];file.value='';if(f&&!busy)return select(f,{title:f.name,sourcePage:''});};
+ return {reset(){generation++;list.replaceChildren();status.textContent='';setBusy(false);},destroy(){alive=false;generation++;panel.remove();}};
+}
+root.SableVisualSearch={mount,inspect};
+})(globalThis);

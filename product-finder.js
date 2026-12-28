@@ -19,14 +19,15 @@ function previewSource(w){
 }
 function resetQuality(w){
  w.quality=null;w.qualityActive=false;w.qualityBusy=false;w.qualityError='';
- if(w.enhance){w.enhance.disabled=true;w.enhance.textContent='Améliorer la qualité du visuel';w.enhance.setAttribute('aria-pressed','false');w.qualityStatus.textContent='';}
+ w.visualSearch?.reset();
+ if(w.enhance){w.enhance.disabled=true;w.enhance.textContent='Agrandir localement';w.enhance.setAttribute('aria-pressed','false');w.qualityStatus.textContent='';}
 }
 function showQuality(w){
  const {base,enhanced}=previewSource(w),available=w.quality?.base===base&&!!base;
  w.enhance.disabled=!base||w.sampling||w.qualityBusy;
  w.enhance.setAttribute('aria-pressed',String(enhanced));
- w.enhance.textContent=enhanced?'Revenir au visuel précédent':available?'Afficher le visuel amélioré':'Améliorer la qualité du visuel';
- if(available){const r=w.quality.result;w.qualityStatus.textContent=(enhanced?'Version améliorée : '+r.fromWidth+' × '+r.fromHeight+' → '+r.width+' × '+r.height+' px · netteté renforcée.':'Version précédente affichée. Cliquez pour comparer.')+' Aucun détail nouveau n’est reconstitué.';}
+ w.enhance.textContent=enhanced?'Revenir au visuel précédent':available?'Afficher le visuel sélectionné':'Agrandir localement';
+ if(available){const r=w.quality.result;w.qualityStatus.textContent=w.quality.source?(enhanced?'Source retrouvée · '+r.width+' × '+r.height+' px.':'Version précédente affichée.'):(enhanced?'Agrandissement local : '+r.fromWidth+' × '+r.fromHeight+' → '+r.width+' × '+r.height+' px · netteté renforcée.':'Version précédente affichée. Cliquez pour comparer.')+' Aucun détail nouveau n’est reconstitué.';}
  else w.qualityStatus.textContent='';
 }
 async function toggleQuality(w){
@@ -47,7 +48,17 @@ async function toggleQuality(w){
   }
  }
 }
-function setupQuality(w){resetQuality(w);w.enhance.onclick=()=>toggleQuality(w);}
+function setupQuality(w){
+ resetQuality(w);w.enhance.onclick=()=>toggleQuality(w);
+ if(!globalThis.SableVisualSearch||!w.preview)return;
+ const host=document.createElement('div');w.preview.append(host);
+ w.visualSearch=SableVisualSearch.mount(host,()=>previewSource(w).base,source=>{
+  const {base}=previewSource(w);if(!base)return;
+  w.generation++;w.qualityBusy=false;w.quality={base,source,result:{blob:source.blob,width:source.width,height:source.height}};w.qualityActive=true;
+  w.recut.disabled=w.sample.disabled=false;
+  (w.prefix?showPreview:showIllustrationPreview)(w);
+ });
+}
 function resetResult(w){
  resetQuality(w);w.generation++;w.candidates=[];if(w.recut)w.recut.disabled=w.sample.disabled=false;if(w.infoResults)w.infoResults.replaceChildren();w.samplePoint=null;w.sampling=false;w.image.classList.remove('select-background');if(w.tolerance){w.tolerance.value='36';w.toleranceValue.textContent='36';}w.selected=null;w.original=null;w.processed=null;w.results.innerHTML='';w.gallery.hidden=true;w.count.textContent='';w.preview.hidden=true;w.originalToggle.checked=false;
  if(w.objectURL){URL.revokeObjectURL(w.objectURL);w.objectURL='';}w.image.removeAttribute('src');
@@ -209,8 +220,9 @@ async function save(w){
   if(!media){
    const modified=!original&&w.processed.kind==='cutout';
    const shadowAdded=!original&&!!w.processed.shadowAdded;const credit=c.credit?(c.credit+(modified&&!c.credit.includes('détourée')?' · photo détourée':'')+(shadowAdded&&!c.credit.includes('ombre portée')?' · ombre portée':'')+(enhanced?' · netteté renforcée':'')):'';
-   const params=new URLSearchParams({name:[c.code,c.brand,c.name||'Visuel produit'].filter(Boolean).join(' - '),code:c.code,productName:c.name||'',brand:c.brand||'',source:c.source==='local'?'local':c.source,provider:c.provider||'',sourceDate:c.date||'',quantityText:c.quantityText||'',credit,license:c.license||'',sourcePage:c.sourcePage||'',manufacturer:c.manufacturer?'1':'0',shadowed:String(c.shadowed||shadowAdded?1:0),transparent:String(!original||!!c.transparent?1:0)});
-   if(!c.code&&c.sourcePage)params.set('visualSources',JSON.stringify([{name:c.name||'Visuel produit',source:c.sourcePage,credit:c.credit||''}]));
+   const source=enhanced?w.quality?.source:null;
+   const params=new URLSearchParams({name:[c.code,c.brand,c.name||'Visuel produit'].filter(Boolean).join(' - '),code:c.code,productName:c.name||'',brand:c.brand||'',source:source?'manual':c.source==='local'?'local':c.source,provider:source?'Google Lens':c.provider||'',sourceDate:source?'':c.date||'',quantityText:c.quantityText||'',credit:source?'':credit,license:source?'':c.license||'',sourcePage:source?source.sourcePage||'':c.sourcePage||'',manufacturer:source?'0':c.manufacturer?'1':'0',shadowed:String(!source&&(c.shadowed||shadowAdded)?1:0),transparent:String(!source&&(!original||!!c.transparent)?1:0)});
+   const sourcePage=source?source.sourcePage:c.sourcePage;if(!c.code&&sourcePage)params.set('visualSources',JSON.stringify([{name:c.name||'Visuel produit',source:sourcePage,credit:source?'':c.credit||''}]));
    media=await api('/api/media?'+params,{method:'POST',headers:{'Content-Type':blob.type},body:blob});
    await load();
   }
@@ -407,7 +419,8 @@ async function saveIllustration(){
  let sourcePage=c.sourcePage||'',credit=c.credit||'';
  if(c.manual){credit=w.creditInput.value.trim();const raw=w.sourceURL.value.trim();if(raw){try{const u=new URL(raw);if(u.protocol!=='https:'||u.username||u.password)throw Error();sourcePage=u.href;}catch{w.status.textContent='Indiquez un lien HTTPS valide ou laissez le champ de source vide.';return;}}}
  const {original,blob,enhanced}=previewSource(w);
- if(credit&&!original){if(w.processed.kind==='cutout')credit+=' · détourée';if(w.processed.shadowAdded)credit+=' · ombre portée';}if(credit&&enhanced)credit+=' · netteté renforcée';
+ const selectedSource=enhanced?w.quality?.source:null;if(selectedSource){sourcePage=selectedSource.sourcePage||'';credit='';}
+ if(!selectedSource&&credit&&!original){if(w.processed.kind==='cutout')credit+=' · détourée';if(w.processed.shadowAdded)credit+=' · ombre portée';}if(credit&&enhanced&&!selectedSource)credit+=' · netteté renforcée';
  w.use.disabled=true;w.status.textContent='Enregistrement dans la médiathèque…';
  try{
   const p=new URLSearchParams({name:c.title,credit});
@@ -479,6 +492,7 @@ function appendGoogleBatch(g,result){
   const id=publicImageURL(c.originalURL)||googleThumbnail(c.thumbnailURL)||googleThumbnail(c.alternateThumbnailURL);if(g.seen.has(id))continue;
   g.seen.add(id);fresh.push(c);
  }
+ fresh.sort((a,b)=>Number(!!b.originalURL&&Math.max(b.width,b.height)>=800)-Number(!!a.originalURL&&Math.max(a.width,a.height)>=800));
  const first=g.pages.length;for(let i=0;i<fresh.length;i+=GOOGLE_PAGE_SIZE)g.pages.push(fresh.slice(i,i+GOOGLE_PAGE_SIZE));
  g.total+=fresh.length;g.next=fresh.length?googleCursor(result.next):null;return {count:fresh.length,first};
 }
@@ -551,10 +565,11 @@ function loadGoogleOriginal(raw){
  });
 }
 async function downloadGoogleImage(c){
- try{return {blob:await loadGoogleOriginal(c.originalURL),quality:'original'};}catch{}
+ try{const blob=await loadGoogleOriginal(c.originalURL);if(globalThis.SableVisualSearch)await SableVisualSearch.inspect(blob);return {blob,quality:'original'};}catch{}
  const url='/api/google-image?'+new URLSearchParams({token:c.token}),res=globalThis.StudioCloud?await StudioCloud.request(url):await fetch(url);
- if(!res.ok){for(const t of [c.thumbnailURL,c.alternateThumbnailURL].map(googleThumbnail).filter(Boolean)){try{return {blob:await loadGoogleOriginal(t),quality:'thumbnail'};}catch{}}throw Error('Image indisponible. Choisissez un autre résultat ou ouvrez le site source.');}
- return {blob:await res.blob(),quality:res.headers.get('X-Studio-Image-Quality')||'thumbnail'};
+ if(!res.ok)throw Error('Source originale inaccessible. Ouvrez le site source ou importez son fichier.');
+ if(res.headers.get('X-Studio-Image-Quality')!=='original')throw Error('Seule une miniature est disponible. Ouvrez le site source pour obtenir le fichier original.');
+ const blob=await res.blob();if(globalThis.SableVisualSearch)await SableVisualSearch.inspect(blob);return {blob,quality:'original'};
 }
 async function chooseGoogleImage(i){
  const g=googleGallery,c=g.rows[i],dest=g.destination;if(!c||!dest||g.busy)return;const n=++g.generation,{w,kind,target}=dest;

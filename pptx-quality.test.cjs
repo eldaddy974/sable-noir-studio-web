@@ -88,7 +88,7 @@ test('le comparatif affiche les deux versions et permet de revenir à l’origin
   assert.equal(button.disabled,false);
   await button.onclick();
   const radios=walk(host).filter(n=>n.type==='radio');
-  assert.equal(radios.length,2);
+  assert.equal(radios.length,3);
   assert.equal(radios[0].checked,true);
   assert.equal(radios[1].disabled,false);
   radios[1].checked=true;radios[1].onchange();
@@ -98,4 +98,19 @@ test('le comparatif affiche les deux versions et permet de revenir à l’origin
   view.destroy();
   assert.equal(host.children.length,0);
  }finally{delete globalThis.document;}
+});
+
+test('les sources retrouvées restent distinctes pour deux diapositives du même visuel',async()=>{
+ const session=SablePptxQuality.createSession(doc);
+ const first=new Blob(['source 1'],{type:'image/jpeg'}),second=new Blob(['source 2'],{type:'image/jpeg'});
+ session.selectSource(1,['a'],{blob:first,title:'Source 1',sourcePage:'https://example.com/1'});
+ session.selectSource(2,['a'],{blob:second,title:'Source 2',sourcePage:'https://example.com/2'});
+ assert.equal(session.sourceInfo(1,['a']).title,'Source 1');
+ const sent=[];
+ await SablePptxDraft.processLabelBatch(doc,[
+  {number:1,imagePaths:['a'],warnings:[]},{number:2,imagePaths:['a'],warnings:[]}
+ ],{visualOverride:(row,paths)=>session.override(row.number,paths),upload:async(row,blob)=>{sent.push(blob);return {id:String(row.number)};},compose:async()=>montage,makeLabel:()=>({})});
+ assert.equal(sent.length,2);assert.ok(sent.includes(first)&&sent.includes(second));
+ session.choose(1,['a'],'original');
+ assert.equal(session.sourceInfo(1,['a']),null);
 });
