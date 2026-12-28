@@ -53,3 +53,6 @@
 .google-gallery-filters select{display:block;width:100%;min-height:44px;border:1px solid #c8d6cf;border-radius:8px;padding:8px 10px;background:#fff;color:#233c34}
 .google-gallery-filters .product-original{flex:1 1 210px;margin:0 0 6px;min-height:32px}
 @media(max-width:600px){.google-gallery-filters{gap:8px}.google-gallery-filters>div{max-width:none;flex-basis:100%}.google-gallery-filters .product-original{margin:0}}
+
+#ad-illustration-wikimedia-filters[hidden]{display:none!important}
+#ad-illustration-wikimedia-filters .btn{margin-top:8px}

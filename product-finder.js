@@ -244,11 +244,14 @@ function clearIllustrationPreview(w){
 }
 function resetIllustration(clearQuery=false){
  const w=illustration;if(!w)return;w.generation++;w.rows=[];w.results.innerHTML='';clearIllustrationPreview(w);
- w.status.textContent='';if(clearQuery)w.query.value='';updateIllustrationGoogle(w);
+ w.status.textContent='';if(clearQuery){w.query.value='';setWikimediaOpen(w,false);}updateIllustrationGoogle(w);
 }
 function illustrationQuery(w){return String(w.query.value.trim()||w.target?.fields?.title||w.target?.fields?.product||'').trim().slice(0,120);}
 function updateIllustrationGoogle(w){
- const q=illustrationQuery(w);w.web.href=q?'https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q+' '+(w.kind.value==='photo'?'photo':'illustration')):'https://www.google.com/imghp';
+ const q=illustrationQuery(w);w.web.href=q?'https://www.google.com/search?tbm=isch&q='+encodeURIComponent(q):'https://www.google.com/imghp';
+}
+function setWikimediaOpen(w,open){
+ w.wikimediaFilters.hidden=!open;w.wikimedia.setAttribute('aria-expanded',String(open));
 }
 function syncIllustration(){
  const w=illustration;if(!w)return;const target=context('ad');
@@ -291,12 +294,12 @@ async function commonsClientSearch(q,kind){
  return {candidates:unique.slice(0,24),provider:'Wikimedia Commons'};
 }
 async function searchIllustrations(){
- const w=illustration,target=w.target,q=illustrationQuery(w);
+ const w=illustration,target=w.target,q=illustrationQuery(w),kind=w.kind.value==='photo'?'photo':'illustration';
  if(q.length<2){w.status.textContent='Saisissez un sujet, par exemple « vaccination ».';return;}
  resetIllustration();w.query.value=q;updateIllustrationGoogle(w);const g=w.generation;
  w.search.disabled=true;w.status.textContent='Recherche dans la galerie Wikimedia…';
  try{
-  let result;try{result=await api('/api/illustrations?'+new URLSearchParams({q,kind:w.kind.value}));}catch(e){if(g!==w.generation)return;w.status.textContent='Connexion directe à Wikimedia…';result=await commonsClientSearch(q,w.kind.value);}
+  let result;try{result=await api('/api/illustrations?'+new URLSearchParams({q,kind}));}catch(e){if(g!==w.generation)return;w.status.textContent='Connexion directe à Wikimedia…';result=await commonsClientSearch(q,kind);}
   if(g!==w.generation||target!==w.target)return;
   w.rows=(result.candidates||[]).filter(c=>illustrationThumb(c.thumbnailURL));
   w.results.innerHTML=w.rows.map((c,i)=>'<button type="button" class="product-result" aria-pressed="false" data-illustration="'+i+'"><span class="product-thumb"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+esc(illustrationThumb(c.thumbnailURL))+'" alt="" data-illustration-thumb><small hidden>Aperçu indisponible</small></span><span class="product-result-text"><strong>'+esc(c.title)+'</strong><small>'+esc(c.license)+'</small></span><span class="product-result-action">Choisir</span></button>').join('');
@@ -377,8 +380,8 @@ async function saveIllustration(){
 function setupIllustration(){
  const root=$('ad-illustration-finder');if(!root)return;
  const w={root,target:null,generation:0,rows:[],selected:null,original:null,processed:null,objectURL:''};
- for(const [k,id] of Object.entries({query:'query',kind:'kind',search:'search',status:'status',results:'results',preview:'preview',photo:'photo',title:'title',credit:'credit',source:'source',use:'use',web:'web',drop:'drop',file:'file',paste:'paste',cutoutStatus:'cutout',tolerance:'tolerance',toleranceValue:'tolerance-value',recut:'recut',sample:'sample',originalToggle:'original',provenance:'provenance',sourceURL:'source-url',creditInput:'credit-input'}))w[k]=$('ad-illustration-'+id);
- illustration=w;w.search.onclick=searchIllustrations;w.query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();openGoogleGallery(w,'illustration');}};
+ for(const [k,id] of Object.entries({query:'query',kind:'wikimedia-kind',wikimedia:'wikimedia',wikimediaFilters:'wikimedia-filters',search:'search',status:'status',results:'results',preview:'preview',photo:'photo',title:'title',credit:'credit',source:'source',use:'use',web:'web',drop:'drop',file:'file',paste:'paste',cutoutStatus:'cutout',tolerance:'tolerance',toleranceValue:'tolerance-value',recut:'recut',sample:'sample',originalToggle:'original',provenance:'provenance',sourceURL:'source-url',creditInput:'credit-input'}))w[k]=$('ad-illustration-'+id);
+ illustration=w;setWikimediaOpen(w,false);w.kind.value='illustration';w.wikimedia.onclick=()=>{setWikimediaOpen(w,true);w.kind.focus?.();};w.search.onclick=searchIllustrations;w.query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(!w.wikimediaFilters.hidden)return searchIllustrations();return openGoogleGallery(w,'illustration');}};
  w.query.oninput=()=>resetIllustration();w.kind.onchange=()=>resetIllustration();w.web.onclick=()=>{updateIllustrationGoogle(w);w.status.textContent='Après avoir choisi une image, revenez ici pour la coller ou importer le fichier.';};
  w.file.onchange=e=>{const file=e.target.files?.[0];e.target.value='';return importIllustration(file);};w.paste.onclick=pasteIllustration;
  root.addEventListener('paste',e=>{const file=imageTransfer(e.clipboardData);if(file){e.preventDefault();return importIllustration(file);}});
@@ -419,11 +422,11 @@ function openGoogleGallery(w,kind){
  const g=googleGallery;if(!g)return;g.generation++;g.destination={w,kind,target:w.target};resetGooglePages(g);g.status.textContent='';g.search.disabled=false;
  let q=kind==='illustration'?illustrationQuery(w):nameQuery(w),code='';
  if(kind==='product'){try{code=codeValue(w.code.value);}catch{}q=[code,q].filter(Boolean).join(' ');}
- else if(q&&!w.query.value.trim()){const style=w.kind.value==='photo'?'photo':'illustration';if(!q.toLowerCase().includes(style))q+=' '+style;}
+ else setWikimediaOpen(w,false);
  // Match the exact typed terms and standard Google search unless a filter is selected.
- g.query.value=q.slice(0,160);g.type.value=kind==='illustration'?(w.kind.value==='photo'?'photo':'clipart'):'all';g.rights.checked=false;googleExternalLink(g);
+ g.query.value=q.slice(0,160);g.type.value=kind==='illustration'?'clipart':'all';g.rights.checked=false;googleExternalLink(g);
  if(!g.root.open){if(typeof g.root.showModal==='function')g.root.showModal();else g.root.open=true;}
- if(q.length>=2&&(kind==='product'||w.query.value.trim()))return searchGoogleGallery();g.query.focus?.();g.status.textContent=q?'Vérifiez le sujet proposé, puis lancez la recherche.':'Saisissez un mot-clé ou un code produit.';
+ if(q.length>=2&&kind==='product')return searchGoogleGallery();g.query.focus?.();g.status.textContent=q?'Choisissez le type d’image, puis lancez la recherche.':'Saisissez un mot-clé ou un code produit.';
 }
 function googleCursor(value){
  const e=value?.engine,o=value?.offset;if(!['google_images','google_images_light'].includes(e)||!Number.isSafeInteger(o)||o<1||o>(e==='google_images_light'?999:99))return null;
