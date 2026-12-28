@@ -29,3 +29,11 @@
 .google-image-card .google-choose{font-size:12px;font-weight:700;color:#126957;margin-top:auto}
 .google-gallery-footer{padding-top:16px;text-align:right;font-size:13px}
 @media(max-width:600px){.google-gallery{padding:14px;width:calc(100% - 12px);max-height:calc(100dvh - 12px)}.google-gallery-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.google-image-card img{height:110px}.google-gallery-head h2{font-size:20px}.google-gallery-search .product-search-row{display:flex;flex-wrap:wrap}.google-gallery-search .product-search-row input{min-width:0;flex:1 1 160px}.google-gallery-search .product-search-row button{flex:1 0 auto}}
+
+/* Short labels fit the narrow creation sidebar (including browser zoom). */
+#label-product-google,#ad-product-google,#ad-illustration-google,#ad-illustration-search{white-space:normal!important;text-align:center;line-height:1.3;min-width:0;max-width:100%;height:auto;overflow-wrap:anywhere}
+.illustration-search-actions .btn{flex:1 1 124px;padding:10px 12px}
+.product-import-row #label-product-google,.product-import-row #ad-product-google{flex:1 1 125px}
+.google-gallery-search input[type=search]{border:1px solid #c8d6cf;border-radius:8px;padding:12px;min-height:44px;background:white;color:#233c34;outline-offset:3px}
+.google-gallery-grid .google-thumb-fallback{height:130px;display:grid;place-items:center;background:#f2f4f3;border-radius:7px;text-align:center}
+.google-gallery-grid .google-thumb-fallback[hidden]{display:none}

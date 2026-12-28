@@ -4,23 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sable Noir Studio</title>
-  <link rel="stylesheet" href="styles.css?v=1.0.29">
-  <link rel="stylesheet" href="visual-group.css?v=1.0.29">
-  <link rel="stylesheet" href="ad-motion.css?v=1.0.29">
-  <link rel="stylesheet" href="ad-controls.css?v=1.0.29">
-  <script defer src="label-pdf.js?v=1.0.29"></script>
-  <script defer src="ad-render.js?v=1.0.29"></script>
-  <script defer src="ad-controls.js?v=1.0.29"></script>
-  <script defer src="print-render.js?v=1.0.29"></script>
-  <script defer src="app.js?v=1.0.29"></script>
-  <script defer src="ad-editor.js?v=1.0.29"></script>
-  <script defer src="print-studio.js?v=1.0.29"></script>
-  <script defer src="packshot.js?v=1.0.29"></script>
-  <script defer src="ppt-legacy.js?v=1.0.29"></script>
-  <script defer src="visual-group.js?v=1.0.29"></script>
-  <script defer src="product-finder.js?v=1.0.29"></script>
-  <script defer src="pptx-draft.js?v=1.0.29"></script>
-  <script defer src="ote-batch.js?v=1.0.29"></script>
+  <link rel="stylesheet" href="styles.css?v=1.0.30">
+  <link rel="stylesheet" href="visual-group.css?v=1.0.30">
+  <link rel="stylesheet" href="ad-motion.css?v=1.0.30">
+  <link rel="stylesheet" href="ad-controls.css?v=1.0.30">
+  <script defer src="label-pdf.js?v=1.0.30"></script>
+  <script defer src="ad-render.js?v=1.0.30"></script>
+  <script defer src="ad-controls.js?v=1.0.30"></script>
+  <script defer src="print-render.js?v=1.0.30"></script>
+  <script defer src="app.js?v=1.0.30"></script>
+  <script defer src="ad-editor.js?v=1.0.30"></script>
+  <script defer src="print-studio.js?v=1.0.30"></script>
+  <script defer src="packshot.js?v=1.0.30"></script>
+  <script defer src="ppt-legacy.js?v=1.0.30"></script>
+  <script defer src="visual-group.js?v=1.0.30"></script>
+  <script defer src="product-finder.js?v=1.0.30"></script>
+  <script defer src="pptx-draft.js?v=1.0.30"></script>
+  <script defer src="ote-batch.js?v=1.0.30"></script>
 <style id="print-page-style"></style>
 </head>
 <body>
@@ -61,7 +61,7 @@
                 <section id="label-product-finder" class="product-finder server-nav" aria-label="Recherche du visuel produit">
  <label for="label-product-code">Code produit (EAN / CIP / ACL)</label><div class="product-search-row"><input id="label-product-code" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="Scannez ou saisissez le code"><button type="button" class="btn primary" id="label-product-info">Préremplir la fiche</button></div><p class="helper">Remplit uniquement la marque, le nom court et la contenance. Aucun visuel.</p><div id="label-product-info-results" class="product-results"></div><div class="product-visual-actions"><button type="button" class="btn secondary" id="label-product-search">Chercher par code</button><button type="button" class="btn secondary" id="label-product-retry">Relancer</button></div>
  <label for="label-product-query">Recherche par nom de produit (sans EAN)</label><div class="product-search-row"><input id="label-product-query" type="search" maxlength="120" placeholder="Ex. Avène eau thermale 150 ml" autocomplete="off"><button type="button" class="btn primary" id="label-product-text-search">Chercher par nom</button></div>
- <div class="product-import-row"><button type="button" class="btn secondary" id="label-product-google">Google Images · choisir un visuel</button><a id="label-product-web" class="text-btn" href="https://www.google.com/imghp" target="_blank" rel="noopener noreferrer">Ouvrir Google ↗</a></div>
+ <div class="product-import-row"><button type="button" class="btn secondary" id="label-product-google">Google Images</button><a id="label-product-web" class="text-btn" href="https://www.google.com/imghp" target="_blank" rel="noopener noreferrer">Ouvrir Google ↗</a></div>
  <div id="label-product-drop" class="product-drop-zone" tabindex="0" aria-label="Déposer ou coller une image">
    <strong>Importer un visuel</strong><p>Déposez une image ici, ou copiez une photo depuis le Web puis collez-la.</p>
    <div class="product-visual-actions"><label class="btn secondary" for="label-product-file">Choisir un fichier</label><button type="button" class="btn secondary" id="label-product-paste">Coller une image</button></div>
@@ -118,7 +118,7 @@
                 <section id="ad-product-finder" class="product-finder server-nav" aria-label="Recherche du visuel produit">
  <label for="ad-product-code">Code produit (EAN / CIP / ACL)</label><div class="product-search-row"><input id="ad-product-code" inputmode="numeric" autocomplete="off" maxlength="24" placeholder="Scannez ou saisissez le code"><button type="button" class="btn primary" id="ad-product-search">Chercher par code</button></div><div class="product-visual-actions"><button type="button" class="btn secondary" id="ad-product-retry">Relancer la recherche</button></div>
  <label for="ad-product-query">Recherche par nom de produit (sans EAN)</label><div class="product-search-row"><input id="ad-product-query" type="search" maxlength="120" placeholder="Ex. Avène eau thermale 150 ml" autocomplete="off"><button type="button" class="btn primary" id="ad-product-text-search">Chercher par nom</button></div>
- <div class="product-import-row"><button type="button" class="btn secondary" id="ad-product-google">Google Images · choisir un visuel</button><a id="ad-product-web" class="text-btn" href="https://www.google.com/imghp" target="_blank" rel="noopener noreferrer">Ouvrir Google ↗</a></div>
+ <div class="product-import-row"><button type="button" class="btn secondary" id="ad-product-google">Google Images</button><a id="ad-product-web" class="text-btn" href="https://www.google.com/imghp" target="_blank" rel="noopener noreferrer">Ouvrir Google ↗</a></div>
  <div id="ad-product-drop" class="product-drop-zone" tabindex="0" aria-label="Déposer ou coller une image">
    <strong>Importer un visuel</strong><p>Déposez une image ici, ou copiez une photo depuis le Web puis collez-la.</p>
    <div class="product-visual-actions"><label class="btn secondary" for="ad-product-file">Choisir un fichier</label><button type="button" class="btn secondary" id="ad-product-paste">Coller une image</button></div>
@@ -138,7 +138,7 @@
                   <label for="ad-illustration-query">Sujet de l’image</label>
                   <input type="search" id="ad-illustration-query" maxlength="120" placeholder="Ex. vaccination, prévention, diabète">
                   <label for="ad-illustration-kind">Type de visuel</label><select id="ad-illustration-kind"><option value="illustration">Dessin / illustration</option><option value="photo">Photographie</option></select>
-                  <div class="product-visual-actions illustration-search-actions"><button type="button" id="ad-illustration-google" class="btn primary">Google Images · choisir un visuel</button><button type="button" class="btn secondary" id="ad-illustration-search">Galerie Wikimedia</button></div>
+                  <div class="product-visual-actions illustration-search-actions"><button type="button" id="ad-illustration-google" class="btn primary">Google Images</button><button type="button" class="btn secondary" id="ad-illustration-search">Wikimedia</button></div>
                   <p class="helper">Choisissez une image dans la galerie intégrée. <a id="ad-illustration-web" target="_blank" rel="noopener noreferrer" href="https://www.google.com/imghp">Ouvrir Google dans un onglet ↗</a></p>
                   <div id="ad-illustration-drop" class="product-drop-zone" tabindex="0" aria-label="Déposer ou coller une illustration">
                     <strong>Importer et détourer une image</strong>
