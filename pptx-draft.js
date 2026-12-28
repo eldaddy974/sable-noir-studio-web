@@ -154,15 +154,15 @@ function mergeLabelDrafts(existing,imported,limit=120){
  return {items:[...kept,...imported],start:kept.length};
 }
 // Ordered batch processing; uploads are independent, and partial failures never discard the text.
-async function processLabelBatch(doc,plan,{upload,compose,makeLabel,onProgress=()=>{},concurrency=2}){
+async function processLabelBatch(doc,plan,{upload,compose,makeLabel,visualOverride=()=>null,onProgress=()=>{},concurrency=2}){
  const assets=new Map(doc.images.map(a=>[a.path,a])),cache=new Map(),output=new Array(plan.length);
  let cursor=0,done=0;
  const visual=async row=>{
-  const paths=row.imagePaths.slice(0,8),key=JSON.stringify(paths);
+  const paths=row.imagePaths.slice(0,8),override=visualOverride(row,paths),key=JSON.stringify([paths,!!override]);
   if(!paths.length)return null;
   if(!cache.has(key))cache.set(key,(async()=>{
-   const blobs=await Promise.all(paths.map(async path=>({blob:await assets.get(path).blob(),name:assets.get(path).name})));
-   const blob=blobs.length===1?blobs[0].blob:await compose(blobs);
+   const blobs=override?[]:await Promise.all(paths.map(async path=>({blob:await assets.get(path).blob(),name:assets.get(path).name})));
+   const blob=override||(blobs.length===1?blobs[0].blob:await compose(blobs));
    return upload(row,blob);
   })());
   try{return await cache.get(key);}catch(e){cache.delete(key);throw e;}
@@ -179,7 +179,7 @@ if(typeof document==='undefined')return;
 const controls={};
 function target(prefix){return prefix==='label'?labels[active]:globalThis.AdEditor.productContext();}
 function specs(prefix,t){if(prefix==='ad')return SableAd.templates[t.template].fields;return t.type==='banner'?[{id:'name',label:'Texte du bandeau',max:100},{id:'note',label:'Mention complémentaire',max:85}]:yellowFields;}
-function resetMediaPreview(w){w.mediaSequence++;if(w.url){URL.revokeObjectURL(w.url);w.url='';}w.image.hidden=true;w.image.removeAttribute('src');}
+function resetMediaPreview(w){w.qualityView?.destroy();w.qualityView=null;w.mediaSequence++;if(w.url){URL.revokeObjectURL(w.url);w.url='';}w.image.hidden=true;w.image.removeAttribute('src');}
 function render(w){
  const t=target(w.prefix),slide=w.doc?.slides[Number(w.slide.value)];w.target=t;w.schema=w.prefix==='label'?t.type:t.theme+'-'+t.template;w.fields.replaceChildren();w.sources.replaceChildren();w.inputs={};resetMediaPreview(w);w.assets=[];w.media.replaceChildren();w.apply.disabled=!slide;w.body.hidden=!slide;if(!slide)return;
  const fields=specs(w.prefix,t),blocks=slide.blocks,opts={label:w.prefix==='label',banner:t.type==='banner'},monthly=monthlySuggestions(slide,fields,opts),rawValues={...monthly.values,...suggest(blocks,fields,opts)},values=opts.label&&!opts.banner?splitSourceTitle(rawValues):opts.label?rawValues:{...rawValues,notes:globalThis.SableAd.cleanNotes(rawValues.notes)};
@@ -191,21 +191,22 @@ function render(w){
   source.onchange=()=>{if(source.value==='')return;const selected=blocks[Number(source.value)].text;if(field.id==='unit'&&w.prefix==='label'){const m=selected.match(/\b(ml|kg|l|g)\b/i);input.value=m?m[1].toLowerCase():'';}else{input.value=chosenValue(selected,field.id,w.prefix==='label').slice(0,field.max||600);if(field.id==='quantity'&&w.prefix==='label'){const m=selected.match(/^\s*\d+(?:[,.]\d+)?\s*(ml|l|g|kg)\s*$/i);if(m&&w.inputs.unit)w.inputs.unit.value=m[1].toLowerCase();}}};w.fields.append(div);
  }
  const supportsImage=w.prefix==='label'?t.type!=='banner':SableAd.templates[t.template].image;w.mediaBlock.hidden=!supportsImage;
- if(supportsImage){w.assets=slide.imagePaths.map(path=>w.doc.images.find(x=>x.path===path)).filter(Boolean);w.media.append(new Option('Aucun visuel',''));w.assets.forEach((a,i)=>w.media.append(new Option(a.name,String(i))));if(w.assets.length===1){w.media.value='0';preview(w);}else if(w.assets.length>1)w.message.textContent+=' Choisissez le visuel approprié parmi les images de cette diapositive.';}
+ if(supportsImage){w.assets=slide.imagePaths.map(path=>w.doc.images.find(x=>x.path===path)).filter(Boolean);w.media.append(new Option('Aucun visuel',''));w.assets.forEach((a,i)=>w.media.append(new Option(a.name,String(i))));if(w.assets.length>1)w.media.append(new Option('Assembler les '+Math.min(8,w.assets.length)+' premières images','all'));if(w.assets.length===1){w.media.value='0';preview(w);}else if(w.assets.length>1)w.message.textContent+=' Choisissez le visuel approprié parmi les images de cette diapositive.';}
 }
-async function preview(w){resetMediaPreview(w);const seq=w.mediaSequence,a=w.media.value===''?null:w.assets[Number(w.media.value)];if(!a)return;try{const blob=await a.blob();if(seq!==w.mediaSequence)return;w.url=URL.createObjectURL(blob);w.image.src=w.url;w.image.hidden=false;}catch(e){w.message.textContent=e.message;}}
+function selectedPaths(w){return w.media.value==='all'?w.assets.slice(0,8).map(a=>a.path):w.media.value===''?[]:w.assets[Number(w.media.value)]?[w.assets[Number(w.media.value)].path]:[];}
+function preview(w){resetMediaPreview(w);const paths=selectedPaths(w);if(!paths.length||!w.qualitySession)return;w.qualityView=SablePptxQuality.mount(w.qualityHost,w.qualitySession,w.doc.slides[Number(w.slide.value)].number,paths);}
 function sync(prefix){const w=controls[prefix];if(!w||!w.doc||w.busy)return;const t=target(prefix),key=prefix==='label'?t.type:t.theme+'-'+t.template;if(t!==w.target||key!==w.schema)render(w);}
-async function apply(w){if(w.busy)return;const t=target(w.prefix);if(t!==w.target){render(w);w.message.textContent='Le brouillon a changé. Vérifiez la sélection.';return;}const originalDoc=w.doc,originalSlide=w.slide.value,originalSchema=w.schema,selected=w.doc?.slides[Number(w.slide.value)];if(!selected)return;
+async function apply(w){if(w.busy)return;if(w.qualitySession?.busy){w.message.textContent='Attendez la fin de l’amélioration du visuel.';return;}const t=target(w.prefix);if(t!==w.target){render(w);w.message.textContent='Le brouillon a changé. Vérifiez la sélection.';return;}const originalDoc=w.doc,originalSlide=w.slide.value,originalSchema=w.schema,selected=w.doc?.slides[Number(w.slide.value)];if(!selected)return;
  const values=Object.fromEntries(Object.entries(w.inputs).map(([id,input])=>[id,input.value.trim()]));if(w.prefix==='label'&&values.quantity&&!['ml','l','g','kg'].includes(values.unit)){w.message.textContent='Choisissez l’unité de la contenance totale, ou laissez la contenance vide.';return;}
  // Do not guess missing price or publish. Standard Studio validation applies at export/save time.
- w.busy=true;w.apply.disabled=true;w.message.textContent='Préparation du brouillon…';try{let media=null;const a=w.mediaBlock.hidden||w.media.value===''?null:w.assets[Number(w.media.value)];if(a){const blob=await a.blob();const name='PPTX · diapo '+selected.number+' · '+a.name;media=await api('/api/media?'+new URLSearchParams({name}),{method:'POST',headers:{'Content-Type':blob.type},body:blob});await load();}
+ w.busy=true;w.apply.disabled=w.media.disabled=w.slide.disabled=w.file.disabled=true;w.qualityHost.inert=true;w.message.textContent='Préparation du brouillon…';try{let media=null;const paths=w.mediaBlock.hidden?[]:selectedPaths(w);if(paths.length){const blob=w.qualitySession.override(selected.number,paths)||await w.qualitySession.original(selected.number,paths);const name='PPTX · diapo '+selected.number+' · '+(paths.length===1?w.assets[Number(w.media.value)].name:'Montage');media=await api('/api/media?'+new URLSearchParams({name}),{method:'POST',headers:{'Content-Type':blob.type},body:blob});await load();}
   const latest=target(w.prefix),schema=w.prefix==='label'?latest.type:latest.theme+'-'+latest.template;if(latest!==t||schema!==originalSchema||w.doc!==originalDoc||w.slide.value!==originalSlide){w.message.textContent='Le brouillon actif a changé. Le visuel éventuellement importé reste dans la médiathèque.';return;}
   if(w.prefix==='label'){if(t.type==='banner'){t.brand='';t.price='';t.old='';t.quantity='';t.unit='ml';}for(const f of specs(w.prefix,t))t[f.id]=values[f.id]||'';if(!t.unit)t.unit='ml';t.mediaId=media?.id||null;t.productCode='';t.photoCredit='';persistLabels();readSelected();}
   else globalThis.AdEditor.applyImported(t,values,media);
   w.message.textContent='Diapositive importée en brouillon modifiable. Corrigez les champs du Studio et vérifiez l’aperçu avant d’enregistrer, imprimer ou diffuser.';
   // Leave the PowerPoint open for importing another slide into a new draft.
   notify('Brouillon modifiable rempli.');
- }catch(e){w.message.textContent=e.message;}finally{w.busy=false;w.apply.disabled=false;}}
+ }catch(e){w.message.textContent=e.message;}finally{w.busy=false;w.qualityHost.inert=false;w.apply.disabled=w.media.disabled=w.slide.disabled=w.file.disabled=false;}}
 function showBatchResult(w,result){
  w.batchResults.replaceChildren();
  const flagged=result.filter(x=>x.warnings.length),withImage=result.filter(x=>x.media).length;
@@ -227,7 +228,7 @@ function showBatchResult(w,result){
 }
 function displayBatchPlan(w){
  if(!w.batchPanel)return;
- w.batchPlan=batchPlan(w.doc);w.batchImported=false;w.batchResults.replaceChildren();w.batchProgress.hidden=true;w.batchProgress.value=0;
+ w.batchPlan=batchPlan(w.doc);w.batchImported=false;w.batchQualityView?.destroy();w.batchQualityView=SablePptxQuality.mountBatch(w.batchQualityHost,w.qualitySession,w.batchPlan);w.batchResults.replaceChildren();w.batchProgress.hidden=true;w.batchProgress.value=0;
  const total=w.batchPlan.length,withImage=w.batchPlan.filter(x=>x.imagePaths.length).length,flagged=w.batchPlan.filter(x=>x.warnings.length).length;
  w.batchSummary.textContent=total+' diapositive(s) · '+Math.ceil(total/6)+' feuille(s) A4 de 6 · '+withImage+' visuel(s) détecté(s).'+(flagged?' '+flagged+' diapositive(s) à vérifier.':'');
  w.message.textContent='';
@@ -236,13 +237,14 @@ function displayBatchPlan(w){
  w.batchApply.disabled=!total;
 }
 async function applyBatch(w){
- if(w.busy||w.batchImported||!w.doc||!w.batchPlan?.length)return;
+ if(w.busy||w.batchImported||!w.doc||!w.batchPlan?.length)return;if(w.qualitySession?.busy){w.batchStatus.textContent='Attendez la fin de l’amélioration du visuel.';return;}
  const doc=w.doc,plan=w.batchPlan,fileName=w.fileName||'PowerPoint';
  try{mergeLabelDrafts(labels,plan);}catch(e){w.batchStatus.textContent=e.message;return;}
- w.busy=true;w.batchApply.disabled=w.apply.disabled=w.file.disabled=w.slide.disabled=true;
+ w.busy=true;w.batchApply.disabled=w.apply.disabled=w.file.disabled=w.slide.disabled=true;w.batchQualityHost.inert=true;
  w.batchProgress.hidden=false;w.batchProgress.max=plan.length;w.batchProgress.value=0;w.batchStatus.textContent='Importation de '+plan.length+' diapositives…';
  try{
   const result=await processLabelBatch(doc,plan,{
+   visualOverride:(row,paths)=>w.qualitySession.override(row.number,paths),
    async upload(row,blob){const name=(fileName.replace(/\.(?:ppt[xm]?|pps[xm]?|pot[xm]?)$/i,'')+' · diapo '+row.number).slice(0,165);return api('/api/media?'+new URLSearchParams({name}),{method:'POST',headers:{'Content-Type':blob.type},body:blob});},
    compose:items=>SableVisualGroup.compose('mixed',items,items.length),
    makeLabel:(row,media)=>({...emptyLabel(),...row.fields,type:'price',mediaId:media?.id||null,productCode:'',photoCredit:'',pptxSource:{file:fileName.slice(0,160),slide:row.number}}),
@@ -254,17 +256,18 @@ async function applyBatch(w){
   await load();readSelected();showBatchResult(w,result);
   w.batchApply.textContent='PowerPoint importé';notify(result.length+' étiquettes créées. Vérifiez la planche puis enregistrez ou imprimez.');
  }catch(e){w.batchStatus.textContent='Import interrompu : '+e.message+' Les visuels déjà envoyés restent dans la médiathèque.';}
- finally{w.busy=false;w.batchApply.disabled=w.batchImported;w.apply.disabled=false;w.file.disabled=false;w.slide.disabled=false;w.batchProgress.hidden=true;}
+ finally{w.busy=false;w.batchQualityHost.inert=false;w.batchApply.disabled=w.batchImported;w.apply.disabled=false;w.file.disabled=false;w.slide.disabled=false;w.batchProgress.hidden=true;}
 }
 function setup(prefix){
  const root=$(prefix+'-pptx-draft');if(!root)return;
- const bulk=prefix==='label'?'<div class="pptx-batch-panel" id="label-pptx-batch-panel"><strong id="label-pptx-batch-summary"></strong><button class="btn primary wide" type="button" id="label-pptx-batch-apply">Créer toutes les étiquettes</button><progress id="label-pptx-batch-progress" hidden value="0" max="1"></progress><p id="label-pptx-batch-status" class="product-status" role="status" aria-live="polite"></p><div id="label-pptx-batch-results"></div></div><details class="pptx-single"><summary>Importer une seule diapositive / vérifier les champs</summary>':'';
- root.innerHTML=`<summary>${prefix==='label'?'Importer un PowerPoint complet':'Importer une diapositive PowerPoint modifiable'}</summary><label class="btn secondary wide" for="${prefix}-pptx-document">Choisir un fichier PowerPoint (.ppt, .pptx…)</label><input id="${prefix}-pptx-document" type="file" accept=".ppt,.pptx,.pptm,.pps,.ppsx,.ppsm,.pot,.potx,.potm" hidden><p id="${prefix}-pptx-message" class="product-status" role="status" aria-live="polite"></p><div id="${prefix}-pptx-body" hidden>${bulk}<label for="${prefix}-pptx-slide">Diapositive à importer</label><select id="${prefix}-pptx-slide"></select><details id="${prefix}-pptx-source-details"><summary id="${prefix}-pptx-source-summary">Textes d’origine</summary><ul id="${prefix}-pptx-sources" class="pptx-sources"></ul></details><div id="${prefix}-pptx-fields"></div><div id="${prefix}-pptx-media-block"><label for="${prefix}-pptx-media">Visuel de la diapositive</label><select id="${prefix}-pptx-media"></select><img id="${prefix}-pptx-image" class="pptx-preview" alt="Visuel à vérifier" hidden></div><p class="helper">Remplace les champs du brouillon actuel. La mise en page utilise le modèle Studio sélectionné ; aucune diffusion automatique.</p><button class="btn secondary wide" type="button" id="${prefix}-pptx-apply">Importer dans le brouillon modifiable</button>${prefix==='label'?'</details>':''}</div>`;
+ const bulk=prefix==='label'?'<div class="pptx-batch-panel" id="label-pptx-batch-panel"><strong id="label-pptx-batch-summary"></strong><div id="label-pptx-batch-quality"></div><button class="btn primary wide" type="button" id="label-pptx-batch-apply">Créer toutes les étiquettes</button><progress id="label-pptx-batch-progress" hidden value="0" max="1"></progress><p id="label-pptx-batch-status" class="product-status" role="status" aria-live="polite"></p><div id="label-pptx-batch-results"></div></div><details class="pptx-single"><summary>Importer une seule diapositive / vérifier les champs</summary>':'';
+ root.innerHTML=`<summary>${prefix==='label'?'Importer un PowerPoint complet':'Importer une diapositive PowerPoint modifiable'}</summary><label class="btn secondary wide" for="${prefix}-pptx-document">Choisir un fichier PowerPoint (.ppt, .pptx…)</label><input id="${prefix}-pptx-document" type="file" accept=".ppt,.pptx,.pptm,.pps,.ppsx,.ppsm,.pot,.potx,.potm" hidden><p id="${prefix}-pptx-message" class="product-status" role="status" aria-live="polite"></p><div id="${prefix}-pptx-body" hidden>${bulk}<label for="${prefix}-pptx-slide">Diapositive à importer</label><select id="${prefix}-pptx-slide"></select><details id="${prefix}-pptx-source-details"><summary id="${prefix}-pptx-source-summary">Textes d’origine</summary><ul id="${prefix}-pptx-sources" class="pptx-sources"></ul></details><div id="${prefix}-pptx-fields"></div><div id="${prefix}-pptx-media-block"><label for="${prefix}-pptx-media">Visuel de la diapositive</label><select id="${prefix}-pptx-media"></select><img id="${prefix}-pptx-image" class="pptx-preview" alt="Visuel à vérifier" hidden><div id="${prefix}-pptx-quality"></div></div><p class="helper">Remplace les champs du brouillon actuel. La mise en page utilise le modèle Studio sélectionné ; aucune diffusion automatique.</p><button class="btn secondary wide" type="button" id="${prefix}-pptx-apply">Importer dans le brouillon modifiable</button>${prefix==='label'?'</details>':''}</div>`;
  const w=controls[prefix]={prefix,root,doc:null,mediaSequence:0,busy:false,inputs:{},importSequence:0};
  for(const [key,id]of Object.entries({file:'document',message:'message',body:'body',slide:'slide',sourceDetails:'source-details',sourceSummary:'source-summary',sources:'sources',fields:'fields',mediaBlock:'media-block',media:'media',image:'image',apply:'apply',batchPanel:'batch-panel',batchSummary:'batch-summary',batchApply:'batch-apply',batchProgress:'batch-progress',batchStatus:'batch-status',batchResults:'batch-results'}))w[key]=$(prefix+'-pptx-'+id);
+ w.qualityHost=$(prefix+'-pptx-quality');w.batchQualityHost=prefix==='label'?$('label-pptx-batch-quality'):null;
  if(w.batchApply)w.batchApply.onclick=()=>applyBatch(w);
- w.file.onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file||w.busy)return;const i=++w.importSequence;resetMediaPreview(w);w.doc=null;w.body.hidden=true;w.message.textContent='Lecture locale des diapositives…';try{
-  const doc=await SableVisualGroup.readPptxDocument(file);if(i!==w.importSequence)return;w.doc=doc;w.fileName=file.name;w.slide.replaceChildren(...doc.slides.map(s=>{const found=monthlySuggestions(s,[{id:'name',max:100}],{label:true});return new Option('Diapositive '+s.number+(found.recognized?' — '+found.title.slice(0,65):s.blocks[0]?' — '+s.blocks[0].text.slice(0,65):''),String(s.number-1));}));w.slide.value='0';render(w);displayBatchPlan(w);
+ w.file.onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file||w.busy)return;const i=++w.importSequence;resetMediaPreview(w);w.qualitySession=null;w.batchQualityView?.destroy();w.batchQualityView=null;w.batchQualityHost?.replaceChildren();w.doc=null;w.body.hidden=true;w.message.textContent='Lecture locale des diapositives…';try{
+  const doc=await SableVisualGroup.readPptxDocument(file);if(i!==w.importSequence)return;w.doc=doc;w.qualitySession=SablePptxQuality.createSession(doc);w.fileName=file.name;w.slide.replaceChildren(...doc.slides.map(s=>{const found=monthlySuggestions(s,[{id:'name',max:100}],{label:true});return new Option('Diapositive '+s.number+(found.recognized?' — '+found.title.slice(0,65):s.blocks[0]?' — '+s.blocks[0].text.slice(0,65):''),String(s.number-1));}));w.slide.value='0';render(w);displayBatchPlan(w);
  }catch(err){if(i===w.importSequence)w.message.textContent=err.message;}};
  w.slide.onchange=()=>render(w);w.media.onchange=()=>preview(w);w.apply.onclick=()=>apply(w);
 }

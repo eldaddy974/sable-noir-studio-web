@@ -1,0 +1,29 @@
+.pptx-quality {
+  display: grid;
+  gap: .65rem;
+  margin: .75rem 0;
+}
+.pptx-quality-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .65rem;
+  align-items: start;
+}
+.pptx-quality-grid figure { margin: 0; min-width: 0; }
+.pptx-quality-grid figure[hidden],
+.pptx-quality-choices[hidden],
+.pptx-quality button[hidden] { display: none !important; }
+.pptx-quality-grid figcaption { font-weight: 600; margin-bottom: .3rem; }
+.pptx-quality-zoom { display: block; border: 1px solid #cbd9ce; border-radius: .4rem; overflow: hidden; }
+.pptx-quality-zoom img {
+  display: block;
+  width: 100%;
+  height: clamp(110px, 22vw, 220px);
+  object-fit: contain;
+  background: #e4e9e5;
+}
+.pptx-quality-choices { display: flex; flex-wrap: wrap; gap: .8rem; border: 1px solid #cbd9ce; border-radius: .4rem; }
+.pptx-quality-choices label { display: inline-flex; align-items: center; gap: .35rem; margin: 0; }
+.pptx-quality-choices input { width: auto; min-height: 0; }
+.pptx-quality-batch { margin: .75rem 0; }
+.pptx-quality-batch > label { display: grid; gap: .35rem; margin-top: .65rem; }

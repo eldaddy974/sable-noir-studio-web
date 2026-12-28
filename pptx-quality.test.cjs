@@ -1,0 +1,101 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+require('./pptx-quality.js');
+require('./pptx-draft.js');
+
+const original=new Blob(['original'],{type:'image/png'});
+const improved=new Blob(['improved'],{type:'image/png'});
+const montage=new Blob(['montage'],{type:'image/webp'});
+let enhancements=0,compositions=0;
+globalThis.SablePackshot={async enhanceBlob(blob){
+ enhancements++;
+ return {blob:improved,fromWidth:100,fromHeight:100,width:300,height:300};
+}};
+globalThis.SableVisualGroup={async compose(mode,items){
+ compositions++;
+ assert.equal(mode,'mixed');assert.equal(items.length,2);
+ return montage;
+}};
+const doc={images:['a','b'].map(path=>({path,name:path+'.png',blob:async()=>original}))};
+
+test('original, montage et amélioration restent séparés par diapositive',async()=>{
+ const session=SablePptxQuality.createSession(doc);
+ assert.equal(await session.original(1,['a']),original);
+ assert.equal(await session.original(2,['a','b']),montage);
+ assert.equal(await session.original(2,['a','b']),montage);
+ assert.equal(compositions,1);
+ assert.throws(()=>session.choose(1,['a'],'enhanced'));
+ const before=enhancements;
+ const both=await Promise.all([session.enhance(1,['a']),session.enhance(1,['a'])]);
+ assert.equal(enhancements,before+1);
+ assert.equal(both[0],both[1]);
+ assert.equal(session.override(1,['a']),null);
+ session.choose(1,['a'],'enhanced');
+ assert.equal(session.override(1,['a']),improved);
+ assert.equal(session.override(2,['a']),null);
+ session.choose(1,['a'],'original');
+ assert.equal(session.override(1,['a']),null);
+ assert.equal(await session.original(1,['a']),original);
+ assert.equal(session.busy,false);
+});
+
+test('le lot transmet la version choisie et réutilise les visuels identiques',async()=>{
+ const session=SablePptxQuality.createSession(doc);
+ await session.enhance(1,['a']);session.choose(1,['a'],'enhanced');
+ const uploads=[];
+ const result=await SablePptxDraft.processLabelBatch(doc,[
+  {number:1,imagePaths:['a'],warnings:[]},
+  {number:2,imagePaths:['a'],warnings:[]},
+  {number:3,imagePaths:['a'],warnings:[]}
+ ],{
+  visualOverride:(row,paths)=>session.override(row.number,paths),
+  upload:async(row,blob)=>{uploads.push(blob);return {id:String(row.number)};},
+  compose:async()=>{throw Error('Composition inattendue');},
+  makeLabel:(row,media)=>({media})
+ });
+ assert.equal(result.length,3);
+ assert.equal(uploads.length,2);
+ assert.ok(uploads.includes(original)&&uploads.includes(improved));
+ assert.equal(result[1].media.id,result[2].media.id);
+ assert.notEqual(result[0].media.id,result[1].media.id);
+});
+
+test('une image manquante produit un avertissement et conserve le brouillon',async()=>{
+ const result=await SablePptxDraft.processLabelBatch(doc,[
+  {number:1,imagePaths:['missing'],warnings:[]}
+ ],{upload:async()=>{throw Error('Envoi inattendu');},compose:async()=>montage,makeLabel:()=>({})});
+ assert.equal(result.length,1);
+ assert.equal(result[0].media,null);
+ assert.match(result[0].warnings[0],/Visuel non importé/);
+});
+
+test('le comparatif affiche les deux versions et permet de revenir à l’original',async()=>{
+ class Element{
+  constructor(tag){this.tag=tag;this.children=[];this.attributes={};}
+  append(...nodes){for(const node of nodes){node.parentElement=this;this.children.push(node);}}
+  replaceChildren(...nodes){this.children=[];this.append(...nodes);}
+  setAttribute(k,v){this.attributes[k]=v;}
+  getAttribute(k){return this[k]||this.attributes[k]||null;}
+  remove(){if(this.parentElement)this.parentElement.children=this.parentElement.children.filter(n=>n!==this);}
+ }
+ globalThis.document={createElement:tag=>new Element(tag),createTextNode:text=>({text})};
+ const walk=n=>[n,...(n.children||[]).flatMap(walk)];
+ try{
+  const session=SablePptxQuality.createSession(doc),host=new Element('div');
+  const view=SablePptxQuality.mount(host,session,1,['a']);
+  await new Promise(resolve=>setImmediate(resolve));
+  const button=walk(host).find(n=>n.tag==='button');
+  assert.equal(button.disabled,false);
+  await button.onclick();
+  const radios=walk(host).filter(n=>n.type==='radio');
+  assert.equal(radios.length,2);
+  assert.equal(radios[0].checked,true);
+  assert.equal(radios[1].disabled,false);
+  radios[1].checked=true;radios[1].onchange();
+  assert.equal(session.override(1,['a']),improved);
+  radios[0].checked=true;radios[0].onchange();
+  assert.equal(session.override(1,['a']),null);
+  view.destroy();
+  assert.equal(host.children.length,0);
+ }finally{delete globalThis.document;}
+});

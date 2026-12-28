@@ -1,0 +1,111 @@
+/* Optional, reversible quality review for images extracted from a PowerPoint. */
+(function(root){
+'use strict';
+let nextId=0;
+const pathsOf=paths=>paths.slice(0,8);
+const keyOf=(slide,paths)=>JSON.stringify([slide,pathsOf(paths)]);
+function createSession(doc){
+ const assets=new Map(doc.images.map(a=>[a.path,a])),records=new Map();
+ let pending=0;
+ function record(slide,paths){
+  const key=keyOf(slide,paths);
+  if(!records.has(key))records.set(key,{chosen:'original',result:null,original:null,loading:null,enhancing:null});
+  return records.get(key);
+ }
+ async function original(slide,paths){
+  const r=record(slide,paths);
+  if(r.original)return r.original;
+  if(!r.loading)r.loading=(async()=>{
+   const list=pathsOf(paths);
+   if(!list.length)throw Error('Aucun visuel sélectionné.');
+   const items=await Promise.all(list.map(async path=>{
+    const asset=assets.get(path);if(!asset)throw Error('Visuel PowerPoint introuvable.');
+    return {blob:await asset.blob(),name:asset.name};
+   }));
+   return items.length===1?items[0].blob:root.SableVisualGroup.compose('mixed',items,items.length);
+  })().then(blob=>(r.original=blob,blob)).finally(()=>{r.loading=null;});
+  return r.loading;
+ }
+ async function enhance(slide,paths){
+  const r=record(slide,paths);
+  if(r.result)return r.result;
+  if(!r.enhancing){
+   pending++;
+   r.enhancing=(async()=>root.SablePackshot.enhanceBlob(await original(slide,paths)))()
+    .then(result=>(r.result=result,result)).finally(()=>{pending--;r.enhancing=null;});
+  }
+  return r.enhancing;
+ }
+ function choose(slide,paths,choice){
+  const r=record(slide,paths);
+  if(choice==='enhanced'&&!r.result)throw Error('Le visuel amélioré est indisponible.');
+  r.chosen=choice==='enhanced'?'enhanced':'original';
+ }
+ function override(slide,paths){
+  const r=records.get(keyOf(slide,paths));
+  return r?.chosen==='enhanced'?r.result?.blob||null:null;
+ }
+ return {original,enhance,choose,override,record,get busy(){return pending>0;}};
+}
+function node(tag,cls,text){
+ const el=document.createElement(tag);if(cls)el.className=cls;if(text)el.textContent=text;return el;
+}
+function mount(host,session,slide,paths){
+ const r=session.record(slide,paths),id='pptx-quality-'+(++nextId);
+ let alive=true,urls=[];
+ const url=blob=>{const u=URL.createObjectURL(blob);urls.push(u);return u;};
+ const wrap=node('section','pptx-quality'),button=node('button','btn secondary wide','Améliorer la qualité du visuel');
+ button.type='button';button.disabled=true;
+ const grid=node('div','pptx-quality-grid'),before=node('img'),after=node('img');
+ before.alt='Visuel PowerPoint avant amélioration';after.alt='Visuel après amélioration';
+ const status=node('p','helper');status.setAttribute('role','status');
+ const choices=node('fieldset','pptx-quality-choices'),legend=node('legend','','Visuel à utiliser');choices.append(legend);
+ const radios={};
+ function card(label,img,choice){
+  const figure=node('figure'),caption=node('figcaption','',label),link=node('a','pptx-quality-zoom');
+  link.target='_blank';link.rel='noopener';link.setAttribute('aria-label','Voir '+label.toLowerCase()+' en grand');
+  link.append(img);figure.append(caption,link);grid.append(figure);
+  const line=node('label'),radio=node('input');radio.type='radio';radio.name=id;radio.value=choice;
+  radio.checked=r.chosen===choice;radio.disabled=choice==='enhanced'&&!r.result;
+  radio.onchange=()=>{if(radio.checked)session.choose(slide,paths,choice);};
+  line.append(radio,document.createTextNode(label));choices.append(line);radios[choice]=radio;
+  return link;
+ }
+ const beforeLink=card('Original',before,'original'),afterLink=card('Amélioré',after,'enhanced');
+ function showResult(){
+  if(!alive||!r.result)return;
+  if(!afterLink.getAttribute('href')){after.src=url(r.result.blob);afterLink.href=after.src;}
+  afterLink.parentElement.hidden=false;choices.hidden=false;radios.enhanced.disabled=false;
+  const x=r.result;status.textContent=x.fromWidth+' × '+x.fromHeight+' → '+x.width+' × '+x.height+' px. Vérifiez le résultat et choisissez la version à utiliser.';
+  button.hidden=true;
+ }
+ afterLink.parentElement.hidden=true;choices.hidden=true;wrap.append(grid,button,choices,status);host.replaceChildren(wrap);
+ session.original(slide,paths).then(blob=>{
+  if(!alive)return;before.src=url(blob);beforeLink.href=before.src;button.disabled=false;showResult();
+ }).catch(e=>{if(alive)status.textContent=e.message;});
+ button.onclick=async()=>{
+  button.disabled=true;status.textContent='Amélioration en cours…';
+  try{await session.enhance(slide,paths);showResult();}
+  catch(e){if(alive){status.textContent=e.message||'Amélioration impossible. L’original est conservé.';button.disabled=false;}}
+ };
+ return {destroy(){alive=false;for(const u of urls)URL.revokeObjectURL(u);urls=[];wrap.remove();}};
+}
+function mountBatch(host,session,plan){
+ const rows=plan.filter(row=>row.imagePaths?.length);
+ if(!rows.length){host.replaceChildren();return {destroy(){}};}
+ const details=node('details','pptx-quality-batch'),summary=node('summary','','Comparer les visuels avant import');
+ const label=node('label','','Diapositive à vérifier'),select=node('select'),body=node('div');
+ select.setAttribute('aria-label','Diapositive à vérifier');
+ for(const row of rows){const o=node('option','','Diapositive '+row.number);o.value=String(row.number);select.append(o);}
+ label.append(select);details.append(summary,label,body);host.replaceChildren(details);
+ let view=null,current=null;
+ function show(){
+  if(!details.open)return;
+  const row=rows.find(x=>String(x.number)===select.value);if(!row||current===row)return;
+  view?.destroy();current=row;view=mount(body,session,row.number,row.imagePaths);
+ }
+ details.ontoggle=show;select.onchange=show;
+ return {destroy(){view?.destroy();details.remove();}};
+}
+root.SablePptxQuality={createSession,mount,mountBatch,keyOf};
+})(globalThis);
