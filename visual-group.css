@@ -37,3 +37,13 @@
 .google-gallery-search input[type=search]{border:1px solid #c8d6cf;border-radius:8px;padding:12px;min-height:44px;background:white;color:#233c34;outline-offset:3px}
 .google-gallery-grid .google-thumb-fallback{height:130px;display:grid;place-items:center;background:#f2f4f3;border-radius:7px;text-align:center}
 .google-gallery-grid .google-thumb-fallback[hidden]{display:none}
+
+.google-gallery-pagination{display:grid;gap:10px;justify-items:center;margin-top:18px;padding:12px 0;border-top:1px solid #e1e9e4}
+.google-gallery-page-row{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:7px;max-width:100%}
+.google-gallery-pages{display:flex;align-items:center;justify-content:center;gap:5px;flex-wrap:wrap}
+.google-gallery-pages .btn,.google-gallery-page-row>.btn{min-width:40px;min-height:40px;padding:8px;line-height:1;font-size:14px}
+.google-gallery-pages .btn[aria-current="page"]{color:white;background:#235e50;border-color:#235e50;font-weight:700}
+.google-gallery-more{min-height:42px;width:min(100%,340px);white-space:normal;text-align:center}
+.google-gallery-pagination small{font-size:12px;color:#62766e;text-align:center}
+.google-gallery-more[hidden]{display:none}
+@media(max-width:600px){.google-gallery-page-row{gap:4px}.google-gallery-pages{gap:3px}.google-gallery-pages .btn,.google-gallery-page-row>.btn{min-width:36px;padding:6px}}

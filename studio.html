@@ -4,23 +4,23 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sable Noir Studio</title>
-  <link rel="stylesheet" href="styles.css?v=1.0.30">
-  <link rel="stylesheet" href="visual-group.css?v=1.0.30">
-  <link rel="stylesheet" href="ad-motion.css?v=1.0.30">
-  <link rel="stylesheet" href="ad-controls.css?v=1.0.30">
-  <script defer src="label-pdf.js?v=1.0.30"></script>
-  <script defer src="ad-render.js?v=1.0.30"></script>
-  <script defer src="ad-controls.js?v=1.0.30"></script>
-  <script defer src="print-render.js?v=1.0.30"></script>
-  <script defer src="app.js?v=1.0.30"></script>
-  <script defer src="ad-editor.js?v=1.0.30"></script>
-  <script defer src="print-studio.js?v=1.0.30"></script>
-  <script defer src="packshot.js?v=1.0.30"></script>
-  <script defer src="ppt-legacy.js?v=1.0.30"></script>
-  <script defer src="visual-group.js?v=1.0.30"></script>
-  <script defer src="product-finder.js?v=1.0.30"></script>
-  <script defer src="pptx-draft.js?v=1.0.30"></script>
-  <script defer src="ote-batch.js?v=1.0.30"></script>
+  <link rel="stylesheet" href="styles.css?v=1.0.31">
+  <link rel="stylesheet" href="visual-group.css?v=1.0.31">
+  <link rel="stylesheet" href="ad-motion.css?v=1.0.31">
+  <link rel="stylesheet" href="ad-controls.css?v=1.0.31">
+  <script defer src="label-pdf.js?v=1.0.31"></script>
+  <script defer src="ad-render.js?v=1.0.31"></script>
+  <script defer src="ad-controls.js?v=1.0.31"></script>
+  <script defer src="print-render.js?v=1.0.31"></script>
+  <script defer src="app.js?v=1.0.31"></script>
+  <script defer src="ad-editor.js?v=1.0.31"></script>
+  <script defer src="print-studio.js?v=1.0.31"></script>
+  <script defer src="packshot.js?v=1.0.31"></script>
+  <script defer src="ppt-legacy.js?v=1.0.31"></script>
+  <script defer src="visual-group.js?v=1.0.31"></script>
+  <script defer src="product-finder.js?v=1.0.31"></script>
+  <script defer src="pptx-draft.js?v=1.0.31"></script>
+  <script defer src="ote-batch.js?v=1.0.31"></script>
 <style id="print-page-style"></style>
 </head>
 <body>
@@ -238,6 +238,11 @@
     <div class="google-gallery-search"><label for="google-gallery-query">Rechercher</label><div class="product-search-row"><input type="search" maxlength="160" id="google-gallery-query" placeholder="Ex. illustration vaccination"><button type="button" class="btn primary" id="google-gallery-search">Rechercher</button></div><label class="product-original"><input type="checkbox" id="google-gallery-rights"> Filtrer les images réutilisables (droits à vérifier)</label><p class="helper">Vérifiez la licence sur le site source avant diffusion. L’image sera détourée avec une ombre portée lorsque le fond le permet.</p></div>
     <p id="google-gallery-status" class="product-status" role="status" aria-live="polite"></p>
     <div id="google-gallery-results" class="google-gallery-grid"></div>
+    <nav id="google-gallery-pagination" class="google-gallery-pagination" aria-label="Pages des résultats Google Images" hidden>
+      <div class="google-gallery-page-row"><button type="button" class="btn secondary" id="google-gallery-previous" aria-label="Page précédente">‹</button><div id="google-gallery-pages" class="google-gallery-pages"></div><button type="button" class="btn secondary" id="google-gallery-next-page" aria-label="Page suivante">›</button></div>
+      <button type="button" id="google-gallery-more" class="btn secondary google-gallery-more">Plus de résultats</button>
+      <small id="google-gallery-page-info" aria-live="polite"></small>
+    </nav>
     <footer class="google-gallery-footer"><a id="google-gallery-external" href="https://www.google.com/imghp" target="_blank" rel="noopener noreferrer">Ouvrir Google Images ↗</a></footer>
   </dialog>
 </body>
