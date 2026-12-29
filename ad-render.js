@@ -7,8 +7,8 @@ const themes={
  ote2:{label:'Oté Promo 2',bg:'#C34A15',accent:'#F2C34B',style:'bold',palettes:[['Orange soleil','#C34A15','#F2C34B'],['Rouge pop','#BE4432','#F3C54C'],['Bleu électrique','#3578A5','#F3C54C'],['Mauve pop','#745394','#F3C54C'],['Corail & citron','#E9473C','#FFDD48'],['Lagon & pêche','#007E81','#FFC59D'],['Framboise & rose','#AB2567','#FFB9D2']]}
 };
 const F=(id,label,placeholder,required=false,max=110,area=false)=>({id,label,placeholder,required,max,area});
-const brand=F('brand','Marque','Ex. DAYLONG',false,55);
 const product=F('product','Nom du produit','Ex. Solaire Kids SPF 50+',true,110);
+const capacity=F('capacity','Contenance ou nombre d’unités','Ex. 250 mL, 1 L, 500 g, 60 comprimés',false,55);
 const price=F('price','Prix de vente','Ex. 21€50',true,24);
 const oldPrice=F('oldPrice','Ancien prix','Ex. 26€50',true,24);
 const hook=F('hook','Accroche','Ex. Offre du mois',false,90);
@@ -17,12 +17,12 @@ const title=F('title','Titre','Ex. Les offres du mois',true,110);
 const message=F('message','Message','Saisissez votre texte',true,400,true);
 const signature=F('signature','Signature / nom de la pharmacie','Pharmacie du Sable Noir',false,90);
 const templates={
- price:{label:'Prix simple',image:true,fields:[brand,product,price,hook,notes,signature]},
- crossed:{label:'Prix barré',image:true,fields:[brand,product,oldPrice,price,hook,notes,signature]},
- bundle:{label:'Prix groupé',image:true,fields:[brand,product,F('quantity','Quantité / offre','Ex. Le lot de 2',true,55),F('unitPrice','Prix unitaire','Ex. 8€90',false,24),F('price','Prix du lot','Ex. 14€90',true,24),hook,notes,signature]},
- reduction:{label:'Prix réduit',image:true,fields:[brand,product,F('discount','Réduction / offre','Ex. −30 %',true,60),F('message','Message complémentaire','Ex. Sur une sélection',false,180,true),hook,notes,signature]},
+ price:{label:'Prix simple',image:true,fields:[product,capacity,price,hook,notes,signature]},
+ crossed:{label:'Prix barré',image:true,fields:[product,capacity,oldPrice,price,hook,notes,signature]},
+ bundle:{label:'Prix groupé',image:true,fields:[product,capacity,F('quantity','Quantité / offre','Ex. Le lot de 2',true,55),F('unitPrice','Prix unitaire','Ex. 8€90',false,24),F('price','Prix du lot','Ex. 14€90',true,24),hook,notes,signature]},
+ reduction:{label:'Prix réduit',image:true,fields:[product,capacity,F('discount','Réduction / offre','Ex. −30 %',true,60),F('message','Message complémentaire','Ex. Sur une sélection',false,180,true),hook,notes,signature]},
  message:{label:'Message libre',image:true,fields:[title,message,notes,signature]},
- productMessage:{label:'Produit avec message',image:true,fields:[brand,product,message,notes,signature]},
+ productMessage:{label:'Produit avec message',image:true,fields:[product,capacity,message,notes,signature]},
  headline:{label:'Gros titre',image:false,fields:[title,F('subtitle','Sous-titre','Ex. Découvrez nos promotions',false,170),notes,signature]},
  multi:{label:'Multi-titres',image:true,fields:[title,F('section1','Intertitre 1','Ex. Prévention',true,90),F('message1','Message 1','Saisissez votre texte',true,250,true),F('section2','Intertitre 2','Ex. Accompagnement',true,90),F('message2','Message 2','Saisissez votre texte',true,250,true),notes,signature]}
 };
@@ -36,8 +36,43 @@ function normalizeImageTransform(value){
  const t=value&&typeof value==='object'?value:{};
  return {scale:numberIn(t.scale,.35,2.5,1),x:numberIn(t.x,-45,45,0),y:numberIn(t.y,-45,45,0),rotation:numberIn(t.rotation,-180,180,0)};
 }
+function parsePrice(value){
+ const s=String(value??'').trim().replace(/\s/g,'');
+ const m=s.match(/^(\d{1,5})(?:[,.](\d{1,2})€?|€(\d{1,2})?)?€?$/);
+ if(!m)return null;
+ const cents=(m[2]||m[3]||'').padEnd(2,'0');
+ return Number(m[1])*100+Number(cents);
+}
+function formatPrice(value){
+ const cents=parsePrice(value);
+ return cents===null?String(value??'').trim():Math.floor(cents/100)+'€'+String(cents%100).padStart(2,'0');
+}
+function unitMention(capacity,price,oldPrice){
+ const cents=parsePrice(price);
+ const m=String(capacity||'').trim().match(/^(?:(\d+)\s*[x×]\s*)?(\d+(?:[,.]\d+)?)\s*(ml|cl|dl|l|kg|g|comprim[ée]s?|g[ée]lules?)\.?$/i);
+ if(cents===null||!m)return '';
+ const amount=Number(m[1]||1)*Number(m[2].replace(',','.')),unit=m[3].toLowerCase();
+ if(!Number.isFinite(amount)||amount<=0)return '';
+ const factors={ml:0.001,cl:0.01,dl:0.1,l:1,g:0.001,kg:1};
+ const label=['ml','cl','dl','l'].includes(unit)?'/L':['g','kg'].includes(unit)?'/kg':unit.startsWith('comprim')?'/comprimé':'/gélule';
+ const divisor=amount*(factors[unit]||1),perUnit=cents/100/divisor;
+ if(!Number.isFinite(perUnit))return '';
+ const decimal=n=>n.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false});
+ const previous=parsePrice(oldPrice),current='soit '+decimal(perUnit)+' €'+label;
+ return previous===null?current:current+' · Prix'+label+' constaté '+decimal(previous/100/divisor)+' €'+label;
+}
+function productWithBrand(name,brand){
+ const n=String(name||'').trim(),b=String(brand||'').trim();
+ return !b||!n?n||b:n.toLocaleLowerCase('fr-FR').startsWith(b.toLocaleLowerCase('fr-FR'))?n:b+' '+n;
+}
+function displayProduct(fields){
+ const n=String(fields.product||'').trim(),c=String(fields.capacity||'').trim();
+ if(!n||!c)return n;
+ const compact=s=>s.toLocaleLowerCase('fr-FR').replace(/\s+/g,'');
+ return compact(n).endsWith(compact(c))?n:n.replace(/\s*[-–—]\s*$/,'')+' - '+c;
+}
 function defaults(theme='sable',template='price'){
- const t=themes[theme]||themes.sable;return {theme,template,bg:t.bg,accent:t.accent,mainBg:null,textColor:null,priceTextColor:null,backgroundTextColor:null,fields:{signature:'Pharmacie du Sable Noir'},mediaId:null,productCode:'',photoCredit:'',imageTransform:normalizeImageTransform()};
+ const t=themes[theme]||themes.sable;return {theme,template,bg:t.bg,accent:t.accent,mainBg:null,textColor:null,priceTextColor:null,backgroundTextColor:null,fields:{signature:'Pharmacie du Sable Noir'},notesAuto:true,mediaId:null,productCode:'',photoCredit:'',imageTransform:normalizeImageTransform()};
 }
 // Upgrade only the original paired defaults; retain separately customized colours.
 function upgradePalette(input){
@@ -49,7 +84,13 @@ function sanitize(input){
  if(!input||!Object.hasOwn(themes,input.theme)||!Object.hasOwn(templates,input.template))throw Error('Thème ou type de publicité invalide.');
  input=upgradePalette(input);const t=themes[input.theme],spec=templates[input.template],values=input.fields||{},fields={};
  for(const f of spec.fields){const value=typeof values[f.id]==='string'?values[f.id].trim().slice(0,f.max):'';if(f.required&&!value)throw Error('Renseignez le champ « '+f.label+' ».');fields[f.id]=value;}
- return {theme:input.theme,template:input.template,bg:color(input.bg,t.bg),accent:color(input.accent,t.accent),mainBg:input.mainBg,textColor:input.textColor,priceTextColor:input.priceTextColor,backgroundTextColor:input.backgroundTextColor,fields,mediaId:spec.image&&typeof input.mediaId==='string'&&input.mediaId?input.mediaId:null,productCode:typeof input.productCode==='string'&&/^\d{7,14}$/.test(input.productCode)?input.productCode:'',photoCredit:typeof input.photoCredit==='string'?input.photoCredit.slice(0,170):'',imageTransform:normalizeImageTransform(spec.image?input.imageTransform:undefined)};
+ // Keep the separate brand in older saved advertisements until they are edited.
+ if(spec.fields.some(f=>f.id==='product')&&typeof values.brand==='string'&&values.brand.trim())fields.brand=values.brand.trim().slice(0,55);
+ if(typeof input.notesAuto==='boolean'){
+  for(const id of ['price','oldPrice','unitPrice'])if(fields[id])fields[id]=formatPrice(fields[id]);
+  if(input.notesAuto&&Object.hasOwn(fields,'notes')&&Object.hasOwn(fields,'capacity')&&Object.hasOwn(fields,'price'))fields.notes=unitMention(fields.capacity,fields.price,fields.oldPrice);
+ }
+ return {theme:input.theme,template:input.template,bg:color(input.bg,t.bg),accent:color(input.accent,t.accent),mainBg:input.mainBg,textColor:input.textColor,priceTextColor:input.priceTextColor,backgroundTextColor:input.backgroundTextColor,fields,...(typeof input.notesAuto==='boolean'?{notesAuto:input.notesAuto}:{}),mediaId:spec.image&&typeof input.mediaId==='string'&&input.mediaId?input.mediaId:null,productCode:typeof input.productCode==='string'&&/^\d{7,14}$/.test(input.productCode)?input.productCode:'',photoCredit:typeof input.photoCredit==='string'?input.photoCredit.slice(0,170):'',imageTransform:normalizeImageTransform(spec.image?input.imageTransform:undefined)};
 }
 function circle(ctx,x,y,r,fill){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();}
 function round(ctx,x,y,w,h,r,fill){const rad=Math.max(0,Math.min(r,w/2,h/2));ctx.beginPath();ctx.moveTo(x+rad,y);ctx.lineTo(x+w-rad,y);ctx.quadraticCurveTo(x+w,y,x+w,y+rad);ctx.lineTo(x+w,y+h-rad);ctx.quadraticCurveTo(x+w,y+h,x+w-rad,y+h);ctx.lineTo(x+rad,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-rad);ctx.lineTo(x,y+rad);ctx.quadraticCurveTo(x,y,x+rad,y);ctx.closePath();ctx.fillStyle=fill;ctx.fill();}
@@ -69,7 +110,7 @@ function footerNotes(value){
  const parts=cleanNotes(value).split(' • ').filter(Boolean);
  const strikes=[];let text='';
  for(const part of parts){
-  const match=part.match(/^prix\s*(?:\/\s*(?:l|kg)\b|au\s+(?:litre|kilo(?:gramme)?)\b)?\s*constat[ée]s?\s*[:–-]?\s*(.+)$/i);
+  const match=part.match(/^prix\s*(?:\/\s*(?:l|kg|comprimé|gélule)(?=\s|$)|au\s+(?:litre|kilo(?:gramme)?)\b)?\s*constat[ée]s?\s*[:–-]?\s*(.+)$/i);
   const old=match&&/\d\s*(?:[,.]\d{1,2}\s*)?€/.test(match[1]);
   const segment=(old?match[1]:part).replace(/\s+/g,' ').trim();
   if(text)text+=' • ';
@@ -433,7 +474,7 @@ function render(ctx,input,img=null,{placeholders=false,layer='all',collectOrname
      }
      if(f.brand){block(ctx,f.brand.toLocaleUpperCase('fr-FR'),x,top,w,76,{size:58,min:25,color:brandInk,align,v:'center',weight:800});top+=82;}
      // Large product copy occupies a predictable zone, independently of price length.
-     block(ctx,f.product,x,top,w,466-top,{size:hasImage?93:122,min:31,color:fg,align,v:'center',weight:800,line:1.04});
+     block(ctx,displayProduct(f),x,top,w,466-top,{size:hasImage?93:122,min:31,color:fg,align,v:'center',weight:800,line:1.04});
      if(template==='reduction'&&f.message)block(ctx,f.message,x,802,w,108,{size:46,min:23,color:fg,align,v:'center',weight:500});
    }else if(template==='headline'){
      block(ctx,f.title,x,155,w,f.subtitle?475:685,{size:174,min:45,color:fg,align:'center',v:'center',weight:900,line:1.03});
@@ -458,7 +499,7 @@ function render(ctx,input,img=null,{placeholders=false,layer='all',collectOrname
        }
      }
    }else{
-     const heading=template==='productMessage'?f.product:f.title;
+      const heading=template==='productMessage'?displayProduct(f):f.title;
      let top=135;
      if(template==='productMessage'&&f.brand){block(ctx,f.brand.toLocaleUpperCase('fr-FR'),x,top,w,80,{size:56,min:26,color:brandInk,align,v:'center',weight:800});top+=86;}
      block(ctx,heading,x,top,w,474-top,{size:hasImage?98:137,min:36,color:fg,align,v:'center',weight:900,line:1.04});
@@ -518,7 +559,7 @@ function render(ctx,input,img=null,{placeholders=false,layer='all',collectOrname
 }
 function mountAnimated(container,input,img=null,{width=1920,height=1080,placeholders=false}={}){
  const doc=container.ownerDocument,root=doc.createElement('div');root.className='animated-ad motion-enabled';
- root.setAttribute('role','img');root.setAttribute('aria-label',[promotionHeading(input).text,input.fields?.brand,input.fields?.product||input.fields?.title,input.fields?.oldPrice?'Ancien prix : '+input.fields.oldPrice:'',input.fields?.price||input.fields?.discount,input.fields?.quantity,input.fields?.message,input.fields?.signature].filter(Boolean).join(' · ')||'Publicité');
+  root.setAttribute('role','img');root.setAttribute('aria-label',[promotionHeading(input).text,input.fields?.brand,input.fields?.product?displayProduct(input.fields):input.fields?.title,input.fields?.oldPrice?'Ancien prix : '+input.fields.oldPrice:'',input.fields?.price||input.fields?.discount,input.fields?.quantity,input.fields?.message,input.fields?.signature].filter(Boolean).join(' · ')||'Publicité');
  let index=0;
  for(const layer of layers){
    const canvas=doc.createElement('canvas');canvas.width=width;canvas.height=height;
@@ -545,5 +586,5 @@ function mountAnimated(container,input,img=null,{width=1920,height=1080,placehol
  }
  container.replaceChildren(root);return root;
 }
-globalThis.SableAd={themes,templates,defaults,sanitize,render,upgradePalette,mountAnimated,normalizeImageTransform,imageGeometry,resolvedTextColors,textZonePreviews,cleanNotes,footerNotes};
+globalThis.SableAd={themes,templates,defaults,sanitize,render,upgradePalette,mountAnimated,normalizeImageTransform,imageGeometry,resolvedTextColors,textZonePreviews,cleanNotes,footerNotes,parsePrice,formatPrice,unitMention,productWithBrand,displayProduct};
 })();

@@ -2,7 +2,8 @@
 (function(){
 'use strict';
 const aliases={brand:['marque','brand'],product:['produit','nom du produit','nom produit','product name','product'],name:['produit','nom du produit','nom produit','product name','titre','bandeau'],title:['titre','title','accroche principale'],price:['prix','prix de vente','nouveau prix','prix promo','prix du lot','price'],old:['ancien prix','prix barre','prix initial','prix avant','au lieu de','old price'],oldPrice:['ancien prix','prix barre','prix initial','prix avant','au lieu de','old price'],quantity:['contenance totale','quantite totale','quantite','nombre','quantite offre','lot'],unit:['unite'],unitPrice:['prix unitaire','prix a l unite','l unite'],discount:['reduction','remise','discount'],hook:['accroche','offre'],notes:['mentions','mention','conditions','note'],note:['mentions','mention','conditions','note'],message:['message','description','texte'],subtitle:['sous titre','subtitle'],signature:['signature','nom de la pharmacie'],section1:['intertitre 1'],section2:['intertitre 2'],message1:['message 1'],message2:['message 2']};
-const normalize=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+ aliases.capacity=['contenance','contenance totale','nombre de comprimes','nombre de gelules','volume','poids','capacity'];
+ const normalize=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
 function priceTokens(s){
  const result=[];for(const m of String(s).matchAll(/(?<![\d.,])(\d{1,5})(?:[,.](\d{1,2})\s*€|\s*€\s*(\d{1,2})?(?!\d))/g)){if(/[-−]\s*$/.test(s.slice(Math.max(0,m.index-3),m.index)))continue;result.push({cents:m[1]+'€'+(m[2]||m[3]||'00').padEnd(2,'0'),index:m.index});}return result;
 }
@@ -183,6 +184,10 @@ function resetMediaPreview(w){w.qualityView?.destroy();w.qualityView=null;w.medi
 function render(w){
  const t=target(w.prefix),slide=w.doc?.slides[Number(w.slide.value)];w.target=t;w.schema=w.prefix==='label'?t.type:t.theme+'-'+t.template;w.fields.replaceChildren();w.sources.replaceChildren();w.inputs={};resetMediaPreview(w);w.assets=[];w.media.replaceChildren();w.apply.disabled=!slide;w.body.hidden=!slide;if(!slide)return;
  const fields=specs(w.prefix,t),blocks=slide.blocks,opts={label:w.prefix==='label',banner:t.type==='banner'},monthly=monthlySuggestions(slide,fields,opts),rawValues={...monthly.values,...suggest(blocks,fields,opts)},values=opts.label&&!opts.banner?splitSourceTitle(rawValues):opts.label?rawValues:{...rawValues,notes:globalThis.SableAd.cleanNotes(rawValues.notes)};
+ if(w.prefix==='ad'&&fields.some(f=>f.id==='product')){
+  const brand=suggest(blocks,[{id:'brand',max:55}]).brand;
+  if(brand)values.product=globalThis.SableAd.productWithBrand(values.product,brand).slice(0,110);
+ }
  w.sourceDetails.hidden=!blocks.length;w.sourceSummary.textContent='Textes d’origine ('+blocks.length+')';for(const b of blocks){const li=document.createElement('li');li.textContent=(b.name?b.name+' : ':'')+b.text;w.sources.append(li);}
  if(!blocks.length)w.message.textContent='Cette diapositive ne contient pas de texte éditable détecté. Saisissez les champs manuellement.';else w.message.textContent=(monthly.recognized?'Structure de promotion mensuelle reconnue. ':'')+'Corrigez les propositions et choisissez les textes à utiliser. Les champs non reconnus restent vides.';if(monthly.warnings.length)w.message.textContent+=' '+monthly.warnings.join(' ');
  for(const field of fields){const div=document.createElement('div');div.className='pptx-field';const id=w.prefix+'-pptx-field-'+field.id;const label=document.createElement('label');label.htmlFor=id;label.textContent=field.label;div.append(label);
