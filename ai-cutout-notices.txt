@@ -1,0 +1,16 @@
+Sable Noir Studio — automatic cutout
+
+IS-Net (DIS general-use) model
+Authors: Xuebin Qin and collaborators
+Project: https://github.com/xuebinqin/DIS
+Paper: https://arxiv.org/abs/2203.03041
+Model distribution: https://huggingface.co/x-Liola-x/isnet-general-use-onnx
+Pinned revision: 362ef325895d0d088b979de093494da7e6f17047
+Model SHA-256: 4c56bbc21588459dda11efba5a4a8ee163969da109ae170fb1988c1c2ea4a90a
+License: Apache License 2.0, see ai-isnet-LICENSE.txt.
+
+ONNX Runtime Web 1.22.0
+Project: https://github.com/microsoft/onnxruntime
+License: MIT, see onnxruntime-LICENSE.txt.
+The runtime and model are downloaded only after the user enables AI cutout.
+Their SHA-256 digests are checked before execution. Images are processed locally.

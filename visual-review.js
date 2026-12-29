@@ -16,6 +16,10 @@ function open(blob,options={}){
   const controls=node('div','','visual-review-controls'),minus=button('−'),zoom=node('output','Ajusté'),plus=button('+'),fit=button('Ajuster'),native=button('Taille réelle');
   minus.setAttribute('aria-label','Réduire le zoom');plus.setAttribute('aria-label','Augmenter le zoom');
   controls.append(minus,zoom,plus,fit,native);
+  const engine=button(''),engineRow=node('div','','visual-review-controls');
+  function engineLabel(){if(root.SableAiCutout)engine.textContent=root.SableAiCutout.enabled()?'Utiliser le détourage classique':'Activer le détourage IA';}
+  engineLabel();
+  engineRow.append(engine,node('small','Environ 188 Mo au premier usage. Les photos restent dans le navigateur.','helper'));
   const tabs=node('div','','visual-review-controls'),before=button('Original'),after=button('Détouré'),sampleButton=button('Choisir le fond');
   const trace=button('Tracer le contour'),undo=button('Retirer le dernier point'),complete=button('Terminer le contour');
  undo.hidden=complete.hidden=true;tabs.append(before,after,sampleButton,trace,undo,complete);
@@ -32,7 +36,9 @@ function open(blob,options={}){
   const status=node('p','','helper');status.setAttribute('role','status');
   const actions=node('div','','visual-review-controls'),cancel=button('Annuler'),keep=button('Utiliser l’original'),apply=button(options.preview?'Afficher le détourage dans le comparatif':'Utiliser le PNG détouré','btn primary');
   apply.disabled=true;keep.hidden=!!options.manual;actions.append(cancel,keep,apply);
-  dialog.append(title,name,description,controls,tabs,viewport,settings,status,actions);
+  dialog.append(title,name,description);
+  if(root.SableAiCutout)dialog.append(engineRow);
+  dialog.append(controls,tabs,viewport,settings,status,actions);
   let alive=true,finished=false,generation=0,result=null,mode='original',sampling=false,tracing=false,polygon=null,points=[],point=null,scale=1,fitMode=true,originalURL='',resultURL='',w=0,h=0;
   const previous=document.activeElement;
   function revokeResult(){if(resultURL)URL.revokeObjectURL(resultURL);resultURL='';}
@@ -72,7 +78,7 @@ function open(blob,options={}){
    if(mode==='cutout')show('original');
    status.textContent='Préparation du détourage…';
    try{
-    const out=await root.SablePackshot.processBlob(blob,{tolerance:Number(tol.value),sample:point,polygon,shadow:shadow.checked,maxDimension:2400});
+    const out=await root.SablePackshot.processBlob(blob,{tolerance:Number(tol.value),sample:point,polygon,shadow:shadow.checked,maxDimension:2400,requireAI:!!root.SableAiCutout?.enabled()&&!point&&!polygon});
     if(!alive||run!==generation)return;
     if(out.kind==='original'){status.textContent=out.reason+' Choisissez le fond ou tracez le contour pour réessayer.';return;}
     result=out;resultURL=URL.createObjectURL(out.blob);apply.disabled=false;
@@ -80,8 +86,18 @@ function open(blob,options={}){
     status.textContent=out.reason;show('cutout');
    }catch(e){if(alive&&run===generation)status.textContent=e.message||'Détourage impossible. L’original reste disponible.';}
   }
+  const progress=e=>{
+   if(!alive||!root.SableAiCutout?.enabled())return;
+   const d=e.detail;status.textContent=d.label+(d.total?' · '+Math.round(d.loaded/d.total*100)+' %':'')+'…';
+  };
+  root.addEventListener?.('sable-ai-cutout-progress',progress);
+  engine.onclick=()=>{
+   if(!root.SableAiCutout)return;
+   root.SableAiCutout.setEnabled(!root.SableAiCutout.enabled());engineLabel();
+   point=null;polygon=null;stopTrace();updateTabs();process();
+  };
   function finish(value,error){
-   if(finished)return;finished=true;alive=false;generation++;
+   if(finished)return;finished=true;alive=false;generation++;root.removeEventListener?.('sable-ai-cutout-progress',progress);
    if(dialog.open)dialog.close();dialog.remove();if(originalURL)URL.revokeObjectURL(originalURL);revokeResult();active=null;
    previous?.focus?.();if(error)reject(error);else resolve(value);
   }
@@ -119,3 +135,4 @@ function open(blob,options={}){
 }
 root.SableVisualReview={open};
 })(globalThis);
+

@@ -231,6 +231,7 @@ function qualityAvailability(){
 function clearQuality(){
  qualityRun++;qualitySelection++;qualityResult=null;qualityTarget=null;
  if($('ad-quality-compose'))$('ad-quality-compose').disabled=true;
+ if($('ad-quality-ai'))$('ad-quality-ai').disabled=true;
  qualitySearch?.destroy();qualitySearch=null;
 }
 async function openQuality(focusSearch=false){
@@ -244,6 +245,16 @@ async function openQuality(focusSearch=false){
   canvas.getContext('2d').drawImage(img,0,0);
   const original=await toBlob(canvas,'image/png');canvas.width=1;canvas.height=1;
   if(run!==qualityRun)return;
+  $('ad-quality-ai').disabled=!globalThis.SableCutoutPreview||!globalThis.SableAiCutout;
+  $('ad-quality-ai').onclick=async()=>{
+   const selection=++qualitySelection;
+   try{
+    const chosen=await SableCutoutPreview.open(original,{preferAI:true});
+    if(!chosen||run!==qualityRun||selection!==qualitySelection)return;
+    const prepared={...chosen.result,isOriginal:true,title:'Détourage du visuel actuel',sourcePage:''};
+    qualitySearch?.preview(prepared);showPrepared(prepared);
+   }catch(e){if(run===qualityRun)$('ad-quality-status').textContent=e.message||'Détourage indisponible.';}
+  };
   $('ad-quality-compose').disabled=false;
   $('ad-quality-compose').onclick=async()=>{
    if(!globalThis.SableGroupComposer)return;const selection=++qualitySelection;
@@ -378,6 +389,7 @@ if(globalThis.SableAdControls?.mountColorTools){
 globalThis.AdEditor={onShow,refreshMedia,edit,duplicate,reset,openIndividual,beginIndividual,editCreation,asCreation,markSaved,syncDefaultStyle,productContext:()=>draft,applyProduct,applyGroup,applyImported,removeProductImage};
 renderForm();
 })();
+
 
 
 
