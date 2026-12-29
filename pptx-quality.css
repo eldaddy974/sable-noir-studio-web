@@ -118,3 +118,24 @@
 .visual-review-outline polyline { fill:#2eab6b30; stroke:#078448; stroke-width:2; vector-effect:non-scaling-stroke; }
 .visual-review-outline circle { fill:#078448; stroke:white; stroke-width:1; vector-effect:non-scaling-stroke; }
 .visual-review [hidden] { display:none !important; }
+
+/* Inspect imported packshots at a useful size. */
+.product-preview .packshot-checker { height:clamp(240px,40vh,440px); min-height:240px; }
+.product-preview .packshot-checker img { width:95%; height:95%; max-width:95%; max-height:95%; object-fit:contain; }
+.cutout-preview { width:98vw; max-width:1500px; max-height:96vh; max-height:96dvh; overflow:auto; border:1px solid #cbd9ce; border-radius:12px; padding:14px; color:inherit; }
+.cutout-preview::backdrop { background:#17312790; }
+.cutout-preview h2,.cutout-preview p { margin:.3rem 0 .6rem; }
+.cutout-preview-controls { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin:.5rem 0; }
+.cutout-preview-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
+.cutout-preview-grid figure { margin:0; min-width:0; }
+.cutout-preview-grid figcaption { font-weight:650; margin:.3rem 0; }
+.cutout-preview-viewport { height:clamp(220px,58vh,800px); height:clamp(220px,58dvh,800px); overflow:auto; border:1px solid #cbd9ce; border-radius:6px; background:repeating-conic-gradient(#e0e5e1 0% 25%,#f7f9f7 0% 50%) 0 0 / 20px 20px; overscroll-behavior:contain; }
+.cutout-preview-stage { display:grid; place-items:center; width:max-content; height:max-content; min-width:100%; min-height:100%; }
+.cutout-preview-stage img { display:block; max-width:none; max-height:none; }
+.cutout-preview > label { display:grid; gap:.35rem; margin:.7rem 0; }
+.cutout-preview input[type=range] { width:100%; }
+@media(max-width:650px) {
+ .cutout-preview { padding:8px; }
+ .cutout-preview-grid { grid-template-columns:1fr; gap:.25rem; }
+ .cutout-preview-viewport { height:26vh; height:26dvh; min-height:140px; }
+}

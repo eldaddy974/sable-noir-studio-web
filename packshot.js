@@ -1,6 +1,24 @@
 /* Edge-connected background removal and a user-selected background fallback. */
 (function(){
 'use strict';
+// Close small gaps in the foreground boundary before flooding the background.
+function closeBoundary(mask,w,h,r){
+ function pass(src,horizontal,maximum){
+  const dst=new Uint8Array(src.length),span=horizontal?w:h,lines=horizontal?h:w;
+  for(let line=0;line<lines;line++){
+   const at=k=>horizontal?line*w+k:k*w+line;
+   let count=0;for(let k=0;k<=r&&k<span;k++)count+=src[at(k)];
+   for(let k=0;k<span;k++){
+    const length=Math.min(span-1,k+r)-Math.max(0,k-r)+1;
+    dst[at(k)]=maximum?Number(count>0):Number(count===length);
+    if(k-r>=0)count-=src[at(k-r)];
+    if(k+r+1<span)count+=src[at(k+r+1)];
+   }
+  }
+  return dst;
+ }
+ return pass(pass(pass(pass(mask,true,true),false,true),true,false),false,false);
+}
 function cutoutPixels(data,w,h,options={}){
  const n=w*h;if(!n||data.length!==n*4)return {kind:'original',reason:'Image invalide.'};
  const requested=options.tolerance==null?36:Number(options.tolerance),tolerance=Math.max(0,Math.min(95,Number.isFinite(requested)?requested:36)),sample=options.sample;
@@ -30,6 +48,31 @@ function cutoutPixels(data,w,h,options={}){
    if(best.length<samples.length*.68)return {kind:'original',reason:'Fond complexe. Choisissez un point du fond ou tracez le contour du produit.'};
    bg=[median(best,0),median(best,1),median(best,2)];
   }
+ }
+ // Preserve pale labels and small gaps in the product outline. Only the
+ // background connected to the outside of the closed silhouette is removed.
+ if(!sample&&options.preserveDetails!==false&&w>=12&&h>=12){
+  const threshold=tolerance===0?0:Math.max(2,Math.min(tolerance,Math.round(tolerance*.45)));
+  const barrier=new Uint8Array(n);
+  for(let i=0;i<n;i++)barrier[i]=Number(data[i*4+3]>=20&&delta(i,bg)>threshold);
+  const closed=closeBoundary(barrier,w,h,Math.max(1,Math.min(5,Math.round(Math.min(w,h)/400))));
+  const outside=new Uint8Array(n),q=new Int32Array(n);let start=0,end=0;
+  function enter(i){if(i>=0&&i<n&&!closed[i]&&!outside[i]){outside[i]=1;q[end++]=i;}}
+  for(let x=0;x<w;x++){enter(x);enter((h-1)*w+x);}
+  for(let y=0;y<h;y++){enter(y*w);enter(y*w+w-1);}
+  while(start<end){const i=q[start++],x=i%w,y=Math.floor(i/w);if(x)enter(i-1);if(x<w-1)enter(i+1);if(y)enter(i-w);if(y<h-1)enter(i+w);}
+  const out=new Uint8ClampedArray(data);let removed=0,solid=0;
+  const feather=Math.max(1,Math.min(15,Math.round(tolerance*.4))),inner=Math.max(0,tolerance-feather);
+  for(let i=0;i<n;i++){
+   const a=i*4+3;
+   if(outside[i]){
+    const d=delta(i,bg),alpha=tolerance===0?0:Math.min(255,Math.round(255*Math.max(0,d-inner)/Math.max(1,tolerance-inner)));
+    out[a]=Math.min(out[a],alpha);if(out[a]<40)removed++;
+   }
+   if(out[a]>190)solid++;
+  }
+  if(removed>=Math.max(5,n*.005)&&solid>=Math.max(12,n*.002))return {kind:'cutout',data:out,removed:removed/n};
+  return {kind:'original',reason:'Contour automatique insuffisamment distinct du fond. Essayez une autre tolérance ou choisissez le fond.'};
  }
  const visited=new Uint8Array(n),queue=new Int32Array(n);let head=0,tail=0,removed=0;
  function add(i){if(i<0||i>=n||visited[i])return;visited[i]=1;if(delta(i,bg)<=tolerance||data[i*4+3]<20)queue[tail++]=i;}
@@ -155,7 +198,14 @@ async function processBlob(blob,options={}){
   t.putImageData(pixels,0,0);
  }
  t.drawImage(c,left,top,cw,ch,pad,pad,cw,ch);
- return {blob:await canvasBlob(trim),kind:result.kind,shadowAdded,reason:(result.kind==='cutout'?'Fond détouré':'Photo transparente')+' · PNG transparent'+(shadowAdded?' avec ombre portée':'')+'. Vérifiez le produit et ses contours.'};
+ let previewBlob;
+ if(options.preview){
+  // Keep the original framing for an aligned before/after comparison.
+  const preview=document.createElement('canvas');preview.width=w;preview.height=h;
+  preview.getContext('2d').drawImage(trim,left-pad,top-pad);
+  try{previewBlob=await canvasBlob(preview);}finally{preview.width=preview.height=1;}
+ }
+ return {blob:await canvasBlob(trim),previewBlob,bounds:{x:left/w,y:top/h,width:cw/w,height:ch/h},kind:result.kind,shadowAdded,reason:(result.kind==='cutout'?'Fond détouré':'Photo transparente')+' · PNG transparent'+(shadowAdded?' avec ombre portée':'')+'. Vérifiez le produit et ses contours.'};
  }finally{URL.revokeObjectURL(url);}
 }
 // Resolution enhancement is deliberately non-generative: interpolate and
@@ -199,6 +249,6 @@ async function enhanceBlob(blob){
   return {blob:output,fromWidth,fromHeight,width,height};
  }finally{URL.revokeObjectURL(url);if(canvas){canvas.width=1;canvas.height=1;}}
 }
-globalThis.SablePackshot={cutoutPixels,polygonPixels,processBlob,projectedShadow,detectImageType,normalizeImage,enhanceBlob,enhancementDimensions,sharpenPixels};
+globalThis.SablePackshot={cutoutPixels,closeBoundary,polygonPixels,processBlob,projectedShadow,detectImageType,normalizeImage,enhanceBlob,enhancementDimensions,sharpenPixels};
 })();
 
