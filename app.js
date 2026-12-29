@@ -30,17 +30,10 @@ function validLabelQuantity(item){return validUnits.includes(quantityFormat.cano
 function unitPrices(item){
   const unit=quantityFormat.canonicalUnit(item.unit);
   if(item.type==='banner'||!item.quantity.trim()||!unit||unit==='free'||!validLabelQuantity(item))return null;
-  const quantity=quantityValue(item.quantity),price=money(item.price),old=money(item.old);
-  if(quantity===null||price===null)return null;
-  const denominator=BigInt(Math.round(quantity*10000));
-  const scale=BigInt(['mL','g'].includes(unit)?10000000:10000);
-  const suffix=['mL','L'].includes(unit)?'/L':unit==='Kg'||unit==='g'?'/Kg':unit==='comprimés'?'/comprimé':'/gélule';
-  const perUnit=amount=>{
-    const numerator=BigInt(Math.round(amount*100))*scale;
-    const cents=(2n*numerator+denominator)/(2n*denominator);
-    return String(cents/100n)+'€'+String(cents%100n).padStart(2,'0')+suffix;
-  };
-  return {current:perUnit(price),old:old===null?null:perUnit(old),suffix};
+  const values=quantityFormat.unitPriceValues(quantityFormat.formatQuantity(item.quantity,unit),item.price,item.old,unit);
+  if(!values)return null;
+  const format=cents=>Math.floor(cents/100)+'€'+String(cents%100).padStart(2,'0')+values.suffix;
+  return {current:format(values.currentCents),old:values.oldCents===null?null:format(values.oldCents),suffix:values.suffix};
 }
 function displayNote(item){return item.note.trim();}
 function unitPriceMarkup(prices){
@@ -121,6 +114,9 @@ function selectLabel(index){if(index>=120)return;while(labels.length<=index)labe
 function changed(event){if(!labels[active])labels[active]=emptyLabel();for(const f of fields)labels[active][f]=$('label-'+f).value;if(event?.target?.id==='label-type'&&labels[active].type==='banner'&&!labels[active].name.trim()){$('label-name').value='DESTOCKAGE';labels[active].name='DESTOCKAGE';}persistLabels();renderLabels();}
 for(const f of fields)$('label-'+f).addEventListener('input',changed);
 $('label-unit').addEventListener('change',changed);
+for(const field of ['price','old'])$('label-'+field).addEventListener('blur',e=>{
+ const value=normalizePrice(e.target.value);if(value!==null&&e.target.value!==value){e.target.value=value;changed();}
+});
 $('label-layout').addEventListener('change',()=>{if(Object.hasOwn(layouts,$('label-layout').value)){layout=$('label-layout').value;persistLabels();renderLabels();}});
 $('label-form').addEventListener('submit',e=>e.preventDefault());
 if($('label-pptx-reviewed'))$('label-pptx-reviewed').onclick=()=>{const l=labels[active];if(l?.pptxSource&&l.old.trim()&&money(l.old)!==null&&money(l.price)!==null&&money(l.old)<=money(l.price)){notify('Vérifiez le prix barré : il doit être supérieur au prix de vente, ou être retiré.',true);return;}l.pptxWarnings=[];persistLabels();renderLabels();};

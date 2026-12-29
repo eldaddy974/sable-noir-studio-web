@@ -107,3 +107,7 @@
  .quality-actions .btn { flex:1 1 auto; white-space:normal; }
  .quality-actions > .helper { display:none; }
 }
+
+.visual-source-quality { color:#315a47; font-weight:650; }
+.visual-search-thumb img { width:100%; object-fit:contain; }
+.visual-search-tools [hidden] { display:none!important; }

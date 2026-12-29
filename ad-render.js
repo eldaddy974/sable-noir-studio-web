@@ -76,20 +76,30 @@ function slideStyle(input){
  const ad=upgradePalette(input);
  return Object.fromEntries(['theme','bg','accent','mainBg','textColor','priceTextColor','backgroundTextColor'].map(k=>[k,ad[k]]));
 }
-function unitMention(capacity,price,oldPrice,capacityUnit){
- if(capacityUnit==='free')return '';
+// Shared by screen slides and yellow labels. Calculate in integer cents.
+function unitPriceValues(capacity,price,oldPrice,capacityUnit){
+ if(capacityUnit==='free')return null;
  const cents=parsePrice(price);
- const m=String(capacity||'').trim().match(/^(?:(\d+)\s*[x×]\s*)?(\d+(?:[,.]\d+)?)\s*(ml|cl|dl|l|kg|g|comprim[ée]s?|g[ée]lules?)\.?$/i);
- if(cents===null||!m)return '';
- const amount=Number(m[1]||1)*Number(m[2].replace(',','.')),unit=m[3].toLowerCase();
- if(!Number.isFinite(amount)||amount<=0)return '';
- const factors={ml:0.001,cl:0.01,dl:0.1,l:1,g:0.001,kg:1};
- const label=['ml','cl','dl','l'].includes(unit)?'/L':['g','kg'].includes(unit)?'/Kg':unit.startsWith('comprim')?'/comprimé':'/gélule';
- const divisor=amount*(factors[unit]||1),perUnit=cents/100/divisor;
- if(!Number.isFinite(perUnit))return '';
- const decimal=n=>n.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false});
- const previous=parsePrice(oldPrice),current='soit '+decimal(perUnit)+' €'+label;
- return previous===null?current:current+' · Prix'+label+' constaté '+decimal(previous/100/divisor)+' €'+label;
+ const m=String(capacity||'').trim().match(/^(?:(\d{1,8})\s*[x×]\s*)?(\d{1,8})(?:[,.](\d{1,4}))?\s*(ml|cl|dl|l|kg|g|comprim[ée]s?|g[ée]lules?)\.?$/i);
+ if(cents===null||!m)return null;
+ const unit=m[4].toLowerCase(),factors={ml:1000,cl:100,dl:10,l:1,g:1000,kg:1};
+ const quantity=(BigInt(m[2])*10000n+BigInt((m[3]||'').padEnd(4,'0')||'0'))*BigInt(m[1]||1);
+ if(quantity<=0n)return null;
+ const scale=BigInt(factors[unit]||1)*10000n;
+ const perUnit=value=>{
+  if(value===null)return null;
+  const numerator=BigInt(value)*scale,rounded=(2n*numerator+quantity)/(2n*quantity);
+  return rounded<=BigInt(Number.MAX_SAFE_INTEGER)?Number(rounded):null;
+ };
+ const currentCents=perUnit(cents);if(currentCents===null)return null;
+ const suffix=['ml','cl','dl','l'].includes(unit)?'/L':['g','kg'].includes(unit)?'/Kg':unit.startsWith('comprim')?'/comprimé':'/gélule';
+ return {currentCents,oldCents:perUnit(parsePrice(oldPrice)),suffix};
+}
+function unitMention(capacity,price,oldPrice,capacityUnit){
+ const values=unitPriceValues(capacity,price,oldPrice,capacityUnit);if(!values)return '';
+ const decimal=cents=>Math.floor(cents/100).toLocaleString('fr-FR',{useGrouping:false})+','+String(cents%100).padStart(2,'0');
+ const {currentCents,oldCents,suffix}=values;
+ return 'soit '+decimal(currentCents)+' €'+suffix+(oldCents===null?'':' · Prix'+suffix+' constaté '+decimal(oldCents)+' €'+suffix);
 }
 function productWithBrand(name,brand){
  const n=String(name||'').trim(),b=String(brand||'').trim();
@@ -626,5 +636,5 @@ function mountAnimated(container,input,img=null,{width=1920,height=1080,placehol
  }
  container.replaceChildren(root);return root;
 }
-globalThis.SableAd={themes,templates,defaults,sanitize,render,upgradePalette,mountAnimated,normalizeImageTransform,imageGeometry,resolvedTextColors,textZonePreviews,cleanNotes,footerNotes,parsePrice,formatPrice,unitMention,productWithBrand,displayProduct,quantityUnits,canonicalUnit,quantityParts,formatQuantity,validQuantity,labelHeadings,slideStyle};
+globalThis.SableAd={themes,templates,defaults,sanitize,render,upgradePalette,mountAnimated,normalizeImageTransform,imageGeometry,resolvedTextColors,textZonePreviews,cleanNotes,footerNotes,parsePrice,formatPrice,unitPriceValues,unitMention,productWithBrand,displayProduct,quantityUnits,canonicalUnit,quantityParts,formatQuantity,validQuantity,labelHeadings,slideStyle};
 })();

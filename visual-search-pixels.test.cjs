@@ -13,41 +13,19 @@ test('le tri utilise le nombre total de pixels et place les dimensions inconnues
  assert.equal(pixelCount({width:20001,height:100}),0);
 });
 
-class Element {
- constructor(tag){this.tag=tag;this.children=[];this.attrs={};this.style={};}
- append(...nodes){for(const n of nodes){n.parent=this;this.children.push(n);}}
- replaceChildren(...nodes){this.children=[];this.append(...nodes);}
- setAttribute(k,v){this.attrs[k]=v;}
- querySelectorAll(){return [];}
- getContext(){return {fillRect(){},drawImage(){}};}
- toBlob(cb,type){cb(new Blob(['pixels'],{type}));}
- remove(){}
-}
-const walk=n=>[n,...n.children.flatMap(walk)];
-const tick=()=>new Promise(r=>setImmediate(r));
-test('les dimensions manquantes sont mesurées sans ouvrir le comparatif et le tri reste modifiable',async()=>{
- const original=new Blob(['image'],{type:'image/png'});
- globalThis.document={activeElement:null,createElement:t=>new Element(t)};
- globalThis.Image=class{
-  constructor(){this.naturalWidth=1400;this.naturalHeight=1000;}
-  set src(v){queueMicrotask(()=>this.onload?.());}
- };
- globalThis.fetch=async()=>({ok:true,json:async()=>({candidates:[
-  {title:'Petit',width:300,height:300},
-  {title:'Mesuré',originalURL:'https://example.com/image.jpg'},
-  {title:'Moyen',width:800,height:800}
- ]})});
- const host=new Element('div');
- try{
-  const view=SableVisualSearch.mount(host,()=>original,()=>{throw Error('Sélection inattendue');});
-  const byText=t=>walk(host).find(n=>n.textContent===t);
-  await byText('Envoyer ce visuel à Google Lens').onclick();await tick();
-  const cards=()=>walk(host).filter(n=>n.className==='visual-search-card').map(n=>n.children.find(x=>x.tag==='strong').textContent);
-  assert.deepEqual(cards(),['Mesuré','Moyen','Petit']);
-  assert.ok(byText('1400 × 1000 px · '+new Intl.NumberFormat('fr-FR').format(1400000)+' pixels · mesurés'));
-  const sort=walk(host).find(n=>n.tag==='select');sort.value='pixels-asc';sort.onchange();
-  assert.deepEqual(cards(),['Petit','Moyen','Mesuré']);
-  sort.value='relevance';sort.onchange();assert.deepEqual(cards(),['Petit','Mesuré','Moyen']);
-  view.destroy();
- }finally{delete globalThis.document;delete globalThis.Image;delete globalThis.fetch;}
+
+const {qualityMetrics}=globalThis.SableVisualSearch;
+test('le classement privilégie les sources vérifiées et leur netteté',()=>{
+ const rows=[{title:'annoncé',width:2000,height:2000},{title:'flou',sourceCheck:'verified',qualityScore:42},{title:'net',sourceCheck:'verified',qualityScore:85},{title:'inaccessible',sourceCheck:'unavailable',width:4000,height:4000}];
+ assert.deepEqual(sortCandidates(rows,'quality').map(c=>c.title),['net','flou','annoncé','inaccessible']);
+});
+test('la mesure de netteté distingue une image uniforme d’une image détaillée',()=>{
+ const w=12,h=12,flat=new Uint8ClampedArray(w*h*4),detail=new Uint8ClampedArray(w*h*4);
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  const i=(y*w+x)*4,v=(x+y)%2?255:0;
+  flat.set([180,180,180,255],i);detail.set([v,v,v,255],i);
+ }
+ const a=qualityMetrics(1200,1200,flat,w,h,'exact'),b=qualityMetrics(1200,1200,detail,w,h,'exact');
+ assert.equal(a.sharpness,'faible');assert.equal(b.sharpness,'forte');assert.ok(b.score>a.score);
+ assert.equal(qualityMetrics(0,0,flat,w,h,'exact'),null);
 });
