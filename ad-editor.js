@@ -120,7 +120,8 @@ function renderForm(){
  $('ad-palette').innerHTML=A.themes[draft.theme].palettes.map(([name],i)=>'<option value="'+i+'">'+esc(name)+'</option>').join('')+'<option value="custom">Personnalisée</option>';syncPalette();
  document.querySelectorAll('[data-theme]').forEach(x=>{x.classList.toggle('active',x.dataset.theme===draft.theme);x.setAttribute('aria-pressed',String(x.dataset.theme===draft.theme));});
  $('ad-fields').innerHTML=A.templates[draft.template].fields.map(f=>{
-   const id='ad-field-'+f.id, label='<label for="'+id+'">'+esc(f.label)+(f.required?' *':' <span>facultatif</span>')+'</label>';
+   const caption=f.label+(['price','oldPrice','unitPrice'].includes(f.id)?' (ex. 8,99 ou 8.99)':'');
+   const id='ad-field-'+f.id, label='<label for="'+id+'">'+esc(caption)+(f.required?' *':' <span>facultatif</span>')+'</label>';
    if(f.id==='capacity'){
     const parts=A.quantityParts(draft.fields.capacity),unit=draft.capacityUnit||parts.unit;
     const value=unit==='free'?draft.fields.capacity||'':parts.unit===unit?parts.value:'';

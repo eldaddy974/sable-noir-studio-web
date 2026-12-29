@@ -91,7 +91,7 @@ function renderRows(){
   visualEditor=optionalControl(()=>C?.mountImageEditor({host:visualHost,canvas,id:'ote-visual-'+row.id,getAd:()=>row.ad,change:t=>{if(busy)return;row.ad.imageTransform=t;persist();paint();},redraw:paint,enabled:()=>!busy}))||null;
   const style=optionalControl(()=>C?.mountStyle(body,{id:'ote-style-'+row.id,getStyle:()=>row.ad,change:s=>{if(busy)return;Object.assign(row.ad,s);currentTitle();persist();paint();}}));
   rowEditors.push({style,currentTitle,paint,refresh(){if(card.open){refreshOptions(select,row);paint();}}});
-  for(const [key,label,max,area] of [['product','Nom du produit',110,true],['capacity','Contenance ou nombre d’unités',55],['price','Prix de vente',24],['oldPrice','Prix barré (facultatif)',24],['hook','Mois / accroche',90],['notes','Mentions et prix unitaires',180,true],['signature','Signature',90]]){
+  for(const [key,label,max,area] of [['product','Nom du produit',110,true],['capacity','Contenance ou nombre d’unités',55],['price','Prix de vente (ex. 8,99 ou 8.99)',24],['oldPrice','Ancien prix (facultatif, ex. 8,99 ou 8.99)',24],['hook','Mois / accroche',90],['notes','Mentions et prix unitaires',180,true],['signature','Signature',90]]){
    if(key==='capacity'){
     const parts=A.quantityParts(row.ad.fields.capacity),unit=row.ad.capacityUnit||parts.unit;
     const l=make('label','',label),input=make('input'),select=make('select'),group=make('div','quantity-choice');
