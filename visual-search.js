@@ -33,10 +33,11 @@ async function directImage(raw){
  try{return await new Promise((ok,no)=>canvas.toBlob(b=>b?ok(b):no(Error('Source inaccessible.')),'image/png'));}
  finally{canvas.width=canvas.height=1;}
 }
-async function inspect(blob){
+async function inspect(blob,options={}){
  if(!blob||!/^image\/(?:png|jpeg|webp|avif)$/i.test(blob.type)||blob.size>12*1024*1024)throw Error('Choisissez un JPEG, PNG, WebP ou AVIF de 12 Mo maximum.');
  const im=await decodeBlob(blob),width=im.naturalWidth,height=im.naturalHeight;
- if(Math.max(width,height)<800)throw Error('Cette source fait '+width+' × '+height+' px. Choisissez un fichier de meilleure définition.');
+ const minDimension=Math.max(1,Number(options.minDimension)||800);
+ if(Math.max(width,height)<minDimension)throw Error('Cette source fait '+width+' × '+height+' px. Choisissez un fichier de meilleure définition.');
  if(width*height>16000000||Math.max(width,height)>4096)throw Error('Dimensions de la source trop grandes.');
  if(blob.type==='image/avif'){
   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;canvas.getContext('2d').drawImage(im,0,0);
@@ -51,45 +52,54 @@ async function originalFor(c){
  if(!r.ok){let data;try{data=await r.json();}catch{}throw Error(data?.error||'Source inaccessible. Ouvrez le site source et importez son fichier.');}
  return r.blob();
 }
-function mount(host,getBlob,onSelect){
+function mount(host,getBlob,onSelect,options={}){
  let alive=true,busy=false,generation=0;
- const panel=element('section','','visual-search'),title=element('h3','Retrouver le visuel source');
+ const panel=element('section','','visual-search'),title=element('h3','1. Rechercher un visuel');
  const note=element('p','Le visuel sélectionné est envoyé à SerpApi et Google. Une recherche peut utiliser deux crédits SerpApi. Vérifiez le produit et les droits avant de choisir une source.','helper');
- const start=element('button','Envoyer ce visuel à Google Lens','btn primary wide');start.type='button';
+ const start=element('button','Envoyer ce visuel à Google Lens','btn primary wide');start.type='button';start.setAttribute('data-lens-start','');
  const status=element('p','','helper');status.setAttribute('role','status');
  const list=element('div','','visual-search-results');
  const manual=element('label','Importer un fichier source depuis l’appareil','btn secondary');
  const file=element('input');file.type='file';file.accept='image/png,image/jpeg,image/webp,image/avif';file.hidden=true;manual.append(file);
  const manualLens=element('a','Ouvrir Google Lens manuellement ↗');manualLens.href='https://lens.google.com/';manualLens.target='_blank';manualLens.rel='noopener noreferrer';
  const manualHelp=element('p','Vous pouvez aussi rechercher manuellement dans Google Lens, enregistrer le fichier source puis l’importer ici sans utiliser de crédit SerpApi.','helper');
- panel.append(title,note,start,status,list,manualLens,manualHelp,manual);host.append(panel);
+ const compareHost=element('div');
+ const manualDetails=element('details'),manualSummary=element('summary','Importer une source manuellement');manualDetails.append(manualSummary,manualLens,manualHelp,manual);
+ panel.append(title,note,start,status,compareHost,list,manualDetails);host.append(panel);
+ const compare=root.SableVisualCompare?.mount(compareHost,getBlob,source=>{
+  if(!alive)return;
+  onSelect(source);status.textContent='Visuel préparé sélectionné · '+source.width+' × '+source.height+' px.';
+ },{...options,onPreview:source=>options.onPreview?.(source)});
  function setBusy(v){busy=v;start.disabled=v;file.disabled=v;for(const b of list.querySelectorAll('button'))b.disabled=v;}
  async function select(blob,meta){
   const current=generation;
   setBusy(true);status.textContent='Vérification de la définition réelle…';
   try{
-   const source=await inspect(blob);if(!alive||current!==generation)return;
-   status.textContent='Préparez le visuel dans la fenêtre de zoom.';
-   const prepared=await root.SableVisualReview.open(source.blob,{title:meta.title});
-   if(!prepared||!alive||current!==generation){if(alive&&current===generation)status.textContent='Sélection annulée.';return;}
-   onSelect({...source,...prepared,...meta});status.textContent='Visuel sélectionné · '+prepared.width+' × '+prepared.height+' px. Vérifiez le comparatif.';
-  }
-  catch(e){if(alive&&current===generation)status.textContent=e.message;}finally{if(alive&&current===generation)setBusy(false);}
+   const source=await inspect(blob,{minDimension:1});if(!alive||current!==generation)return;
+   if(!compare)throw Error('Comparatif indisponible. Actualisez le Studio.');
+   compare.setCandidate({...source,...meta});status.textContent='Visuel affiché dans le comparatif · '+source.width+' × '+source.height+' px.';
+   compare.show();return true;
+  }catch(e){if(alive&&current===generation)status.textContent=e.message;}finally{if(alive&&current===generation)setBusy(false);}
  }
  function render(candidates){
   list.replaceChildren();
   for(const c of candidates){
    const card=element('article','','visual-search-card'),thumb=httpsURL(c.thumbnailURL);
-   if(thumb){const img=element('img');img.src=thumb;img.alt='Aperçu de la source';img.loading='lazy';img.referrerPolicy='no-referrer';card.append(img);}
+   let thumbButton=null;
+   if(thumb){thumbButton=element('button','','visual-search-thumb');thumbButton.type='button';thumbButton.setAttribute('aria-label','Choisir '+c.title);const img=element('img');img.src=thumb;img.alt='Aperçu de la source';img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>{img.hidden=true;};thumbButton.append(img);card.append(thumbButton);}
    card.append(element('strong',c.title),element('small',(c.match==='exact'?'Correspondance exacte':'Visuel proche')+' · '+c.source));
    const source=httpsURL(c.sourcePage);
    if(source){const a=element('a','Ouvrir la source');a.href=source;a.target='_blank';a.rel='noopener noreferrer';card.append(a);}
-   const use=element('button','Zoomer et préparer ce visuel','btn secondary');use.type='button';
-   use.onclick=async()=>{if(busy)return;const current=generation;setBusy(true);status.textContent='Récupération du fichier source avant préparation…';
+   const use=element('button','Choisir ce visuel','btn secondary');use.type='button';use.setAttribute('aria-pressed','false');
+   use.onclick=async()=>{if(busy)return;const current=generation;setBusy(true);status.textContent='Récupération du fichier source pour le comparatif…';
+    compare?.clearCandidate();
+    const previewURL=httpsURL(c.originalURL)||thumb;
+    if(previewURL){compare?.setCandidate({title:c.title,sourcePage:source,previewURL,thumbnailURL:thumb});compare?.show();}
+    for(const b of list.querySelectorAll('[data-choose-visual]'))b.setAttribute('aria-pressed',String(b===use));
     try{const blob=await originalFor(c);if(!alive||current!==generation)return;await select(blob,{title:c.title,sourcePage:source});}
-    catch(e){if(alive&&current===generation)status.textContent=e.message+' Vous pouvez importer le fichier depuis votre appareil.';}
+    catch(e){if(alive&&current===generation){compare?.unavailable();status.textContent=e.message+' L’aperçu reste visible. Importez le fichier source pour le détourer.';}}
     finally{if(alive&&current===generation)setBusy(false);}
-   };card.append(use);list.append(card);
+   };use.setAttribute('data-choose-visual','');if(thumbButton)thumbButton.onclick=()=>use.onclick();card.append(use);list.append(card);
   }
  }
  start.onclick=async()=>{
@@ -112,9 +122,10 @@ function mount(host,getBlob,onSelect){
   }catch(e){if(alive&&current===generation)status.textContent=e.message;}finally{if(alive&&current===generation)setBusy(false);}
  };
  file.onchange=()=>{const f=file.files?.[0];file.value='';if(f&&!busy)return select(f,{title:f.name,sourcePage:''});};
- return {reset(){generation++;list.replaceChildren();status.textContent='';setBusy(false);},destroy(){alive=false;generation++;panel.remove();}};
+ return {refresh(){compare?.refresh();},preview(source){compare?.setCandidate(source);compare?.show();},reset(){generation++;compare?.reset();list.replaceChildren();status.textContent='';setBusy(false);},destroy(){alive=false;generation++;compare?.destroy();panel.remove();}};
 }
 root.SableVisualSearch={mount,inspect};
 })(globalThis);
+
 
 

@@ -54,6 +54,28 @@ function node(tag,cls,text){
  const el=document.createElement(tag);if(cls)el.className=cls;if(text)el.textContent=text;return el;
 }
 function mount(host,session,slide,paths){
+ if(!root.SableVisualSearch||!root.SableVisualCompare)return mountLegacy(host,session,slide,paths);
+ const wrap=node('section','pptx-quality'),searchHost=node('div'),status=node('p','helper'),keep=node('button','btn secondary','Garder le visuel PowerPoint');
+ status.setAttribute('role','status');keep.type='button';
+ const extra=node('details'),summary=node('summary','','Autre option · agrandir localement'),enlarge=node('button','btn secondary','Agrandir l’original'),use=node('button','btn secondary','Utiliser l’agrandissement');
+ enlarge.type=use.type='button';use.disabled=true;extra.append(summary,enlarge,use);
+ wrap.append(searchHost,status,keep,extra);host.replaceChildren(wrap);
+ let alive=true;
+ function report(){if(alive)status.textContent=session.record(slide,paths).chosen==='original'?'Visuel PowerPoint conservé.':'Une autre version est sélectionnée pour cette diapositive.';}
+ const search=root.SableVisualSearch.mount(searchHost,()=>session.original(slide,paths),source=>{
+  if(!alive)return;session.selectSource(slide,paths,source);report();
+ },{originalLabel:'Visuel PowerPoint',onPreview:()=>{if(alive)status.textContent='Aperçu de comparaison. Préparez le visuel pour le sélectionner.';}});
+ keep.onclick=()=>{session.choose(slide,paths,'original');report();};
+ enlarge.onclick=async()=>{
+  enlarge.disabled=true;
+  try{const result=await session.enhance(slide,paths);if(!alive)return;search.preview({...result,title:'Agrandissement local',isOriginal:true,sourcePage:''});use.disabled=false;status.textContent='Agrandissement affiché dans le comparatif.';}
+  catch(e){if(alive)status.textContent=e.message||'Agrandissement impossible.';}
+  finally{if(alive)enlarge.disabled=false;}
+ };
+ use.onclick=()=>{if(session.record(slide,paths).result){session.choose(slide,paths,'enhanced');report();}};
+ report();return {destroy(){alive=false;search.destroy();wrap.remove();}};
+}
+function mountLegacy(host,session,slide,paths){
  const r=session.record(slide,paths),id='pptx-quality-'+(++nextId);
  let alive=true,urls=[];
  const url=blob=>{const u=URL.createObjectURL(blob);urls.push(u);return u;};
@@ -137,5 +159,6 @@ function mountBatch(host,session,plan){
 }
 root.SablePptxQuality={createSession,mount,mountBatch,keyOf};
 })(globalThis);
+
 
 

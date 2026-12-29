@@ -49,3 +49,27 @@
 .visual-review-settings label { display:flex; align-items:center; gap:.4rem; margin:0; }
 .visual-review-settings input[type=checkbox] { width:auto; min-height:0; }
 .visual-review-settings input[type=range] { width:min(140px,30vw); }
+
+
+.visual-compare { display:grid; gap:.55rem; margin:.6rem 0; }
+.visual-compare h3,.visual-compare p { margin:0; }
+.visual-compare-grid,.compare-zoom-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; }
+.visual-compare-grid figure,.compare-zoom-grid figure { min-width:0; margin:0; display:grid; align-content:start; gap:.4rem; }
+.visual-compare-grid figcaption,.compare-zoom-grid figcaption { font-weight:650; overflow-wrap:anywhere; }
+.visual-compare-image { height:clamp(145px,32vw,300px); display:grid; place-items:center; background:#e4e9e5; border:1px solid #cbd9ce; border-radius:6px; overflow:hidden; }
+.visual-compare-image img { width:100%; height:100%; min-height:0; object-fit:contain; }
+.visual-compare-image span { text-align:center; padding:.5rem; color:#53645a; font-size:.85rem; }
+.visual-compare [hidden],.visual-search [hidden] { display:none !important; }
+.visual-search-thumb { padding:0; border:1px solid #cbd9ce; border-radius:5px; background:#e4e9e5; cursor:pointer; }
+.visual-search-card [aria-pressed=true] { outline:2px solid #245b46; }
+.compare-zoom { width:96vw; max-width:1100px; max-height:94vh; max-height:94dvh; overflow:auto; border:1px solid #cbd9ce; border-radius:12px; padding:14px; }
+.compare-zoom::backdrop { background:#17312780; }
+.compare-zoom-grid:has(figure:only-child) { grid-template-columns:1fr; }
+.compare-zoom-viewport { height:clamp(200px,60vh,650px); overflow:auto; background:#e4e9e5; border:1px solid #cbd9ce; overscroll-behavior:contain; }
+.compare-zoom-stage { display:grid; place-items:center; width:max-content; height:max-content; min-width:100%; min-height:100%; }
+.compare-zoom-stage img { display:block; max-width:none; max-height:none; }
+@media(max-width:480px) {
+ .visual-compare-grid,.compare-zoom-grid { gap:.35rem; }
+ .visual-compare-grid .btn { font-size:.78rem; padding:.5rem .3rem; overflow-wrap:anywhere; }
+ .compare-zoom { padding:8px; }
+}

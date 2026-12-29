@@ -23,6 +23,7 @@ function resetQuality(w){
  if(w.enhance){w.enhance.disabled=true;w.enhance.textContent='Agrandir localement';w.enhance.setAttribute('aria-pressed','false');w.qualityStatus.textContent='';}
 }
 function showQuality(w){
+ w.visualSearch?.refresh();
  const {base,enhanced}=previewSource(w),available=w.quality?.base===base&&!!base;
  w.enhance.disabled=!base||w.sampling||w.qualityBusy;
  w.enhance.setAttribute('aria-pressed',String(enhanced));
@@ -58,7 +59,7 @@ function setupQuality(w){
   w.generation++;w.qualityBusy=false;w.quality={base,source,result:{blob:source.blob,width:source.width,height:source.height}};w.qualityActive=true;
   w.recut.disabled=w.sample.disabled=false;
   (w.prefix?showPreview:showIllustrationPreview)(w);
- });
+ },{originalLabel:'Visuel actuel',allowOriginal:false});
 }
 function resetResult(w){
  resetQuality(w);w.generation++;w.candidates=[];if(w.recut)w.recut.disabled=w.sample.disabled=false;if(w.infoResults)w.infoResults.replaceChildren();w.samplePoint=null;w.sampling=false;w.image.classList.remove('select-background');if(w.tolerance){w.tolerance.value='36';w.toleranceValue.textContent='36';}w.selected=null;w.original=null;w.processed=null;w.results.innerHTML='';w.gallery.hidden=true;w.count.textContent='';w.preview.hidden=true;w.originalToggle.checked=false;
@@ -605,4 +606,5 @@ function setupGoogleGallery(){
 }
 globalThis.ProductFinder={sync};if(!standalone){setup('label');setup('ad');setupIllustration();setupGoogleGallery();}
 })();
+
 

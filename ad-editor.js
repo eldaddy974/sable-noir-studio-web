@@ -91,23 +91,21 @@ $('ad-image-upload').onchange=async e=>{const file=e.target.files?.[0];e.target.
  persist();refreshMedia();if(!standalone)refresh();}catch(err){notify(err.message,true);}};
 // Enhance the image already attached to this slide, including after
 // opening it through Campagnes > Modifier.
-let qualityResult=null,qualityTarget=null,qualityUrls=[],qualityRun=0,qualitySearch=null;
+let qualityResult=null,qualityTarget=null,qualityRun=0,qualitySearch=null,qualitySelection=0;
 function qualityAvailability(){
  const button=$('ad-enhance-existing'),hint=$('ad-enhance-hint');if(!button)return;
  const available=!!imageSource();button.disabled=!available;
  const search=$('ad-search-source');if(search)search.disabled=!available;
- hint.textContent=available?'Comparer et améliorer le visuel déjà associé.':'Associez une image pour activer l’amélioration.';
+ hint.textContent=available?'Rechercher, comparer et détourer le visuel associé.':'Associez une image pour activer la comparaison.';
 }
 function clearQuality(){
- qualityRun++;qualityResult=null;qualityTarget=null;
+ qualityRun++;qualitySelection++;qualityResult=null;qualityTarget=null;
  qualitySearch?.destroy();qualitySearch=null;
- for(const url of qualityUrls)URL.revokeObjectURL(url);qualityUrls=[];
- $('ad-quality-before').removeAttribute('src');$('ad-quality-after').removeAttribute('src');
 }
 async function openQuality(focusSearch=false){
  const source=imageSource();if(!source)return;
  const target=draft;clearQuality();qualityTarget=target;const run=qualityRun;
- $('ad-quality-apply').disabled=true;$('ad-quality-prepare').disabled=true;$('ad-quality-status').textContent='Préparation du comparatif…';
+ $('ad-quality-apply').disabled=true;$('ad-quality-local').disabled=true;$('ad-quality-status').textContent='Préparation du comparatif…';
  $('ad-quality-dialog').showModal();
  try{
   const img=await resolveImage(source);if(run!==qualityRun)return;
@@ -115,34 +113,29 @@ async function openQuality(focusSearch=false){
   canvas.getContext('2d').drawImage(img,0,0);
   const original=await toBlob(canvas,'image/png');canvas.width=1;canvas.height=1;
   if(run!==qualityRun)return;
-  const before=URL.createObjectURL(original);qualityUrls.push(before);$('ad-quality-before').src=before;document.querySelector('[data-quality-view="before"]')?.setAttribute('href',before);
-  const showPrepared=(source,isSource)=>{
+  const showPrepared=prepared=>{
    if(run!==qualityRun||draft!==target)return;
-   const after=URL.createObjectURL(source.blob);qualityUrls.push(after);$('ad-quality-after').src=after;document.querySelector('[data-quality-view="after"]')?.setAttribute('href',after);
-   qualityResult={...source,source:isSource,fromWidth:img.naturalWidth,fromHeight:img.naturalHeight};
-   $('ad-quality-status').textContent='Visuel préparé · '+source.width+' × '+source.height+' px. Vérifiez le comparatif.';
+   qualityResult={...prepared,source:!prepared.isOriginal,fromWidth:img.naturalWidth,fromHeight:img.naturalHeight};
+   $('ad-quality-status').textContent='Visuel sélectionné · '+prepared.width+' × '+prepared.height+' px. Vous pouvez l’utiliser dans la diapositive.';
    $('ad-quality-apply').disabled=false;
   };
-  qualitySearch=globalThis.SableVisualSearch?.mount($('ad-quality-search'),()=>original,source=>showPrepared(source,true));
-  $('ad-quality-prepare').disabled=false;
-  $('ad-quality-prepare').onclick=async()=>{
-   try{const prepared=await SableVisualReview.open(original,{title:'Visuel de la diapositive'});if(prepared)showPrepared(prepared,false);}
-   catch(e){if(run===qualityRun)$('ad-quality-status').textContent=e.message;}
-  };
-  if(focusSearch){const searchButton=$('ad-quality-search')?.querySelector('button');searchButton?.focus();searchButton?.scrollIntoView({block:'nearest'});}
-  $('ad-quality-status').textContent='Recherchez une source ou choisissez un agrandissement local.';
+  qualitySearch=globalThis.SableVisualSearch?.mount($('ad-quality-search'),()=>original,showPrepared,{
+   originalLabel:'Visuel actuel / PowerPoint',
+   onPreview:()=>{qualitySelection++;qualityResult=null;$('ad-quality-apply').disabled=true;$('ad-quality-status').textContent='Comparez les images, puis détourer celle qui convient.';}
+  });
+  $('ad-quality-status').textContent='Choisissez un résultat Lens ou préparez le visuel original.';
   $('ad-quality-local').disabled=false;
   $('ad-quality-local').onclick=async()=>{
-   $('ad-quality-local').disabled=true;
+   const selection=++qualitySelection;$('ad-quality-local').disabled=true;
    try{
-    const result=await SablePackshot.enhanceBlob(original);if(run!==qualityRun||qualityResult?.source)return;
-    const after=URL.createObjectURL(result.blob);qualityUrls.push(after);$('ad-quality-after').src=after;document.querySelector('[data-quality-view="after"]')?.setAttribute('href',after);
-    qualityResult=result;$('ad-quality-status').textContent=result.fromWidth+' × '+result.fromHeight+' → '+result.width+' × '+result.height+' px · agrandissement local';
-    $('ad-quality-apply').disabled=false;
+    const result=await SablePackshot.enhanceBlob(original);if(run!==qualityRun||selection!==qualitySelection)return;
+    const prepared={...result,title:'Agrandissement local',isOriginal:true,sourcePage:''};
+    qualitySearch?.preview(prepared);showPrepared(prepared);
    }catch(e){if(run===qualityRun)$('ad-quality-status').textContent=e.message;}
    finally{if(run===qualityRun)$('ad-quality-local').disabled=false;}
   };
- }catch(e){if(run===qualityRun&&!qualityResult?.source)$('ad-quality-status').textContent='Agrandissement local indisponible. Vous pouvez rechercher une source Google.';}
+  if(focusSearch){const searchButton=$('ad-quality-search')?.querySelector('[data-lens-start]');searchButton?.focus();}
+ }catch(e){if(run===qualityRun)$('ad-quality-status').textContent=e.message||'Comparatif indisponible.';}
 }
 if($('ad-enhance-existing')){
  $('ad-enhance-existing').onclick=()=>openQuality();
@@ -225,5 +218,6 @@ if(globalThis.SableAdControls?.mountColorTools){
 globalThis.AdEditor={onShow,refreshMedia,edit,reset,openIndividual,beginIndividual,editCreation,asCreation,markSaved,productContext:()=>draft,applyProduct,applyGroup,applyImported,removeProductImage};
 renderForm();
 })();
+
 
 

@@ -4,29 +4,30 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sable Noir Studio</title>
-  <link rel="stylesheet" href="styles.css?v=1.0.41">
-  <link rel="stylesheet" href="visual-group.css?v=1.0.41">
-  <link rel="stylesheet" href="ad-motion.css?v=1.0.41">
-  <link rel="stylesheet" href="ad-controls.css?v=1.0.41">
-  <script defer src="label-pdf.js?v=1.0.41"></script>
-  <script defer src="ad-render.js?v=1.0.41"></script>
-  <script defer src="ad-controls.js?v=1.0.41"></script>
-  <script defer src="print-render.js?v=1.0.41"></script>
-  <script defer src="app.js?v=1.0.41"></script>
-  <script defer src="ad-editor.js?v=1.0.41"></script>
-  <script defer src="print-studio.js?v=1.0.41"></script>
-  <script defer src="packshot.js?v=1.0.41"></script>
-  <script defer src="ppt-legacy.js?v=1.0.41"></script>
-  <script defer src="visual-group.js?v=1.0.41"></script>
-  <script defer src="visual-review.js?v=1.0.41"></script>
-  <script defer src="visual-search.js?v=1.0.41"></script>
-  <script defer src="product-finder.js?v=1.0.41"></script>
-  <link rel="stylesheet" href="pptx-quality.css?v=1.0.41">
-  <script defer src="pptx-quality.js?v=1.0.41"></script>
-  <script defer src="pptx-draft.js?v=1.0.41"></script>
-  <script defer src="ote-batch.js?v=1.0.41"></script>
+  <link rel="stylesheet" href="styles.css?v=1.0.42">
+  <link rel="stylesheet" href="visual-group.css?v=1.0.42">
+  <link rel="stylesheet" href="ad-motion.css?v=1.0.42">
+  <link rel="stylesheet" href="ad-controls.css?v=1.0.42">
+  <script defer src="label-pdf.js?v=1.0.42"></script>
+  <script defer src="ad-render.js?v=1.0.42"></script>
+  <script defer src="ad-controls.js?v=1.0.42"></script>
+  <script defer src="print-render.js?v=1.0.42"></script>
+  <script defer src="app.js?v=1.0.42"></script>
+  <script defer src="ad-editor.js?v=1.0.42"></script>
+  <script defer src="print-studio.js?v=1.0.42"></script>
+  <script defer src="packshot.js?v=1.0.42"></script>
+  <script defer src="ppt-legacy.js?v=1.0.42"></script>
+  <script defer src="visual-group.js?v=1.0.42"></script>
+  <script defer src="visual-review.js?v=1.0.42"></script>
+  <script defer src="visual-compare.js?v=1.0.42"></script>
+  <script defer src="visual-search.js?v=1.0.42"></script>
+  <script defer src="product-finder.js?v=1.0.42"></script>
+  <link rel="stylesheet" href="pptx-quality.css?v=1.0.42">
+  <script defer src="pptx-quality.js?v=1.0.42"></script>
+  <script defer src="pptx-draft.js?v=1.0.42"></script>
+  <script defer src="ote-batch.js?v=1.0.42"></script>
 <style id="print-page-style"></style>
-<script defer src="quality-viewer.js?v=1.0.41"></script>
+
 </head>
 <body>
   <aside class="sidebar">
@@ -49,7 +50,7 @@
     </div>
   </aside>
   <main>
-    <header class="topbar"><div id="breadcrumb">Création <span>/</span> Étiquettes jaunes</div><div class="topbar-actions"><small class="helper" aria-label="Version du Studio">v1.0.41</small><div class="status" id="app-status" role="status">Prêt</div><button class="btn secondary server-nav" id="refresh-state" type="button" aria-label="Actualiser les campagnes et les médias">Actualiser</button></div></header>
+    <header class="topbar"><div id="breadcrumb">Création <span>/</span> Étiquettes jaunes</div><div class="topbar-actions"><small class="helper" aria-label="Version du Studio">v1.0.42</small><div class="status" id="app-status" role="status">Prêt</div><button class="btn secondary server-nav" id="refresh-state" type="button" aria-label="Actualiser les campagnes et les médias">Actualiser</button></div></header>
     <div class="main-content">
       <section id="view-labels" class="view">
         <div class="page-head"><div><h1>Étiquettes jaunes</h1><p>Préparez vos prix, puis imprimez une planche de six étiquettes.</p></div><div class="page-actions"><button class="btn secondary" id="clear-labels">Nouvelle planche</button><button class="btn secondary" id="print-labels">Imprimer</button><button class="btn primary" id="download-pdf">Télécharger le PDF</button></div></div>
@@ -256,37 +257,17 @@
     </nav>
     <footer class="google-gallery-footer"><a id="google-gallery-external" href="https://www.google.com/imghp" target="_blank" rel="noopener noreferrer">Ouvrir Google Images ↗</a></footer>
   </dialog>
-<dialog id="ad-quality-dialog" aria-labelledby="ad-quality-title" style="width:min(720px,94vw);max-height:90vh;overflow:auto;border:1px solid #cbd9ce;border-radius:12px;padding:18px">
-<h2 id="ad-quality-title">Améliorer la qualité du visuel</h2>
-<p>Comparez les deux versions avant de remplacer le visuel de cette diapositive.</p>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
-<figure style="margin:0;min-width:0"><figcaption>Avant</figcaption><a class="quality-open-image" style="display:block;width:100%;border:1px solid #cbd9ce;border-radius:4px;overflow:hidden;cursor:zoom-in;text-align:center" data-quality-view="before" target="_blank" rel="noopener" aria-label="Voir le visuel avant en grand"><img id="ad-quality-before" alt="Visuel précédent" style="width:100%;height:180px;object-fit:contain;background:#e4e9e5;display:block"><span style="display:block;padding:10px;font-weight:700;color:#245b46;background:#eef5ef">Voir en grand</span></a></figure>
-<figure style="margin:0;min-width:0"><figcaption>Après</figcaption><a class="quality-open-image" style="display:block;width:100%;border:1px solid #cbd9ce;border-radius:4px;overflow:hidden;cursor:zoom-in;text-align:center" data-quality-view="after" target="_blank" rel="noopener" aria-label="Voir le visuel après en grand"><img id="ad-quality-after" alt="Visuel amélioré" style="width:100%;height:180px;object-fit:contain;background:#e4e9e5;display:block"><span style="display:block;padding:10px;font-weight:700;color:#245b46;background:#eef5ef">Voir en grand</span></a></figure>
-</div><p>Appuyez sur « Voir en grand » pour zoomer.</p><p id="ad-quality-status" role="status"></p><div id="ad-quality-search"></div><button type="button" class="btn primary" id="ad-quality-prepare" disabled>Zoomer et détourer ce visuel</button><button type="button" class="btn secondary" id="ad-quality-local" disabled>Agrandir localement</button>
+<dialog id="ad-quality-dialog" aria-labelledby="ad-quality-title" style="width:min(850px,96vw);max-width:96vw;max-height:92vh;max-height:92dvh;overflow:auto;border:1px solid #cbd9ce;border-radius:12px;padding:16px">
+<h2 id="ad-quality-title">Comparer et préparer le visuel</h2>
+<p>Recherchez le produit, choisissez un résultat, puis comparez les deux images avant le détourage.</p>
+<div id="ad-quality-search"></div>
+<p id="ad-quality-status" role="status"></p>
+<details><summary>Autre option · agrandir localement l’original</summary><button type="button" class="btn secondary" id="ad-quality-local" disabled>Agrandir localement</button></details>
 <p>Le visuel précédent reste dans la médiathèque.</p>
-<div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="btn secondary" id="ad-quality-cancel">Annuler</button><button type="button" class="btn primary" id="ad-quality-apply" disabled>Utiliser le visuel amélioré</button></div>
-</dialog>
-<dialog id="quality-viewer" aria-labelledby="quality-viewer-title" style="width:96vw;height:94vh;height:94dvh;max-width:none;max-height:none;padding:12px;border:1px solid #cbd9ce;border-radius:12px;box-sizing:border-box">
-<div style="display:flex;flex-direction:column;height:100%;gap:8px">
-<h2 id="quality-viewer-title" style="margin:0">Visuel agrandi</h2>
-<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-<button type="button" class="btn secondary" id="quality-zoom-out" aria-label="Réduire le zoom">−</button>
-<output id="quality-zoom-value" aria-live="polite">100 %</output>
-<button type="button" class="btn secondary" id="quality-zoom-in" aria-label="Augmenter le zoom">+</button>
-<button type="button" class="btn secondary" id="quality-fit">Ajuster à l’écran</button>
-<button type="button" class="btn secondary" id="quality-native">Taille réelle</button>
-<button type="button" class="btn primary" id="quality-find-source">Retrouver la source sur Google Lens</button>
-<button type="button" class="btn primary" id="quality-view-close">Fermer</button>
-</div>
-<div id="quality-viewport" tabindex="0" aria-label="Image agrandie, zone défilante" style="flex:1;min-height:0;overflow:auto;background:#e4e9e5;overscroll-behavior:contain">
-<div style="display:grid;place-items:center;min-width:100%;min-height:100%;width:max-content;height:max-content">
-<img id="quality-view-image" alt="" style="display:block;max-width:none;max-height:none">
-</div>
-</div>
-<small>Faites défiler l’image pour voir les détails lorsque vous zoomez.</small>
-</div>
+<div class="visual-review-controls"><button type="button" class="btn secondary" id="ad-quality-cancel">Annuler</button><button type="button" class="btn primary" id="ad-quality-apply" disabled>Utiliser le visuel sélectionné</button></div>
 </dialog>
 </body>
 </html>
+
 
 
