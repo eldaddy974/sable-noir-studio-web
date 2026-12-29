@@ -132,7 +132,7 @@ function renderForm(){
  $('ad-palette').innerHTML=A.themes[draft.theme].palettes.map(([name],i)=>'<option value="'+i+'">'+esc(name)+'</option>').join('')+'<option value="custom">Personnalisée</option>';syncPalette();
  document.querySelectorAll('[data-theme]').forEach(x=>{x.classList.toggle('active',x.dataset.theme===draft.theme);x.setAttribute('aria-pressed',String(x.dataset.theme===draft.theme));});
  $('ad-fields').innerHTML=A.templates[draft.template].fields.map(f=>{
-   const caption=f.label+(['price','oldPrice','unitPrice'].includes(f.id)?' (ex. 8,99 ou 8.99)':'');
+   const caption=f.label+(f.id==='oldPrice'?' (ex. 10,99 ou 10.99)':['price','unitPrice'].includes(f.id)?' (ex. 8,99 ou 8.99)':'');
    const id='ad-field-'+f.id, label='<label for="'+id+'">'+esc(caption)+(f.required?' *':' <span>facultatif</span>')+'</label>';
    if(f.id==='capacity'){
     const parts=A.quantityParts(draft.fields.capacity),unit=draft.capacityUnit||parts.unit;
@@ -142,7 +142,7 @@ function renderForm(){
    }
    const value=esc(draft.fields[f.id]||'');
    const auto=f.id==='notes'&&A.templates[draft.template].fields.some(x=>x.id==='price'&&A.templates[draft.template].fields.some(y=>y.id==='capacity'))?'<label class="ad-auto-mention"><input type="checkbox" id="ad-notes-auto" '+(draft.notesAuto?'checked':'')+'> Calculer automatiquement la mention</label>':'';
-   return label+(f.area?'<textarea id="'+id+'" rows="3" maxlength="'+f.max+'" data-field="'+f.id+'" placeholder="'+esc(f.placeholder)+'">'+value+'</textarea>':'<input id="'+id+'" '+(['price','oldPrice','unitPrice'].includes(f.id)?'inputmode="decimal" ':'')+'maxlength="'+f.max+'" data-field="'+f.id+'" value="'+value+'" placeholder="'+esc(f.placeholder)+'">')+auto;
+   return label+(f.area?'<textarea id="'+id+'" rows="3" maxlength="'+f.max+'" data-field="'+f.id+'" placeholder="'+esc(f.id==='oldPrice'?'10,99':f.placeholder)+'">'+value+'</textarea>':'<input id="'+id+'" '+(['price','oldPrice','unitPrice'].includes(f.id)?'inputmode="decimal" ':'')+'maxlength="'+f.max+'" data-field="'+f.id+'" value="'+value+'" placeholder="'+esc(f.id==='oldPrice'?'10,99':f.placeholder)+'">')+auto;
  }).join('');
  if($('ad-capacity-unit')&&A.templates[draft.template].fields.some(f=>f.id==='capacity')){
   const input=$('ad-field-capacity'),select=$('ad-capacity-unit');
@@ -234,7 +234,7 @@ async function openQuality(focusSearch=false){
   };
   if(!globalThis.SableVisualSearch)throw Error('Comparatif indisponible. Actualisez le Studio.');
   qualitySearch=globalThis.SableVisualSearch.mount($('ad-quality-search'),()=>original,showPrepared,{
-   originalLabel:'Visuel actuel / PowerPoint',
+   originalLabel:'Visuel actuel / PowerPoint',actions:$('ad-quality-actions'),
    onPreview:()=>{qualitySelection++;qualityResult=null;$('ad-quality-apply').disabled=true;$('ad-quality-status').textContent='Comparez les images, puis détourer celle qui convient.';}
   });
   $('ad-quality-status').textContent='Choisissez un résultat Lens ou préparez le visuel original.';

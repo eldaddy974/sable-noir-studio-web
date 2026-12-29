@@ -97,3 +97,13 @@
  .ad-editor-column { grid-row:2; }
  .ad-schedule { grid-row:3; min-width:0; }
 }
+
+/* Keep selection actions close to the comparison while browsing results. */
+.quality-actions { position:sticky; top:0; z-index:3; display:grid; gap:.4rem; padding:.7rem; border:1px solid #cbd9ce; border-radius:8px; background:#fff; box-shadow:0 2px 6px #173b2d16; }
+.quality-actions p { margin:0; }
+.quality-actions .visual-review-controls { display:flex; flex-wrap:wrap; gap:.4rem; align-items:center; }
+@media(max-width:600px) {
+ .quality-actions { padding:.45rem; gap:.25rem; }
+ .quality-actions .btn { flex:1 1 auto; white-space:normal; }
+ .quality-actions > .helper { display:none; }
+}

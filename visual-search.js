@@ -125,7 +125,9 @@ function mount(host,getBlob,onSelect,options={}){
  const manualHelp=element('p','Vous pouvez aussi rechercher manuellement dans Google Lens, enregistrer le fichier source puis l’importer ici sans utiliser de crédit SerpApi.','helper');
  const compareHost=element('div');
  const manualDetails=element('details'),manualSummary=element('summary','Importer une source manuellement');manualDetails.append(manualSummary,manualLens,manualHelp,manual);
- panel.append(title,note,start,status,compareHost,tools,list,manualDetails);host.append(panel);
+ panel.append(title,note,start,status,compareHost);
+ if(options.actions)panel.append(options.actions);
+ panel.append(tools,list,manualDetails);host.append(panel);
  const compare=root.SableVisualCompare?.mount(compareHost,getBlob,source=>{
   if(!alive)return;
   onSelect(source);status.textContent='Visuel préparé sélectionné · '+source.width+' × '+source.height+' px.';
@@ -223,7 +225,7 @@ function mount(host,getBlob,onSelect,options={}){
   }catch(e){if(alive&&current===generation)status.textContent=e.message;}finally{if(alive&&current===generation)setBusy(false);}
  };
  file.onchange=()=>{const f=file.files?.[0];file.value='';if(f&&!busy)return select(f,{title:f.name,sourcePage:''});};
- return {refresh(){compare?.refresh();},preview(source){compare?.setCandidate(source);compare?.show();},reset(){generation++;rows=[];cards=[];tools.hidden=true;compare?.reset();list.replaceChildren();status.textContent='';setBusy(false);},destroy(){alive=false;generation++;compare?.destroy();panel.remove();}};
+ return {refresh(){compare?.refresh();},preview(source){compare?.setCandidate(source);compare?.show();},reset(){generation++;rows=[];cards=[];tools.hidden=true;compare?.reset();list.replaceChildren();status.textContent='';setBusy(false);},destroy(){alive=false;generation++;compare?.destroy();if(options.actions)host.after(options.actions);panel.remove();}};
 }
 root.SableVisualSearch={mount,inspect,sortCandidates,pixelCount};
 })(globalThis);
