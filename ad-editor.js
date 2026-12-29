@@ -47,11 +47,20 @@ async function resolveImage(source){
  })().catch(err=>{if(imageCacheSource===source){imagePromise=null;imageCache=null;}throw err;});
  imagePromise=pending;return pending;
 }
-let motionEnabled=false,imageEditor=null;
+let previewScreen=null,imageEditor=null,campaignNameAuto=true;
+function defaultCampaignName(){
+ return String(draft.fields.product||draft.fields.title||'').trim().slice(0,100);
+}
+function syncCampaignName(){
+ const input=$('ad-name');
+ if(input&&campaignNameAuto)input.value=defaultCampaignName();
+}
+$('ad-name').oninput=()=>{campaignNameAuto=!$('ad-name').value.trim();};
+$('ad-name').onblur=()=>syncCampaignName();
 function paintPreview(ctx,img){
  A.render(ctx,draft,img,{placeholders:true});
  imageEditor?.afterPaint(ctx,img);
- if(motionEnabled)A.mountAnimated($('ad-motion-preview'),draft,img,{width:960,height:540,placeholders:true});
+ previewScreen?.update(img);
 }
 function drawPreview(){
  const canvas=$('ad-preview'),ctx=canvas?.getContext?.('2d');if(!ctx)return;
@@ -59,7 +68,14 @@ function drawPreview(){
  paintPreview(ctx,source===imageCacheSource?imageCache:null);
  if(source&&!(source===imageCacheSource&&imageCache))resolveImage(source).then(img=>{if(g===generation)paintPreview(ctx,img);}).catch(()=>{if(g===generation)$('ad-image-name').textContent='Ce visuel ne peut pas être chargé.';});
 }
-$('ad-toggle-motion').onclick=()=>{motionEnabled=!motionEnabled;$('ad-preview').hidden=motionEnabled;$('ad-motion-preview').hidden=!motionEnabled;$('ad-toggle-motion').setAttribute?.('aria-pressed',String(motionEnabled));$('ad-toggle-motion').textContent=motionEnabled?'■ Aperçu fixe':'▶ Aperçu animé';if(!motionEnabled)$('ad-motion-preview').replaceChildren();drawPreview();};
+$('ad-toggle-motion').onclick=()=>{
+ if(previewScreen)return;
+ previewScreen=globalThis.SablePreviewScreen.open((host,img)=>{
+  const source=imageSource(),picture=img===undefined?(source===imageCacheSource?imageCache:null):img;
+  A.mountAnimated(host,draft,picture,{width:1920,height:1080,placeholders:true});
+ },()=>{previewScreen=null;});
+ const source=imageSource();if(source&&!(source===imageCacheSource&&imageCache))drawPreview();
+};
 function refreshMedia(){const images=state.media.filter(x=>x.type.startsWith('image/'));$('ad-media').innerHTML='<option value="">Aucun visuel</option>'+images.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.name)+'</option>').join('');
  $('ad-media').value=images.some(x=>x.id===draft.mediaId)?draft.mediaId:'';
  $('ad-image-name').textContent=localImageName?localImageName+' — visuel de cette session':(images.find(x=>x.id===draft.mediaId)?.name||'');
@@ -85,6 +101,7 @@ for(const [key,id] of inkFields){
  if(reset)reset.onclick=()=>{draft[key]=null;syncInkColors();persist();drawPreview();};
 }
 function renderForm(){
+ syncCampaignName();
  $('ad-template').innerHTML=Object.entries(A.templates).map(([k,t])=>'<option value="'+k+'">'+esc(t.label)+'</option>').join('');
  $('ad-template').value=draft.template;$('ad-bg').value=draft.bg;$('ad-accent').value=draft.accent;syncInkColors();
  $('ad-palette').innerHTML=A.themes[draft.theme].palettes.map(([name],i)=>'<option value="'+i+'">'+esc(name)+'</option>').join('')+'<option value="custom">Personnalisée</option>';syncPalette();
@@ -99,6 +116,7 @@ function renderForm(){
   n.addEventListener('input',()=>{
    const id=n.dataset.field;draft.fields[id]=n.value;
    if(id==='notes'){draft.notesAuto=false;if($('ad-notes-auto'))$('ad-notes-auto').checked=false;}
+   if(['product','title'].includes(id))syncCampaignName();
    if(['capacity','price','oldPrice'].includes(id))updateAutomaticMention();
    persist();drawPreview();
   });
@@ -115,8 +133,8 @@ function renderForm(){
 function onShow(){renderForm();}
 function openIndividual(){show('ads');const batch=$('ad-ote-batch');if(batch)batch.open=false;$('ad-individual-panel')?.scrollIntoView?.({behavior:'smooth',block:'start'});}
 function beginIndividual(){if((editingId||libraryId)&&!reset())return;openIndividual();}
-function reset(force=false){if(!force&&!confirm('Commencer une nouvelle création ? Les champs de ce brouillon seront effacés.'))return false;clearLocal();editingId=null;libraryId=null;draft=A.defaults(draft.theme,draft.template);$('ad-name').value='';$('ad-start').value='';$('ad-end').value='';$('ad-duration').value='10';persist();renderForm();return true;}
-function edit(c){clearLocal();libraryId=null;editingId=c.id;draft=makeDraft(c.theme,c.template,{bg:c.bg,accent:c.accent,mainBg:c.mainBg,textColor:c.textColor,priceTextColor:c.priceTextColor,backgroundTextColor:A.upgradePalette(c).backgroundTextColor,fields:structuredClone(c.fields),notesAuto:c.notesAuto,mediaId:c.mediaId,productCode:c.productCode,photoCredit:c.photoCredit,imageTransform:A.normalizeImageTransform(c.imageTransform)});$('ad-name').value=c.name;$('ad-start').value=c.start||'';$('ad-end').value=c.end||'';$('ad-duration').value=c.duration;openIndividual();}
+function reset(force=false){if(!force&&!confirm('Commencer une nouvelle création ? Les champs de ce brouillon seront effacés.'))return false;clearLocal();editingId=null;libraryId=null;campaignNameAuto=true;draft=A.defaults(draft.theme,draft.template);$('ad-name').value='';$('ad-start').value='';$('ad-end').value='';$('ad-duration').value='8';persist();renderForm();return true;}
+function edit(c){clearLocal();libraryId=null;editingId=c.id;draft=makeDraft(c.theme,c.template,{bg:c.bg,accent:c.accent,mainBg:c.mainBg,textColor:c.textColor,priceTextColor:c.priceTextColor,backgroundTextColor:A.upgradePalette(c).backgroundTextColor,fields:structuredClone(c.fields),notesAuto:c.notesAuto,mediaId:c.mediaId,productCode:c.productCode,photoCredit:c.photoCredit,imageTransform:A.normalizeImageTransform(c.imageTransform)});campaignNameAuto=!c.name||c.name===defaultCampaignName();$('ad-name').value=c.name||defaultCampaignName();$('ad-start').value=c.start||'';$('ad-end').value=c.end||'';$('ad-duration').value=c.duration;openIndividual();}
 document.querySelectorAll('[data-theme]').forEach(b=>b.onclick=()=>{if(b.dataset.theme===draft.theme)return;persist();const old=draft;const d=A.defaults(b.dataset.theme,old.template);draft={...d,notesAuto:old.notesAuto,mainBg:old.mainBg,textColor:old.textColor,priceTextColor:old.priceTextColor,backgroundTextColor:old.backgroundTextColor,fields:{...old.fields},mediaId:old.mediaId,productCode:old.productCode,photoCredit:old.photoCredit,imageTransform:A.normalizeImageTransform(old.imageTransform)};persist();renderForm();});
 $('ad-template').onchange=()=>{const template=$('ad-template').value;if(!A.templates[template]||template===draft.template)return;persist();const prior=draft;
  const previous=(editingId||libraryId)?null:saved[prior.theme+'-'+template];const common=Object.fromEntries(A.templates[template].fields.filter(f=>prior.fields[f.id]!==undefined).map(f=>[f.id,prior.fields[f.id]]));
@@ -232,13 +250,13 @@ $('ad-export-png').onclick=async()=>{if(adBusy)return;const v=validated();if(!v)
 $('ad-export-pdf').onclick=async()=>{if(adBusy)return;const v=validated();if(!v)return;adBusy=true;try{const ad=await renderExport(v),page=document.createElement('canvas');page.width=3508;page.height=2480;const ctx=page.getContext('2d',{alpha:false});ctx.fillStyle='#FFFFFF';ctx.fillRect(0,0,page.width,page.height);const margin=59,w=page.width-2*margin,h=w*9/16;ctx.drawImage(ad,margin,(page.height-h)/2,w,h);const jpg=await toBlob(page,'image/jpeg',.98);const bytes=globalThis.sableNoirPdfBytes([{bytes:new Uint8Array(await jpg.arrayBuffer()),width:page.width,height:page.height}],297,210);download(new Blob([bytes],{type:'application/pdf'}),exportName(v)+'.pdf');notify('PDF A4 prêt.');}catch(err){notify(err.message,true);}finally{adBusy=false;}};
 $('ad-save').onclick=async()=>{if(standalone||adBusy)return;const v=validated();if(!v)return;
  const start=$('ad-start').value||null,end=$('ad-end').value||null;if(start&&end&&start>end){notify('La date de fin doit suivre la date de début.',true);return;}
- const old=state.campaigns.find(c=>c.id===editingId),c={id:editingId||uid(),kind:'slide',name:$('ad-name').value.trim()||v.fields.product||v.fields.title||A.templates[v.template].label,start,end,duration:Number($('ad-duration').value)||10,enabled:old?.enabled??true,...v};
+ const old=state.campaigns.find(c=>c.id===editingId),c={id:editingId||uid(),kind:'slide',name:$('ad-name').value.trim()||v.fields.product||v.fields.title||A.templates[v.template].label,start,end,duration:Number($('ad-duration').value)||8,enabled:old?.enabled??true,...v};
  const next=state.campaigns.map(x=>x.id===editingId?c:x);if(!editingId)next.push(c);
  adBusy=true;try{if(await saveCampaigns(next)){editingId=null;$('ad-save').textContent='Ajouter à la playlist';$('ad-cancel').hidden=true;show('campaigns');}}finally{adBusy=false;}
 };
 function editCreation(c){
  clearLocal();editingId=null;libraryId=c.id;draft=makeDraft(c.ad.theme,c.ad.template,structuredClone(c.ad));persist();
- $('ad-name').value=c.title||'';$('ad-start').value='';$('ad-end').value='';$('ad-duration').value='10';openIndividual();
+ campaignNameAuto=!c.title||c.title===defaultCampaignName();$('ad-name').value=c.title||defaultCampaignName();$('ad-start').value='';$('ad-end').value='';$('ad-duration').value='8';openIndividual();
 }
 function asCreation(){
  const v=validated();if(!v)return null;
@@ -266,7 +284,7 @@ function applyImported(target,values,media){
  draft.notesAuto=!String(draft.fields.notes||'').trim();updateAutomaticMention();draft.mediaId=spec.image?media?.id||null:null;draft.imageTransform=A.normalizeImageTransform();draft.productCode='';draft.photoCredit=media?.credit||'';persist();renderForm();
 }
 function removeProductImage(){clearLocal();draft.mediaId=null;draft.photoCredit='';draft.imageTransform=A.normalizeImageTransform();persist();refreshMedia();}
-imageEditor=globalThis.SableAdControls?.mountImageEditor({host:$('ad-visual-tuning'),canvas:$('ad-preview'),id:'ad-visual',getAd:()=>draft,change:t=>{draft.imageTransform=t;persist();drawPreview();},redraw:drawPreview,enabled:()=>!motionEnabled})||null;
+imageEditor=globalThis.SableAdControls?.mountImageEditor({host:$('ad-visual-tuning'),canvas:$('ad-preview'),id:'ad-visual',getAd:()=>draft,change:t=>{draft.imageTransform=t;persist();drawPreview();},redraw:drawPreview,enabled:()=>!previewScreen})||null;
 if(globalThis.SableAdControls?.mountColorTools){
  try{
   const ids=[['mainBg','Fond principal','ad-main-bg'],['bg','Fond secondaire','ad-bg'],['accent','Fond du prix','ad-accent'],['backgroundTextColor','Texte de l’accroche','ad-background-text-color'],['priceTextColor','Texte du prix','ad-price-text-color'],['textColor','Texte principal','ad-text-color']];

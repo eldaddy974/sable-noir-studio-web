@@ -4,28 +4,29 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sable Noir Studio</title>
-  <link rel="stylesheet" href="styles.css?v=1.0.47">
-  <link rel="stylesheet" href="visual-group.css?v=1.0.47">
-  <link rel="stylesheet" href="ad-motion.css?v=1.0.47">
-  <link rel="stylesheet" href="ad-controls.css?v=1.0.47">
-  <script defer src="label-pdf.js?v=1.0.47"></script>
-  <script defer src="ad-render.js?v=1.0.47"></script>
-  <script defer src="ad-controls.js?v=1.0.47"></script>
-  <script defer src="print-render.js?v=1.0.47"></script>
-  <script defer src="app.js?v=1.0.47"></script>
-  <script defer src="ad-editor.js?v=1.0.47"></script>
-  <script defer src="print-studio.js?v=1.0.47"></script>
-  <script defer src="packshot.js?v=1.0.47"></script>
-  <script defer src="ppt-legacy.js?v=1.0.47"></script>
-  <script defer src="visual-group.js?v=1.0.47"></script>
-  <script defer src="visual-review.js?v=1.0.47"></script>
-  <script defer src="visual-compare.js?v=1.0.47"></script>
-  <script defer src="visual-search.js?v=1.0.47"></script>
-  <script defer src="product-finder.js?v=1.0.47"></script>
-  <link rel="stylesheet" href="pptx-quality.css?v=1.0.47">
-  <script defer src="pptx-quality.js?v=1.0.47"></script>
-  <script defer src="pptx-draft.js?v=1.0.47"></script>
-  <script defer src="ote-batch.js?v=1.0.47"></script>
+  <link rel="stylesheet" href="styles.css?v=1.0.48">
+  <link rel="stylesheet" href="visual-group.css?v=1.0.48">
+  <link rel="stylesheet" href="ad-motion.css?v=1.0.48">
+  <link rel="stylesheet" href="ad-controls.css?v=1.0.48">
+  <script defer src="label-pdf.js?v=1.0.48"></script>
+  <script defer src="ad-render.js?v=1.0.48"></script>
+  <script defer src="ad-controls.js?v=1.0.48"></script>
+  <script defer src="print-render.js?v=1.0.48"></script>
+  <script defer src="preview-screen.js?v=1.0.48"></script>
+  <script defer src="app.js?v=1.0.48"></script>
+  <script defer src="ad-editor.js?v=1.0.48"></script>
+  <script defer src="print-studio.js?v=1.0.48"></script>
+  <script defer src="packshot.js?v=1.0.48"></script>
+  <script defer src="ppt-legacy.js?v=1.0.48"></script>
+  <script defer src="visual-group.js?v=1.0.48"></script>
+  <script defer src="visual-review.js?v=1.0.48"></script>
+  <script defer src="visual-compare.js?v=1.0.48"></script>
+  <script defer src="visual-search.js?v=1.0.48"></script>
+  <script defer src="product-finder.js?v=1.0.48"></script>
+  <link rel="stylesheet" href="pptx-quality.css?v=1.0.48">
+  <script defer src="pptx-quality.js?v=1.0.48"></script>
+  <script defer src="pptx-draft.js?v=1.0.48"></script>
+  <script defer src="ote-batch.js?v=1.0.48"></script>
 <style id="print-page-style"></style>
 
 </head>
@@ -50,7 +51,7 @@
     </div>
   </aside>
   <main>
-    <header class="topbar"><div id="breadcrumb">Création <span>/</span> Étiquettes jaunes</div><div class="topbar-actions"><small class="helper" aria-label="Version du Studio">v1.0.47</small><div class="status" id="app-status" role="status">Prêt</div><button class="btn secondary server-nav" id="refresh-state" type="button" aria-label="Actualiser les campagnes et les médias">Actualiser</button></div></header>
+    <header class="topbar"><div id="breadcrumb">Création <span>/</span> Étiquettes jaunes</div><div class="topbar-actions"><small class="helper" aria-label="Version du Studio">v1.0.48</small><div class="status" id="app-status" role="status">Prêt</div><button class="btn secondary server-nav" id="refresh-state" type="button" aria-label="Actualiser les campagnes et les médias">Actualiser</button></div></header>
     <div class="main-content">
       <section id="view-labels" class="view">
         <div class="page-head"><div><h1>Étiquettes jaunes</h1><p>Préparez vos prix, puis imprimez une planche de six étiquettes.</p></div><div class="page-actions"><button class="btn secondary" id="clear-labels">Nouvelle planche</button><button class="btn secondary" id="print-labels">Imprimer</button><button class="btn primary" id="download-pdf">Télécharger le PDF</button></div></div>
@@ -106,7 +107,7 @@
       </section>
       <section id="view-ads" class="view" hidden>
         <div class="page-head"><div><h1>Créateur de publicités</h1><p>Créez une publicité individuelle ou importez les promotions mensuelles.</p></div><div class="page-actions"><button type="button" class="btn primary" id="ad-open-single">Créer une publicité individuelle</button><a class="btn secondary server-nav" id="ad-ote-import-shortcut" href="#ad-ote-batch">Importer PowerPoint Oté</a><button class="btn secondary" id="ad-reset">Nouvelle création</button><button class="btn secondary" id="ad-export-pdf">PDF A4</button><button class="btn primary" id="ad-export-png">Télécharger PNG</button></div></div>
-        <section class="panel ote-import-panel server-nav"><details id="ad-ote-batch" class="visual-group pptx-draft"><summary>Importer les promotions mensuelles (Oté)</summary><div class="ote-batch"><p class="helper">Un seul PowerPoint : une promotion Oté par diapositive, pour l’impression et l’écran.</p><label for="ote-batch-file">Choisir le PowerPoint (.ppt, .pptx…)</label><input id="ote-batch-file" type="file" accept=".ppt,.pptx,.pptm,.pps,.ppsx,.ppsm,.pot,.potx,.potm" aria-describedby="ote-batch-status"><p id="ote-batch-plan" role="status" class="product-status"></p><button id="ote-batch-create" type="button" class="btn primary wide" hidden>Créer toutes les promotions</button><progress id="ote-batch-progress" hidden max="1" value="0"></progress><p id="ote-batch-status" class="product-status" role="status" aria-live="polite">Chargement de l’importateur… Si ce message reste affiché, actualisez la page.</p><section id="ote-batch-results" hidden><div class="ote-batch-theme-all" id="ote-batch-theme-all"><div id="ote-batch-style-all"></div><button id="ote-batch-apply-style" type="button" class="btn secondary wide">Appliquer le thème et les couleurs à toutes les diapos</button><p class="helper">Ou choisissez un thème et des couleurs différents dans chaque diapo.</p></div><button type="button" id="ote-batch-open-single" class="btn primary wide">Créer une publicité individuelle</button><div id="ote-batch-list" class="ote-batch-list"></div><label for="ote-batch-layout">Disposition des étiquettes A4 paysage</label><select id="ote-batch-layout"><option value="large">2 × 3, grandes</option><option value="compact">3 × 2, compactes</option></select><button id="ote-batch-save" type="button" class="btn secondary wide">Enregistrer toutes dans Mes créations</button><button id="ote-batch-pdf" type="button" class="btn primary wide">Télécharger toutes les planches PDF</button><details class="ote-batch-screen"><summary>Préparer la diffusion écran</summary><div class="field-grid"><div><label for="ote-batch-start">Début (facultatif)</label><input id="ote-batch-start" type="date"></div><div><label for="ote-batch-end">Fin (facultatif)</label><input id="ote-batch-end" type="date"></div></div><label for="ote-batch-duration">Durée par publicité (secondes)</label><input id="ote-batch-duration" type="number" min="2" max="180" value="10"><button id="ote-batch-playlist" type="button" class="btn primary wide">Ajouter toutes à la playlist</button><p class="helper">La diffusion ne change pas tant que vous ne publiez pas la playlist.</p></details><p class="helper">Modifiez les promotions ici avant d’enregistrer, d’imprimer ou de préparer la diffusion. Si vous modifiez un prix, vérifiez également les prix au litre/kg repris dans les mentions du PowerPoint. Après enregistrement, les créations et campagnes sont aussi modifiables séparément dans leurs espaces respectifs.</p></section></div></details></section>
+        <section class="panel ote-import-panel server-nav"><details id="ad-ote-batch" class="visual-group pptx-draft"><summary>Importer les promotions mensuelles (Oté)</summary><div class="ote-batch"><p class="helper">Un seul PowerPoint : une promotion Oté par diapositive, pour l’impression et l’écran.</p><label for="ote-batch-file">Choisir le PowerPoint (.ppt, .pptx…)</label><input id="ote-batch-file" type="file" accept=".ppt,.pptx,.pptm,.pps,.ppsx,.ppsm,.pot,.potx,.potm" aria-describedby="ote-batch-status"><p id="ote-batch-plan" role="status" class="product-status"></p><button id="ote-batch-create" type="button" class="btn primary wide" hidden>Créer toutes les promotions</button><progress id="ote-batch-progress" hidden max="1" value="0"></progress><p id="ote-batch-status" class="product-status" role="status" aria-live="polite">Chargement de l’importateur… Si ce message reste affiché, actualisez la page.</p><section id="ote-batch-results" hidden><div class="ote-batch-theme-all" id="ote-batch-theme-all"><div id="ote-batch-style-all"></div><button id="ote-batch-apply-style" type="button" class="btn secondary wide">Appliquer le thème et les couleurs à toutes les diapos</button><p class="helper">Ou choisissez un thème et des couleurs différents dans chaque diapo.</p></div><button type="button" id="ote-batch-open-single" class="btn primary wide">Créer une publicité individuelle</button><div id="ote-batch-list" class="ote-batch-list"></div><label for="ote-batch-layout">Disposition des étiquettes A4 paysage</label><select id="ote-batch-layout"><option value="large">2 × 3, grandes</option><option value="compact">3 × 2, compactes</option></select><button id="ote-batch-save" type="button" class="btn secondary wide">Enregistrer toutes dans Mes créations</button><button id="ote-batch-pdf" type="button" class="btn primary wide">Télécharger toutes les planches PDF</button><details class="ote-batch-screen"><summary>Préparer la diffusion écran</summary><div class="field-grid"><div><label for="ote-batch-start">Début (facultatif)</label><input id="ote-batch-start" type="date"></div><div><label for="ote-batch-end">Fin (facultatif)</label><input id="ote-batch-end" type="date"></div></div><label for="ote-batch-duration">Durée par publicité (secondes)</label><input id="ote-batch-duration" type="number" min="2" max="180" value="8"><button id="ote-batch-playlist" type="button" class="btn primary wide">Ajouter toutes à la playlist</button><p class="helper">La diffusion ne change pas tant que vous ne publiez pas la playlist.</p></details><p class="helper">Modifiez les promotions ici avant d’enregistrer, d’imprimer ou de préparer la diffusion. Si vous modifiez un prix, vérifiez également les prix au litre/kg repris dans les mentions du PowerPoint. Après enregistrement, les créations et campagnes sont aussi modifiables séparément dans leurs espaces respectifs.</p></section></div></details></section>
         <div class="ad-layout">
           <div class="ad-editor-column">
             <section class="panel ad-editor" id="ad-individual-panel">
@@ -183,14 +184,14 @@
             </section>
           </div>
           <div class="ad-preview-column">
-            <section class="panel ad-preview-panel"><div class="panel-head"><div><h2>Aperçu en direct</h2><p>Format écran Full HD · 1920 × 1080</p></div><button class="btn secondary" type="button" id="ad-toggle-motion" aria-pressed="false">▶ Aperçu animé</button></div>
-              <div class="ad-canvas-wrap"><canvas id="ad-preview" width="1920" height="1080" aria-label="Aperçu de la publicité"></canvas><div id="ad-motion-preview" hidden></div></div>
+            <section class="panel ad-preview-panel"><div class="panel-head"><div><h2>Aperçu en direct</h2><p>Format écran Full HD · 1920 × 1080</p></div><button class="btn secondary" type="button" id="ad-toggle-motion" aria-haspopup="dialog">▶ Aperçu animé</button></div>
+              <div class="ad-canvas-wrap"><canvas id="ad-preview" width="1920" height="1080" aria-label="Aperçu de la publicité"></canvas></div>
               <div id="ad-visual-tuning" class="ad-visual-tuning" hidden></div>
               <div class="print-note"><strong>Personnalisation</strong><span>Sur écran, les éléments s’animent légèrement. Les étiquettes et les exports restent fixes.</span></div>
             </section>
             <section class="panel ad-schedule server-nav">
               <div class="panel-head"><div><h2>Diffusion</h2><p>Enregistrez le modèle dans le brouillon de campagne.</p></div></div>
-              <div class="ad-schedule-form"><label for="ad-name">Nom de campagne</label><input id="ad-name" maxlength="100" placeholder="Nom pour retrouver la publicité"><div class="field-grid"><div><label for="ad-start">Date de début</label><input id="ad-start" type="date"></div><div><label for="ad-end">Date de fin</label><input id="ad-end" type="date"></div></div><label for="ad-duration">Durée à l'écran (secondes)</label><input id="ad-duration" type="number" min="2" max="180" value="10"><button id="ad-save" type="button" class="btn primary wide">Ajouter à la playlist</button><button id="ad-cancel" type="button" class="btn secondary wide" hidden>Annuler la modification</button></div>
+              <div class="ad-schedule-form"><label for="ad-name">Nom de campagne</label><input id="ad-name" maxlength="100" placeholder="Nom du produit (automatique)"><div class="field-grid"><div><label for="ad-start">Date de début</label><input id="ad-start" type="date"></div><div><label for="ad-end">Date de fin</label><input id="ad-end" type="date"></div></div><label for="ad-duration">Durée à l'écran (secondes)</label><input id="ad-duration" type="number" min="2" max="180" value="8"><button id="ad-save" type="button" class="btn primary wide">Ajouter à la playlist</button><button id="ad-cancel" type="button" class="btn secondary wide" hidden>Annuler la modification</button></div>
             </section>
           </div>
         </div>
@@ -220,7 +221,7 @@
         </section>
       </section>
       <section id="view-campaigns" class="view" hidden>
-        <div class="page-head"><div><h1>Campagnes</h1><p>Prévisualisez le brouillon avant de le publier vers le lecteur.</p></div><div class="page-actions"><button class="btn secondary" id="new-ad-from-campaigns">Créer une publicité</button><button type="button" class="btn secondary server-nav" id="campaign-ote-import-shortcut">Importer PowerPoint Oté</button><a class="btn secondary" href="player.html?preview=1" target="_blank" rel="noopener">Aperçu animé du brouillon</a><button class="btn primary" id="publish">Publier la playlist</button></div></div>
+        <div class="page-head"><div><h1>Campagnes</h1><p>Prévisualisez le brouillon avant de le publier vers le lecteur.</p></div><div class="page-actions"><button class="btn secondary" id="new-ad-from-campaigns">Créer une publicité</button><button type="button" class="btn secondary server-nav" id="campaign-ote-import-shortcut">Importer PowerPoint Oté</button><a class="btn secondary" id="campaign-preview" href="player.html?preview=1" target="_blank" rel="noopener">Aperçu animé du brouillon</a><button class="btn primary" id="publish">Publier la playlist</button></div></div>
         <div class="publish-summary" id="publish-summary"></div>
         <div class="campaign-layout">
           <section class="panel"><div class="panel-head"><div><h2>Playlist</h2><p>Les contenus actifs sont lus dans cet ordre.</p></div><span class="count-pill" id="campaign-count">0 contenu</span></div><div id="campaign-list"></div></section>
@@ -230,7 +231,7 @@
               <label for="campaign-name">Nom</label><input id="campaign-name" maxlength="100" placeholder="Campagne du mois" required>
               <div id="campaign-media-fields"><label for="campaign-media">Média</label><select id="campaign-media"></select><button type="button" id="goto-media" class="text-btn">Importer un nouveau média</button></div>
               <div id="campaign-message-fields" hidden><label for="campaign-title">Titre</label><input id="campaign-title" maxlength="110" placeholder="Les offres du mois"><label for="campaign-message">Message</label><textarea rows="3" maxlength="400" id="campaign-message"></textarea><label for="campaign-bg">Couleur de fond</label><input type="color" id="campaign-bg" value="#174e43"></div>
-              <label for="campaign-duration">Durée (secondes, images et messages)</label><input id="campaign-duration" type="number" min="2" max="180" value="10">
+              <label for="campaign-duration">Durée (secondes, images et messages)</label><input id="campaign-duration" type="number" min="2" max="180" value="8">
               <div class="field-grid"><div><label for="campaign-start">Date de début</label><input id="campaign-start" type="date"></div><div><label for="campaign-end">Date de fin</label><input id="campaign-end" type="date"></div></div>
               <button type="submit" class="btn primary wide" id="campaign-save">Ajouter à la playlist</button><button type="button" class="btn secondary wide" id="campaign-cancel" hidden>Annuler la modification</button>
             </form>

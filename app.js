@@ -174,7 +174,15 @@ function renderCampaigns(){
 function updateMediaSelect(){const current=$('campaign-media').value;$('campaign-media').innerHTML='<option value="">Choisir un fichier…</option>'+state.media.map(m=>'<option value="'+esc(m.id)+'">'+esc(m.name)+'</option>').join('');if(state.media.some(m=>m.id===current))$('campaign-media').value=current;}
 function setKind(k){kind=k;document.querySelectorAll('[data-kind]').forEach(b=>b.classList.toggle('selected',b.dataset.kind===k));$('campaign-media-fields').hidden=k!=='media';$('campaign-message-fields').hidden=k!=='message';}
 document.querySelectorAll('[data-kind]').forEach(b=>b.onclick=()=>setKind(b.dataset.kind));
-function resetCampaign(){editId=null;$('campaign-form').reset();$('campaign-duration').value='10';$('campaign-bg').value='#174e43';setKind('media');$('campaign-save').textContent='Ajouter à la playlist';$('campaign-cancel').hidden=true;}
+function resetCampaign(){editId=null;$('campaign-form').reset();$('campaign-duration').value='8';$('campaign-bg').value='#174e43';setKind('media');$('campaign-save').textContent='Ajouter à la playlist';$('campaign-cancel').hidden=true;}
+$('campaign-preview')?.addEventListener('click',e=>{
+ if(!globalThis.SablePreviewScreen)return;
+ e.preventDefault();
+ globalThis.SablePreviewScreen.open(host=>{
+  const frame=document.createElement('iframe');frame.title='Aperçu animé du brouillon';
+  frame.src='player.html?preview=1&embedded=1';host.replaceChildren(frame);
+ });
+});
 $('campaign-cancel').onclick=resetCampaign;
 $('goto-media').onclick=()=>show('media');
 async function saveCampaigns(campaigns){if(busy)return false;busy=true;try{state=await api('/api/campaigns',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({campaigns,revision:state.revision})});refresh();notify('Brouillon enregistré. Testez l’aperçu animé sans publier.');return true;}catch(e){notify(e.message,true);return false;}finally{busy=false;}}
