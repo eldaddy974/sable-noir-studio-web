@@ -4,29 +4,30 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sable Noir Studio</title>
-  <link rel="stylesheet" href="styles.css?v=1.0.51">
-  <link rel="stylesheet" href="visual-group.css?v=1.0.51">
-  <link rel="stylesheet" href="ad-motion.css?v=1.0.51">
-  <link rel="stylesheet" href="ad-controls.css?v=1.0.51">
-  <script defer src="label-pdf.js?v=1.0.51"></script>
-  <script defer src="ad-render.js?v=1.0.51"></script>
-  <script defer src="ad-controls.js?v=1.0.51"></script>
-  <script defer src="print-render.js?v=1.0.51"></script>
-  <script defer src="preview-screen.js?v=1.0.51"></script>
-  <script defer src="app.js?v=1.0.51"></script>
-  <script defer src="ad-editor.js?v=1.0.51"></script>
-  <script defer src="print-studio.js?v=1.0.51"></script>
-  <script defer src="packshot.js?v=1.0.51"></script>
-  <script defer src="ppt-legacy.js?v=1.0.51"></script>
-  <script defer src="visual-group.js?v=1.0.51"></script>
-  <script defer src="visual-review.js?v=1.0.51"></script>
-  <script defer src="visual-compare.js?v=1.0.51"></script>
-  <script defer src="visual-search.js?v=1.0.51"></script>
-  <script defer src="product-finder.js?v=1.0.51"></script>
-  <link rel="stylesheet" href="pptx-quality.css?v=1.0.51">
-  <script defer src="pptx-quality.js?v=1.0.51"></script>
-  <script defer src="pptx-draft.js?v=1.0.51"></script>
-  <script defer src="ote-batch.js?v=1.0.51"></script>
+  <link rel="stylesheet" href="styles.css?v=1.0.52">
+  <link rel="stylesheet" href="visual-group.css?v=1.0.52">
+  <link rel="stylesheet" href="ad-motion.css?v=1.0.52">
+  <link rel="stylesheet" href="ad-controls.css?v=1.0.52">
+  <script defer src="label-pdf.js?v=1.0.52"></script>
+  <script defer src="ad-render.js?v=1.0.52"></script>
+  <script defer src="ad-controls.js?v=1.0.52"></script>
+  <script defer src="print-render.js?v=1.0.52"></script>
+  <script defer src="preview-screen.js?v=1.0.52"></script>
+  <script defer src="app.js?v=1.0.52"></script>
+  <script defer src="campaign-edit.js?v=1.0.52"></script>
+  <script defer src="ad-editor.js?v=1.0.52"></script>
+  <script defer src="print-studio.js?v=1.0.52"></script>
+  <script defer src="packshot.js?v=1.0.52"></script>
+  <script defer src="ppt-legacy.js?v=1.0.52"></script>
+  <script defer src="visual-group.js?v=1.0.52"></script>
+  <script defer src="visual-review.js?v=1.0.52"></script>
+  <script defer src="visual-compare.js?v=1.0.52"></script>
+  <script defer src="visual-search.js?v=1.0.52"></script>
+  <script defer src="product-finder.js?v=1.0.52"></script>
+  <link rel="stylesheet" href="pptx-quality.css?v=1.0.52">
+  <script defer src="pptx-quality.js?v=1.0.52"></script>
+  <script defer src="pptx-draft.js?v=1.0.52"></script>
+  <script defer src="ote-batch.js?v=1.0.52"></script>
 <style id="print-page-style"></style>
 
 </head>
@@ -51,7 +52,7 @@
     </div>
   </aside>
   <main>
-    <header class="topbar"><div id="breadcrumb">Création <span>/</span> Étiquettes jaunes</div><div class="topbar-actions"><small class="helper" aria-label="Version du Studio">v1.0.51</small><div class="status" id="app-status" role="status">Prêt</div><button class="btn secondary server-nav" id="refresh-state" type="button" aria-label="Actualiser les campagnes et les médias">Actualiser</button></div></header>
+    <header class="topbar"><div id="breadcrumb">Création <span>/</span> Étiquettes jaunes</div><div class="topbar-actions"><small class="helper" aria-label="Version du Studio">v1.0.52</small><div class="status" id="app-status" role="status">Prêt</div><button class="btn secondary server-nav" id="refresh-state" type="button" aria-label="Actualiser les campagnes et les médias">Actualiser</button></div></header>
     <div class="main-content">
       <section id="view-labels" class="view">
         <div class="page-head"><div><h1>Étiquettes jaunes</h1><p>Préparez vos prix, puis imprimez une planche de six étiquettes.</p></div><div class="page-actions"><button class="btn secondary" id="clear-labels">Nouvelle planche</button><button class="btn secondary" id="print-labels">Imprimer</button><button class="btn primary" id="download-pdf">Télécharger le PDF</button></div></div>
@@ -112,6 +113,12 @@
           <div class="ad-editor-column">
             <section class="panel ad-editor" id="ad-individual-panel">
               <div class="panel-head"><div><h2>Publicité individuelle</h2><p>Une seule publicité, indépendante du lot mensuel.</p></div></div>
+              <section id="ad-campaign-edit-mode" class="campaign-visual-tools server-nav" hidden aria-label="Modification de la playlist">
+                <h3>Modification d’une slide de la playlist</h3>
+                <p id="ad-campaign-edit-name" class="helper"></p>
+                <p class="helper">Le remplacement conserve la position et les dates de cette slide. La diffusion change après publication de la playlist.</p>
+                <div class="visual-review-controls"><button type="button" class="btn primary" id="ad-campaign-replace">Remplacer la slide dans la playlist</button><button type="button" class="btn secondary" id="ad-campaign-copy">Ajouter une copie</button></div>
+              </section>
               <section id="ad-campaign-visual" class="campaign-visual-tools" hidden aria-labelledby="ad-campaign-visual-title">
                 <h3 id="ad-campaign-visual-title">Visuel de la campagne</h3>
                 <p id="ad-campaign-visual-name" class="helper"></p>
@@ -179,7 +186,7 @@
                 <button type="button" class="btn secondary" id="ad-enhance-existing">Améliorer la qualité du visuel</button>
                 <button type="button" class="btn primary" id="ad-search-source" disabled>Retrouver le visuel sur Google Lens</button>
                 <small class="helper" id="ad-enhance-hint" role="status"></small>
-                </div><div class="creation-save-actions server-nav"><button type="button" id="ad-save-creation" class="btn primary">Enregistrer la création</button><button type="button" class="btn secondary" id="ad-add-mixed">Ajouter à la planche mixte</button></div>
+                </div><div class="creation-save-actions server-nav" id="ad-library-actions"><button type="button" id="ad-save-creation" class="btn primary">Enregistrer la création</button><button type="button" class="btn secondary" id="ad-add-mixed">Ajouter à la planche mixte</button></div>
               </form>
             </section>
           </div>
