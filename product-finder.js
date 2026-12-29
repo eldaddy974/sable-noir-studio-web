@@ -535,7 +535,7 @@ function showGooglePage(page,scroll=false){
   const photo=googleThumbnail(c.thumbnailURL)||googleThumbnail(c.alternateThumbnailURL)||googleSourceURL(c.originalURL);
   const original=googleSourceURL(c.originalURL),page=publicImageURL(c.sourcePage);
   const link=original?'<a href="'+esc(original)+'" target="_blank" rel="noopener noreferrer">Ouvrir le fichier source ↗</a>':page?'<a href="'+esc(page)+'" target="_blank" rel="noopener noreferrer">Ouvrir la page source ↗</a>':'';
-  return '<article class="google-image-result"><button type="button" class="google-image-card" data-google-result="'+i+'"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+esc(photo)+'" alt="" data-google-thumb="'+i+'"><small class="google-thumb-fallback" hidden>Aperçu indisponible · cliquez pour essayer</small><strong>'+esc(c.title||'Image')+'</strong><small>'+esc(c.source||'Source Web')+'</small><small class="google-pixels">'+(googlePixels(c)?esc(c.width+' × '+c.height+' px · annoncés'):'Résolution inconnue')+'</small><small>'+esc(c.license?c.license+' — à vérifier':'Droits à vérifier')+'</small><span class="google-choose">Choisir le fichier source</span></button>'+link+'</article>';
+  return '<article class="google-image-result"><button type="button" class="google-image-card" data-google-result="'+i+'"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+esc(photo)+'" alt="" data-google-thumb="'+i+'"><small class="google-thumb-fallback" hidden>Aperçu indisponible · cliquez pour essayer</small><strong>'+esc(c.title||'Image')+'</strong><small>'+esc(c.source||'Source Web')+'</small><small class="google-pixels">'+(googlePixels(c)?esc(c.width+' × '+c.height+' px · annoncés'):'Résolution inconnue')+'</small><small>'+esc(c.license?c.license+' — à vérifier':'Droits à vérifier')+'</small><span class="google-choose">Choisir le fichier source</span></button>'+link+'<label data-google-import-label="'+i+'" style="display:none">Importer le fichier téléchargé<input type="file" accept="image/png,image/jpeg,image/webp,image/avif,image/gif" data-google-import="'+i+'" hidden></label></article>';
  }).join('');
  const rows=g.rows;
  g.results.querySelectorAll('[data-google-thumb]').forEach(img=>img.onerror=()=>{
@@ -545,6 +545,9 @@ function showGooglePage(page,scroll=false){
   img.hidden=true;if(img.nextElementSibling)img.nextElementSibling.hidden=false;
  });
  g.results.querySelectorAll('[data-google-result]').forEach(b=>b.onclick=()=>chooseGoogleImage(Number(b.dataset.googleResult)));
+ g.results.querySelectorAll('[data-google-import]').forEach(input=>input.onchange=()=>{
+  const file=input.files?.[0];input.value='';if(file&&!g.busy)chooseGoogleImage(Number(input.dataset.googleImport),file);
+ });
  renderGooglePagination(g);if(scroll)g.results.scrollIntoView?.({behavior:'smooth',block:'start'});
 }
 async function searchGoogleGallery(){
@@ -587,21 +590,22 @@ function loadGoogleOriginal(raw){
 }
 async function downloadGoogleImage(c){
  const validate=async blob=>{if(!globalThis.SableVisualSearch)throw Error('Validation indisponible.');return SableVisualSearch.inspect(blob,{minDimension:1});};
- if(c.token)try{
+ if(c.token&&c.proxyAvailable!==false)try{
   const url='/api/google-image?'+new URLSearchParams({token:c.token}),res=globalThis.StudioCloud?await StudioCloud.request(url):await fetch(url);
   if(res.ok&&res.headers.get('X-Studio-Image-Quality')==='original'){
-   const blob=await res.blob(),size=await validate(blob);return {blob,size,quality:'original'};
+   const size=await validate(await res.blob());return {blob:size.blob,size,quality:'original'};
   }
  }catch{}
- try{const blob=await loadGoogleOriginal(c.originalURL),size=await validate(blob);return {blob,size,quality:'original'};}catch{}
- throw Error('Fichier source inaccessible. Ouvrez la source et importez son fichier. La miniature ne sera pas détourée.');
+ try{const size=await validate(await loadGoogleOriginal(c.originalURL));return {blob:size.blob,size,quality:'original'};}catch{}
+ throw Error('Le site bloque le téléchargement direct. Ouvrez le fichier source puis importez-le depuis votre appareil.');
 }
-async function chooseGoogleImage(i){
+async function chooseGoogleImage(i,imported=null){
  const g=googleGallery,c=g.rows[i],dest=g.destination;if(!c||!dest||g.busy)return;const n=++g.generation,{w,kind,target}=dest;
  setGoogleBusy(g,true);g.status.textContent='Récupération du visuel…';
  try{
-  const file=await downloadGoogleImage(c);if(n!==g.generation||w.target!==target)return;
-  const sourcePage=publicImageURL(c.sourcePage),size=file.size,quality='Fichier source récupéré · '+size.width+' × '+size.height+' px.'+
+  const measured=imported?await SableVisualSearch.inspect(imported,{minDimension:1}):null;
+  const file=measured?{blob:measured.blob,size:measured}:await downloadGoogleImage(c);if(n!==g.generation||w.target!==target)return;
+  const sourcePage=publicImageURL(c.sourcePage),size=file.size,quality=(imported?'Fichier importé':'Fichier source récupéré')+' · '+size.width+' × '+size.height+' px.'+
    (googlePixels(c)&&size.width*size.height<googlePixels(c)*.8?' Définition inférieure à celle annoncée par Google.':'');
   if(kind==='illustration'){
    resetIllustration();const generation=w.generation;w.status.textContent='Préparation du visuel Google Images…';
@@ -617,7 +621,7 @@ async function chooseGoogleImage(i){
    w.sourceURL.value=sourcePage;message(w,quality+' Vérifiez le produit et les droits avant de l’utiliser.');
   }
   closeGoogleGallery();w.preview.scrollIntoView?.({behavior:'smooth',block:'start'});
- }catch(e){if(n===g.generation)g.status.textContent=e.message;}finally{if(n===g.generation)setGoogleBusy(g,false);}
+ }catch(e){if(n===g.generation){g.status.textContent=e.message;const label=g.results.querySelector('[data-google-import-label="'+i+'"]');if(label)label.style.display='';}}finally{if(n===g.generation)setGoogleBusy(g,false);}
 }
 function setupGoogleGallery(){
  const root=$('google-gallery');if(!root)return;

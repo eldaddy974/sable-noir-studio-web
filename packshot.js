@@ -49,7 +49,7 @@ function projectedShadow(data,w,left,top,cw,ch,pad){
  return {alpha:mask,width,height};
 }
 const canvasBlob=c=>new Promise((resolve,reject)=>c.toBlob(b=>b?resolve(b):reject(Error('Impossible de créer le PNG.')),'image/png'));
-const nativeFormats=new Set(['image/png','image/jpeg','image/webp','image/gif']);
+const nativeFormats=new Set(['image/png','image/jpeg','image/gif']);
 const formatLabels={'image/png':'PNG','image/jpeg':'JPEG','image/webp':'WebP','image/gif':'GIF','image/avif':'AVIF','image/bmp':'BMP','image/x-icon':'ICO','image/tiff':'TIFF','image/heic':'HEIC','image/heif':'HEIF','image/svg+xml':'SVG'};
 function detectImageType(bytes){
  const match=(offset,...values)=>values.every((v,i)=>bytes[offset+i]===v);
@@ -95,8 +95,14 @@ async function normalizeImage(input){
   try{await im.decode();}catch{throw Error('Le format '+format+' ne peut pas être lu par ce navigateur. Enregistrez-le en PNG ou JPEG puis réessayez.');}
   const iw=im.naturalWidth,ih=im.naturalHeight;if(!iw||!ih||iw>20000||ih>20000||iw*ih>50000000)throw Error('Dimensions de l’image invalides ou trop grandes. Réduisez-la puis réessayez.');
   if(nativeFormats.has(type)&&sniffed===type)return {blob:typed,format,converted:false};
-  const ratio=Math.min(1,2000/Math.max(iw,ih)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(iw*ratio));c.height=Math.max(1,Math.round(ih*ratio));const ctx=c.getContext('2d');ctx.drawImage(im,0,0,c.width,c.height);
-  return {blob:await canvasBlob(c),format,converted:true};
+  // Preserve native pixels for modern product formats whenever possible.
+  const modern=type==='image/webp'||type==='image/avif';
+  const ratio=modern?Math.min(1,4096/Math.max(iw,ih),Math.sqrt(16000000/(iw*ih))):Math.min(1,2000/Math.max(iw,ih));
+  const c=document.createElement('canvas');c.width=Math.max(1,Math.round(iw*ratio));c.height=Math.max(1,Math.round(ih*ratio));const ctx=c.getContext('2d');ctx.drawImage(im,0,0,c.width,c.height);
+  try{
+   const blob=await canvasBlob(c);if(blob.size>30*1024*1024)throw Error('Le PNG converti dépasse 30 Mo.');
+   return {blob,format,converted:true,fromWidth:iw,fromHeight:ih,width:c.width,height:c.height};
+  }finally{c.width=c.height=1;}
  }finally{URL.revokeObjectURL(url);}
 }
 async function processBlob(blob,options={}){

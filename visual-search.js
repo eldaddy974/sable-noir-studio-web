@@ -43,7 +43,7 @@ async function measureDimensions(c,isCurrent){
    const size={width:im.naturalWidth,height:im.naturalHeight};if(pixelCount(size))return size;
   }catch{}
  }
- if(!isCurrent()||!c.token)throw Error('Dimensions indisponibles.');
+ if(!isCurrent()||!c.token||c.proxyAvailable===false)throw Error('Dimensions indisponibles.');
  const r=await request('/api/google-lens-image?'+new URLSearchParams({token:c.token}),typeof AbortSignal!=='undefined'&&typeof AbortSignal.timeout==='function'?{signal:AbortSignal.timeout(15000)}:{});
  if(!r.ok)throw Error('Dimensions indisponibles.');
  const blob=await r.blob();if(!/^image\/(?:png|jpeg|webp|avif)$/i.test(blob.type)||blob.size>12*1024*1024)throw Error('Source invalide.');
@@ -79,22 +79,27 @@ async function directImage(raw){
  finally{canvas.width=canvas.height=1;}
 }
 async function inspect(blob,options={}){
- if(!blob||!/^image\/(?:png|jpeg|webp|avif)$/i.test(blob.type)||blob.size>12*1024*1024)throw Error('Choisissez un JPEG, PNG, WebP ou AVIF de 12 Mo maximum.');
+ if(!blob||!blob.size||blob.size>30*1024*1024)throw Error('Choisissez une image de 30 Mo maximum.');
+ // Identify the actual bytes even when a server supplies a generic or incorrect MIME type.
+ const bytes=new Uint8Array(await blob.slice(0,4096).arrayBuffer());
+ const type=root.SablePackshot?.detectImageType(bytes)||'';
+ if(!['image/png','image/jpeg','image/webp','image/avif','image/gif'].includes(type))throw Error('Le fichier reçu n’est pas un JPEG, PNG, WebP, AVIF ou GIF valide.');
+ if(blob.type!==type)blob=new Blob([blob],{type});
  const im=await decodeBlob(blob),width=im.naturalWidth,height=im.naturalHeight;
  const minDimension=Math.max(1,Number(options.minDimension)||800);
- if(Math.max(width,height)<minDimension)throw Error('Cette source fait '+width+' × '+height+' px. Choisissez un fichier de meilleure définition.');
+ if(!width||!height||Math.max(width,height)<minDimension)throw Error('Cette source fait '+width+' × '+height+' px. Choisissez un fichier de meilleure définition.');
  if(width*height>16000000||Math.max(width,height)>4096)throw Error('Dimensions de la source trop grandes.');
- if(blob.type==='image/avif'){
+ if(type==='image/webp'||type==='image/avif'||type==='image/gif'){
   const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;canvas.getContext('2d').drawImage(im,0,0);
-  try{blob=await new Promise((ok,no)=>canvas.toBlob(b=>b&&b.size<=12*1024*1024?ok(b):no(Error('Image convertie trop volumineuse.')),'image/png'));}
+  try{blob=await new Promise((ok,no)=>canvas.toBlob(b=>b&&b.size<=30*1024*1024?ok(b):no(Error('Image convertie trop volumineuse.')),'image/png'));}
   finally{canvas.width=canvas.height=1;}
  }
- return {blob,width,height};
+ return {blob,width,height,format:type,converted:type==='image/webp'||type==='image/avif'||type==='image/gif'};
 }
 async function originalFor(c){
  const url=sourceImageURL(c);
  if(url){try{return await directImage(url);}catch{}}
- if(!c.token)throw Error('Fichier source inaccessible. Ouvrez la source et importez son image.');
+ if(!c.token||c.proxyAvailable===false)throw Error('Le site bloque le téléchargement direct. Ouvrez le fichier source et importez-le depuis votre appareil.');
  const r=await request('/api/google-lens-image?'+new URLSearchParams({token:c.token}));
  if(!r.ok){let data;try{data=await r.json();}catch{}throw Error(data?.error||'Source inaccessible. Ouvrez le site source et importez son fichier.');}
  return r.blob();
@@ -115,7 +120,7 @@ function mount(host,getBlob,onSelect,options={}){
  tools.append(sortLabel,measureStatus);tools.hidden=true;
  const list=element('div','','visual-search-results');
  const manual=element('label','Importer un fichier source depuis l’appareil','btn secondary');
- const file=element('input');file.type='file';file.accept='image/png,image/jpeg,image/webp,image/avif';file.hidden=true;manual.append(file);
+ const file=element('input');file.type='file';file.accept='image/png,image/jpeg,image/webp,image/avif,image/gif';file.hidden=true;manual.append(file);
  const manualLens=element('a','Ouvrir Google Lens manuellement ↗');manualLens.href='https://lens.google.com/';manualLens.target='_blank';manualLens.rel='noopener noreferrer';
  const manualHelp=element('p','Vous pouvez aussi rechercher manuellement dans Google Lens, enregistrer le fichier source puis l’importer ici sans utiliser de crédit SerpApi.','helper');
  const compareHost=element('div');
@@ -168,8 +173,16 @@ function mount(host,getBlob,onSelect,options={}){
    if(thumb){thumbButton=element('button','','visual-search-thumb');thumbButton.type='button';thumbButton.setAttribute('aria-label','Choisir '+c.title);const img=element('img');img.src=thumb;img.alt='Aperçu de la source';img.loading='lazy';img.referrerPolicy='no-referrer';img.onerror=()=>{img.hidden=true;};thumbButton.append(img);card.append(thumbButton);}
    const dimensions=element('small',dimensionLabel(c),'visual-search-dimensions');
    card.append(element('strong',c.title),dimensions,element('small',(c.match==='exact'?'Correspondance exacte':'Visuel proche')+' · '+c.source));
-   const source=httpsURL(c.sourcePage);
-   if(source){const a=element('a','Ouvrir la source');a.href=source;a.target='_blank';a.rel='noopener noreferrer';card.append(a);}
+   const source=httpsURL(c.sourcePage),original=sourceImageURL(c);
+   if(original||source){const a=element('a',original?'Ouvrir le fichier source ↗':'Ouvrir la page source ↗');a.href=original||source;a.target='_blank';a.rel='noopener noreferrer';card.append(a);}
+   const importLabel=element('label','Importer ce fichier source','btn secondary'),importFile=element('input');
+   importFile.type='file';importFile.accept='image/png,image/jpeg,image/webp,image/avif,image/gif';importFile.hidden=true;importLabel.append(importFile);importLabel.style.display='none';
+   importFile.onchange=async()=>{
+    const f=importFile.files?.[0];importFile.value='';if(!f||busy)return;
+    const current=generation;setBusy(true);
+    try{const sourceImage=await select(f,{title:c.title,sourcePage:source});if(sourceImage&&alive&&current===generation)status.textContent='Fichier importé · '+sourceImage.width+' × '+sourceImage.height+' px.';}
+    finally{if(alive&&current===generation)setBusy(false);}
+   };
    const use=element('button','Choisir ce visuel','btn secondary');use.type='button';use.setAttribute('aria-pressed','false');
    use.onclick=async()=>{if(busy)return;const current=generation;setBusy(true);status.textContent='Récupération du fichier source pour le comparatif…';
     compare?.clearCandidate();
@@ -184,9 +197,9 @@ function mount(host,getBlob,onSelect,options={}){
      if(pixelCount(announced)&&pixelCount(measured)<pixelCount(announced)*.8){
       status.textContent='Fichier reçu · '+measured.width+' × '+measured.height+' px. La définition est inférieure à celle annoncée par Lens. Vérifiez le visuel avant de le choisir.';
      }
-    }catch(e){if(alive&&current===generation){compare?.unavailable();status.textContent=e.message+' Aucun aperçu ne sera utilisé comme fichier source.';}}
+    }catch(e){if(alive&&current===generation){compare?.unavailable();importLabel.style.display='';status.textContent=e.message+' Aucun aperçu ne sera utilisé comme fichier source.';}}
     finally{if(alive&&current===generation)setBusy(false);}
-   };use.setAttribute('data-choose-visual','');if(thumbButton)thumbButton.onclick=()=>use.onclick();card.append(use);cards.push({c,card,dimensions});
+   };use.setAttribute('data-choose-visual','');if(thumbButton)thumbButton.onclick=()=>use.onclick();card.append(use,importLabel);cards.push({c,card,dimensions});
   }
   tools.hidden=!rows.length;reorder();void measureMissing(current);
  }
