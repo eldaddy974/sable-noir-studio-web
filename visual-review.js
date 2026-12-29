@@ -26,7 +26,7 @@ function open(blob,options={}){
   layer.append(image,outline);stage.append(layer);viewport.append(stage);
   const settings=node('div','','visual-review-settings'),tolLabel=node('label','Tolérance du fond '),tol=node('input'),tolValue=node('output','36');
   tol.type='range';tol.min='0';tol.max='95';tol.value='36';tolLabel.append(tolValue,tol);
-  const shadowLabel=node('label'),shadow=node('input');shadow.type='checkbox';shadow.checked=true;
+  const shadowLabel=node('label'),shadow=node('input');shadow.type='checkbox';shadow.checked=options.shadow!==false;
   shadowLabel.append(shadow,document.createTextNode(' Ajouter une ombre portée'));
   settings.append(tolLabel,shadowLabel);
   const status=node('p','','helper');status.setAttribute('role','status');

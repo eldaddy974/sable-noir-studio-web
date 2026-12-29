@@ -1,0 +1,28 @@
+.group-composer,.group-crop { box-sizing:border-box; width: min(1350px,98vw); max-width:98vw; max-height:96vh; max-height:96dvh; overflow:auto; border:1px solid #cbd9ce; border-radius:12px; padding:16px; color:inherit; }
+.group-composer::backdrop,.group-crop::backdrop { background:#17312790; }
+.group-composer h2,.group-composer h3,.group-crop h2 { margin:.3rem 0 .6rem; }
+.group-composer-body { display:grid; grid-template-columns:minmax(260px, .8fr) minmax(0,1.3fr); gap:1rem; align-items:start; }
+.group-composer-sources,.group-composer-stage { min-width:0; }
+.group-composer-stage { position:sticky; top:0; }
+.group-composer-list,.group-composer-settings { display:grid; gap:.45rem; }
+.group-composer-row { display:grid; grid-template-columns:48px minmax(0,1fr) auto; align-items:center; gap:.35rem; padding:.45rem; border:1px solid #cbd9ce; border-radius:7px; }
+.group-composer-row.selected { border-color:#245b46; background:#eef5ef; }
+.group-composer-row img { width:48px; height:48px; object-fit:contain; grid-row:span 2; background:#f1f3f1; }
+.group-composer-row img[hidden] { display:none!important; }
+.group-composer-row .helper { grid-column:2 / -1; overflow-wrap:anywhere; }
+.group-composer-row .btn { overflow-wrap:anywhere; white-space:normal; }
+.group-composer-actions { display:flex; flex-wrap:wrap; align-items:center; gap:.45rem; margin:.6rem 0; }
+.group-composer-canvas { display:block; width:100%; height:auto; border:1px solid #cbd9ce; border-radius:6px; touch-action:none; cursor:move; background:repeating-conic-gradient(#e0e5e1 0% 25%,#f7f9f7 0% 50%) 0 0 / 20px 20px; }
+.group-composer-settings label { display:grid; gap:.25rem; }
+.group-composer-settings input[type=range] { width:100%; }
+.group-composer-settings input[type=checkbox] { width:auto; min-height:0; }
+.group-composer-search { margin:.6rem 0; }
+.group-crop { width:min(900px,96vw); }
+.group-crop-area { position:relative; width:fit-content; max-width:100%; margin:auto; touch-action:none; cursor:crosshair; }
+.group-crop-area img { display:block; max-width:100%; max-height:65vh; width:auto; height:auto; pointer-events:none; }
+.group-crop-rect { position:absolute; border:2px solid #147c48; background:#147c4820; pointer-events:none; box-sizing:border-box; }
+@media(max-width:760px) {
+ .group-composer { padding:9px; }
+ .group-composer-body { grid-template-columns:1fr; }
+ .group-composer-stage { position:static; }
+}
