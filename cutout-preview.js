@@ -13,10 +13,14 @@ function open(blob,options={}){
   const controls=el('div','','cutout-preview-controls'),minus=btn('−'),zoom=el('output','Ajusté'),plus=btn('+'),fit=btn('Ajuster'),native=btn('Taille réelle');
   minus.setAttribute('aria-label','Réduire le zoom');plus.setAttribute('aria-label','Augmenter le zoom');
   controls.append(minus,zoom,plus,fit,native);
-  const engine=btn(''),engineHelp=el('small','Le modèle est téléchargé sur cet appareil (environ 188 Mo au premier usage). Les photos restent dans le navigateur.','helper'),engineRow=el('div','','cutout-preview-controls');
-  if(options.preferAI&&root.SableAiCutout)root.SableAiCutout.setEnabled(true);
-  function engineLabel(){if(!root.SableAiCutout)return;engine.textContent=root.SableAiCutout.enabled()?'Utiliser le détourage classique':'Activer le détourage IA';}
-  engineLabel();engineRow.append(engine,engineHelp);
+  const engine=btn(''),engineHelp=el('small','Le mode léger est recommandé sur mobile. Le mode détaillé demande plus de mémoire. Les photos restent dans le navigateur.','helper'),engineRow=el('div','','cutout-preview-controls');
+  function engineLabel(){if(!root.SableAiCutout)return;engine.className=root.SableAiCutout.enabled()?'btn secondary':'btn primary';engine.textContent=root.SableAiCutout.enabled()?'Utiliser le détourage classique':'Activer le détourage IA';}
+  engineLabel();engineRow.append(engine);
+  if(root.SableAiCutout?.modeControl)engineRow.append(root.SableAiCutout.modeControl(()=>{
+   if(!root.SableAiCutout.enabled())return;
+   revision++;pending=true;result=null;apply.disabled=true;run();
+  }));
+  engineRow.append(engineHelp);
   const grid=el('div','','cutout-preview-grid');
   function pane(label){
    const figure=el('figure'),caption=el('figcaption',label),viewport=el('div','','cutout-preview-viewport'),stage=el('div','','cutout-preview-stage'),image=el('img');
@@ -24,12 +28,15 @@ function open(blob,options={}){
    stage.append(image);viewport.append(stage);figure.append(caption,viewport);grid.append(figure);return {viewport,image};
   }
   const before=pane('Original'),after=pane('Détouré automatiquement');
+  const isolate=btn('Isoler un produit au toucher'),resetIsolation=btn('Retirer la sélection'),isolateHelp=el('small','Touchez le produit dans l’original pour le conserver. Si les produits se touchent, utilisez le tracé du contour.','helper'),isolationRow=el('div','','cutout-preview-controls');
+  isolate.setAttribute('aria-pressed','false');resetIsolation.hidden=true;isolateHelp.hidden=true;isolationRow.append(isolate,resetIsolation,isolateHelp);
+  let picking=false,componentPoint=null;
   const label=el('label','Tolérance du fond '),value=el('output'),range=el('input');range.type='range';range.min='0';range.max='95';range.step='1';
   const initial=Number(options.tolerance??36);range.value=String(Math.max(0,Math.min(95,Number.isFinite(initial)?initial:36)));value.textContent=range.value;label.append(value,range);
   const status=el('p','','helper');status.setAttribute('role','status');
   const actions=el('div','','cutout-preview-controls'),cancel=btn('Annuler'),apply=btn('Appliquer ce détourage','btn primary');apply.disabled=true;actions.append(cancel,apply);
   if(root.SableAiCutout)dialog.append(heading,engineRow);else dialog.append(heading);
-  dialog.append(controls,grid,label,status,actions);
+  dialog.append(controls,isolationRow,grid,label,status,actions);
   let alive=true,sourceURL='',resultURL='',timer=0,revision=0,busy=false,pending=false,result=null,scale=1,fitMode=true,syncing=false;
   const revoke=()=>{if(resultURL)URL.revokeObjectURL(resultURL);resultURL='';};
   let bounds=null,displayWidth=0,displayHeight=0;
@@ -71,7 +78,7 @@ function open(blob,options={}){
    status.textContent='Calcul du détourage automatique…';apply.disabled=true;
    try{
     const useAI=!!root.SableAiCutout?.enabled()&&!options.sample;
-    const out=await root.SablePackshot.processBlob(blob,{tolerance,sample:options.sample||null,shadow:options.shadow!==false,maxDimension:2400,preview:true,requireAI:useAI});
+    const out=await root.SablePackshot.processBlob(blob,{tolerance,sample:options.sample||null,shadow:options.shadow!==false,maxDimension:2400,preview:true,requireAI:useAI,forceAI:!!options.preferAI,componentPoint});
     if(!alive||id!==revision)return;
     revoke();result=null;
     if(out.kind==='original'||!out.previewBlob){after.image.removeAttribute('src');status.textContent=out.reason||'Détourage automatique indisponible.';return;}
@@ -91,6 +98,17 @@ function open(blob,options={}){
    root.SableAiCutout.setEnabled(!root.SableAiCutout.enabled());engineLabel();
    revision++;pending=true;result=null;apply.disabled=true;run();
   };
+  function setPicking(value){
+   picking=value;isolate.setAttribute('aria-pressed',String(value));isolateHelp.hidden=!value;
+   before.image.style.cursor=value?'crosshair':'';resetIsolation.hidden=!componentPoint;
+  }
+  isolate.onclick=()=>{setPicking(!picking);if(picking){status.textContent='Touchez le produit à conserver dans l’image originale.';before.image.scrollIntoView?.({block:'nearest'});}};
+  before.image.addEventListener('click',e=>{
+   if(!picking)return;const r=before.image.getBoundingClientRect();if(!r.width||!r.height)return;
+   componentPoint={x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))};
+   setPicking(false);revision++;pending=true;apply.disabled=true;run();
+  });
+  resetIsolation.onclick=()=>{componentPoint=null;setPicking(false);revision++;pending=true;apply.disabled=true;run();};
   range.oninput=()=>{value.textContent=range.value;revision++;pending=true;apply.disabled=true;status.textContent='Mise à jour de l’aperçu…';clearTimeout(timer);timer=setTimeout(run,180);};
   range.onchange=()=>{clearTimeout(timer);if(pending)run();};
   function finish(out){
@@ -99,7 +117,7 @@ function open(blob,options={}){
   cancel.onclick=()=>finish(null);apply.onclick=()=>{if(result&&!apply.disabled)finish({result,tolerance:Number(range.value),sample:options.sample||null});};
   dialog.addEventListener('cancel',e=>{e.preventDefault();finish(null);});dialog.addEventListener('close',()=>finish(null));
   document.body.append(dialog);
-  try{sourceURL=URL.createObjectURL(blob);dialog.showModal();before.image.src=sourceURL;run();}catch{finish(null);}
+  try{sourceURL=URL.createObjectURL(blob);dialog.showModal();before.image.src=sourceURL;if(options.startPicking){setPicking(true);status.textContent='Touchez le produit à conserver dans l’image originale.';}run();}catch{finish(null);}
  });
 }
 root.SableCutoutPreview={open};

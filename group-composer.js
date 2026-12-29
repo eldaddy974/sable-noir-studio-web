@@ -24,10 +24,25 @@ function layerRect(pose,scale=1){
  const x=clamp(pose.x,w/2,1-w/2),y=clamp(pose.y,h/2,1-h/2);
  return {x:x-w/2,y:y-h/2,w,h,cx:x,cy:y};
 }
+function alphaHitMap(image){
+ try{
+  const c=document.createElement('canvas'),s=Math.min(1,128/Math.max(image.naturalWidth,image.naturalHeight));
+  c.width=Math.max(1,Math.round(image.naturalWidth*s));c.height=Math.max(1,Math.round(image.naturalHeight*s));
+  const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0,c.width,c.height);
+  const rgba=ctx.getImageData(0,0,c.width,c.height).data,alpha=new Uint8Array(c.width*c.height);
+  for(let i=0;i<alpha.length;i++)alpha[i]=rgba[i*4+3];
+  const map={width:c.width,height:c.height,alpha};c.width=c.height=1;return map;
+ }catch{return null;}
+}
 function hitTest(layers,x,y){
  for(let i=layers.length-1;i>=0;i--){
   const l=layers[i];if(!l.pose||!l.image)continue;
-  const r=layerRect(l.pose,l.scale);if(x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h)return l;
+  const r=layerRect(l.pose,l.scale);if(x<r.x||x>r.x+r.w||y<r.y||y>r.y+r.h)continue;
+  const m=l.hitMap;if(m){
+   const mx=clamp(Math.floor((x-r.x)/r.w*m.width),0,m.width-1),my=clamp(Math.floor((y-r.y)/r.h*m.height),0,m.height-1);
+   if(m.alpha[my*m.width+mx]<32)continue;
+  }
+  return l;
  }
  return null;
 }
@@ -96,7 +111,7 @@ function open(options={}){
   file.type='file';file.accept='image/*,.avif,.webp,.heic,.heif';file.multiple=true;file.hidden=true;fileLabel.append(file);
   const add=button('Ajouter un produit'),duplicate=button('Dupliquer le produit sélectionné'),view=button('Voir le montage'),zip=button('Télécharger les PNG séparés (.zip)');zip.disabled=true;sourceActions.append(fileLabel,add,duplicate,zip,view);view.onclick=()=>right.scrollIntoView({behavior:'smooth',block:'start'});
   left.append(el('h3','Images séparées'),el('p','Pour retrouver chaque produit, extrayez sa zone du visuel actuel puis lancez Lens, ou importez les fichiers téléchargés.','helper'),list,sourceActions);
-  const search=el('details','','group-composer-search'),searchSummary=el('summary','Recherche du visuel sélectionné avec Google Lens'),searchHost=el('div');search.append(searchSummary,searchHost);left.append(search);
+  const search=el('details','','group-composer-search'),searchSummary=el('summary','Recherche du visuel sélectionné avec Google Lens'),searchHost=el('div');search.append(searchSummary,searchHost);
   const canvas=el('canvas','','group-composer-canvas');canvas.width=WIDTH;canvas.height=HEIGHT;canvas.setAttribute('aria-label','Aperçu du montage, déplacez les produits par glissement');
   const ctx=canvas.getContext('2d'),layoutActions=el('div','','group-composer-actions'),reset=button('Espacer automatiquement'),back=button('Reculer le calque'),front=button('Avancer le calque');
   layoutActions.append(reset,back,front);
@@ -107,9 +122,14 @@ function open(options={}){
   const shadowLabel=el('label'),shadow=el('input');shadow.type='checkbox';shadow.checked=options.shadow!==false;shadowLabel.append(shadow,document.createTextNode(' Ajouter une ombre portée'));settings.append(shadowLabel);
   const status=el('p','','helper');status.setAttribute('role','status');
   const sourcesLink=button('Revenir aux images');sourcesLink.onclick=()=>left.scrollIntoView({behavior:'smooth',block:'start'});
-  right.append(el('h3','Aperçu du montage'),canvas,layoutActions,settings,el('p','Glissez un produit pour le déplacer. Le chevauchement automatique replace les produits.','helper'),sourcesLink);
-  body.append(left,right);
-  const actions=el('div','','group-composer-actions'),cancel=button('Annuler'),downloadAll=button('Télécharger le montage PNG'),apply=button('Utiliser ce montage','btn primary');
+  const touchMove=button('Déplacer au doigt');
+  let touchDragging=false;
+  function setTouchMove(value){touchDragging=value;canvas.classList?.toggle?.('is-dragging',value);touchMove.setAttribute('aria-pressed',String(value));touchMove.textContent=value?'Terminer le déplacement':'Déplacer au doigt';}
+  setTouchMove(false);touchMove.onclick=()=>setTouchMove(!touchDragging);
+  const moveActions=el('div','','group-composer-actions group-composer-move-actions');moveActions.append(touchMove);
+  right.append(el('h3','Aperçu du montage'),moveActions,canvas,layoutActions,settings,el('p','Glissez un produit pour le déplacer. Le chevauchement automatique replace les produits.','helper'),sourcesLink);
+  body.append(left,right,search);
+  const actions=el('div','','group-composer-actions group-composer-footer'),cancel=button('Annuler'),downloadAll=button('Télécharger le montage PNG'),apply=button('Utiliser ce montage','btn primary');
   apply.disabled=downloadAll.disabled=true;actions.append(cancel,downloadAll,apply);dialog.append(heading,intro,body,status,actions);
   let alive=true,selected=0,nextId=1,layers=[],searchView=null,searchId=null,drag=null,frame=0,composite=null,revision=0;
   const previous=document.activeElement,reference=options.reference||null;
@@ -154,7 +174,7 @@ function open(options={}){
    if(l.thumb)URL.revokeObjectURL(l.thumb);l.thumb=URL.createObjectURL(blob);
   }
   async function prepare(l,blob,name,meta={}){
-   const rev=++l.rev;l.status='Détourage automatique en cours…';l.original=blob;l.blob=null;l.image=null;l.pose=null;if(l.thumb){URL.revokeObjectURL(l.thumb);l.thumb='';}invalidate();renderList();syncControls();paint();
+   const rev=++l.rev;l.status='Détourage automatique en cours…';l.original=blob;l.blob=null;l.image=null;l.hitMap=null;l.pose=null;if(l.thumb){URL.revokeObjectURL(l.thumb);l.thumb='';}invalidate();renderList();syncControls();paint();
    try{
     const normalized=await root.SablePackshot.normalizeImage(blob);if(!alive||rev!==l.rev)return;
     l.original=normalized.blob;if(name)l.name=String(name).replace(/\.[^.]+$/,'').slice(0,100);
@@ -166,14 +186,14 @@ function open(options={}){
   }
   async function setPrepared(l,blob,rev,status){
    const png=await asPng(blob),image=await decode(png);if(!alive||rev!==l.rev)return;
-   l.blob=png;l.image=image;l.status=status;setImage(l,png);repack();renderList();
+   l.blob=png;l.image=image;l.hitMap=alphaHitMap(image);l.status=status;setImage(l,png);repack();renderList();
   }
-  async function adjust(manual=false){
+  async function adjust(manual=false,ai=false,isolate=false){
    const l=current();if(!l?.original)return;
    try{
     let out;
     if(manual)out=await root.SableVisualReview.open(l.original,{manual:true,title:l.name,shadow:false});
-    else if(root.SableCutoutPreview){const chosen=await root.SableCutoutPreview.open(l.original,{tolerance:l.tolerance??36,shadow:false});out=chosen?{...chosen.result,tolerance:chosen.tolerance}:null;}
+    else if(root.SableCutoutPreview){const chosen=await root.SableCutoutPreview.open(l.original,{tolerance:l.tolerance??36,shadow:false,preferAI:ai,startPicking:isolate});out=chosen?{...chosen.result,tolerance:chosen.tolerance}:null;}
     else out=await root.SableVisualReview.open(l.original,{title:l.name,shadow:false});
     if(!alive||!out)return;if(out.kind==='original'){status.textContent='Original conservé. Utilisez « Utiliser l’original » pour l’ajouter.';return;}
     l.tolerance=out.tolerance??l.tolerance;const rev=++l.rev;await setPrepared(l,out.blob,rev,manual?'Contour manuel prêt.':'Détourage réglé.');
@@ -182,11 +202,12 @@ function open(options={}){
   const tools=el('div','','group-composer-actions'),name=el('input'),nameLabel=el('label','Nom du produit sélectionné '),google=el('a','Chercher sur Google Images ↗','btn secondary');
   name.type='text';name.maxLength=100;nameLabel.append(name);google.target='_blank';google.rel='noopener noreferrer';
   const crop=button('Extraire une zone du visuel actuel'),lens=button('Rechercher avec Lens'),tune=button('Régler le détourage'),manual=button('Tracer le contour'),original=button('Utiliser l’original'),saveOne=button('Télécharger ce PNG'),saveSource=button('Télécharger la source');
-  tools.append(crop,lens,tune,manual,original,saveOne,saveSource,google);left.insertBefore(nameLabel,list);left.insertBefore(tools,sourceActions);
+  const ai=button('Préparer le détourage IA','btn primary'),isolate=button('Isoler un produit au toucher'),aiHelp=el('small','Mode léger sur mobile · environ 16 Mo. Mode détaillé · environ 188 Mo.','helper');
+  tools.append(ai,aiHelp,isolate,crop,lens,tune,manual,original,saveOne,saveSource,google);left.insertBefore(nameLabel,list);left.insertBefore(tools,sourceActions);
   const one=el('label','Importer pour le produit sélectionné','btn secondary'),oneFile=el('input');oneFile.type='file';oneFile.accept=file.accept;oneFile.hidden=true;one.append(oneFile);tools.append(one);
   function updateTools(){
    const l=current();if(!l)return;name.value=l.name;google.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(l.name+' photo produit');
-   crop.disabled=!reference;lens.disabled=!root.SableVisualSearch||!(l.original||reference);tune.disabled=manual.disabled=original.disabled=!l.original;saveOne.disabled=!l.blob;saveSource.disabled=!l.original;
+   crop.disabled=!reference;lens.disabled=!root.SableVisualSearch||!(l.original||reference);ai.disabled=!l.original||!root.SableAiCutout;isolate.disabled=tune.disabled=manual.disabled=original.disabled=!l.original;saveOne.disabled=!l.blob;saveSource.disabled=!l.original;
   }
   const oldRenderList=renderList;
   // Refresh selection controls whenever the list changes.
@@ -197,7 +218,7 @@ function open(options={}){
   duplicate.onclick=()=>{
    const a=current();if(!a?.blob)return;
    let l=layers.find(v=>!v.original&&!v.blob);if(!l){if(layers.length>=MAX)return;l=newLayer(a.name);layers.push(l);}
-   Object.assign(l,{name:a.name,original:a.original,blob:a.blob,image:a.image,credit:a.credit,source:a.source,tolerance:a.tolerance,shadow:a.shadow,status:'Produit dupliqué.'});
+   Object.assign(l,{name:a.name,original:a.original,blob:a.blob,image:a.image,hitMap:a.hitMap,credit:a.credit,source:a.source,tolerance:a.tolerance,shadow:a.shadow,status:'Produit dupliqué.'});
    setImage(l,l.blob);selected=l.id;closeSearch();repack();renderList();
   };
   oneFile.onchange=()=>{const f=oneFile.files?.[0],l=current();oneFile.value='';if(f&&l)prepare(l,f,f.name);};
@@ -207,7 +228,7 @@ function open(options={}){
    if(skipped)status.textContent=skipped+' image(s) ignorée(s), limite de 8 produits.';
   };
   crop.onclick=async()=>{const l=current();if(!l||!reference)return;try{const blob=await cropReference(reference);if(blob&&alive)await prepare(l,blob,l.name);}catch(e){if(alive)status.textContent=e.message;}};
-  tune.onclick=()=>adjust(false);manual.onclick=()=>adjust(true);
+  ai.onclick=()=>adjust(false,true);isolate.onclick=()=>adjust(false,false,true);tune.onclick=()=>adjust(false);manual.onclick=()=>adjust(true);
   original.onclick=async()=>{const l=current();if(!l?.original)return;try{await setPrepared(l,l.original,++l.rev,'Original conservé à votre demande.');}catch(e){status.textContent=e.message;}};
   saveOne.onclick=()=>{const l=current();if(l?.blob)download(l.blob,safeName(l.name)+'.png');};
   saveSource.onclick=()=>{const l=current();if(!l?.original)return;const ext=l.original.type==='image/jpeg'?'jpg':l.original.type==='image/webp'?'webp':l.original.type==='image/gif'?'gif':'png';download(l.original,safeName(l.name)+'-source.'+ext);};
@@ -227,9 +248,14 @@ function open(options={}){
   function move(delta){const i=layers.indexOf(current()),j=i+delta;if(i<0||j<0||j>=layers.length)return;[layers[i],layers[j]]=[layers[j],layers[i]];invalidate();syncControls();paint();renderList();}
   back.onclick=()=>move(-1);front.onclick=()=>move(1);
   function pointer(e){const r=canvas.getBoundingClientRect();return {x:clamp((e.clientX-r.left)/r.width,0,1),y:clamp((e.clientY-r.top)/r.height,0,1)};}
-  canvas.onpointerdown=e=>{const p=pointer(e),l=hitTest(layers,p.x,p.y);if(!l)return;choose(l.id);const r=layerRect(l.pose,l.scale);drag={id:l.id,dx:p.x-r.cx,dy:p.y-r.cy};canvas.setPointerCapture?.(e.pointerId);e.preventDefault();};
-  canvas.onpointermove=e=>{if(!drag)return;const l=layers.find(a=>a.id===drag.id);if(!l?.pose)return;const p=pointer(e);l.pose.x=p.x-drag.dx;l.pose.y=p.y-drag.dy;const r=layerRect(l.pose,l.scale);l.pose.x=r.cx;l.pose.y=r.cy;invalidate();syncControls();paint();};
-  canvas.onpointerup=canvas.onpointercancel=()=>{drag=null;};
+  let tap=null;
+  canvas.onpointerdown=e=>{
+   const p=pointer(e),l=hitTest(layers,p.x,p.y);if(!l)return;
+   if(e.pointerType==='touch'&&!touchDragging){tap={id:l.id,x:e.clientX,y:e.clientY};return;}
+   choose(l.id);const r=layerRect(l.pose,l.scale);drag={id:l.id,dx:p.x-r.cx,dy:p.y-r.cy};canvas.setPointerCapture?.(e.pointerId);e.preventDefault();
+  };
+  canvas.onpointermove=e=>{if(tap&&Math.hypot(e.clientX-tap.x,e.clientY-tap.y)>10)tap=null;if(!drag)return;const l=layers.find(a=>a.id===drag.id);if(!l?.pose)return;const p=pointer(e);l.pose.x=p.x-drag.dx;l.pose.y=p.y-drag.dy;const r=layerRect(l.pose,l.scale);l.pose.x=r.cx;l.pose.y=r.cy;invalidate();syncControls();paint();};
+  canvas.onpointerup=()=>{if(tap)choose(tap.id);tap=null;drag=null;};canvas.onpointercancel=()=>{tap=null;drag=null;};
   async function getComposite(){
    if(composite)return composite;
    const c=el('canvas');c.width=WIDTH;c.height=HEIGHT;drawLayers(c.getContext('2d'),layers,shadow.checked);const b=await canvasBlob(c);c.width=c.height=1;return b;
@@ -250,7 +276,7 @@ function open(options={}){
     try{
      const images=await Promise.all(initial.map(item=>decode(item.blob)));
      if(!alive||restoreLayers.some(l=>l.rev))return;
-     restoreLayers.forEach((l,i)=>{const a=initial[i];Object.assign(l,{original:a.original||a.blob,blob:a.blob,image:images[i],pose:{...a.pose},scale:a.scale||1,shadow:a.shadow,credit:a.credit||'',source:a.source||'',tolerance:a.tolerance,status:'Montage restauré.'});setImage(l,a.blob);});
+     restoreLayers.forEach((l,i)=>{const a=initial[i];Object.assign(l,{original:a.original||a.blob,blob:a.blob,image:images[i],hitMap:alphaHitMap(images[i]),pose:{...a.pose},scale:a.scale||1,shadow:a.shadow,credit:a.credit||'',source:a.source||'',tolerance:a.tolerance,status:'Montage restauré.'});setImage(l,a.blob);});
      invalidate();renderList();syncControls();paint();
     }catch(e){if(alive)status.textContent=e.message||'Restauration impossible.';}
    })();
@@ -259,3 +285,4 @@ function open(options={}){
 }
 root.SableGroupComposer={open,layeredLayout,layerRect,hitTest,drawLayers,zipPngs,crc32};
 })(globalThis);
+

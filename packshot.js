@@ -117,6 +117,40 @@ function aiMaskPixels(data,w,h,mask,tolerance=36){
  if(removed<Math.max(5,n*.001)||solid<Math.max(12,n*.001))return {kind:'original',reason:'Le modèle IA ne distingue pas suffisamment le produit du fond.'};
  return {kind:'cutout',data:out,removed:removed/n};
 }
+// Keep the connected foreground selected by a tap on the original image.
+// Products that touch cannot be separated by connectivity alone.
+function isolateComponent(data,w,h,point){
+ const n=w*h;
+ if(!point||!Number.isFinite(point.x)||!Number.isFinite(point.y)||data.length!==n*4)return {kind:'original',reason:'Sélection invalide.'};
+ const px=Math.round(Math.max(0,Math.min(1,point.x))*(w-1)),py=Math.round(Math.max(0,Math.min(1,point.y))*(h-1));
+ const threshold=32,radius=Math.max(4,Math.min(24,Math.round(Math.min(w,h)*.012)));
+ let seed=-1,best=Infinity;
+ for(let y=Math.max(0,py-radius);y<=Math.min(h-1,py+radius);y++)
+  for(let x=Math.max(0,px-radius);x<=Math.min(w-1,px+radius);x++){
+   const i=y*w+x,d=(x-px)**2+(y-py)**2;
+   if(d<=radius*radius&&d<best&&data[i*4+3]>=threshold){seed=i;best=d;}
+  }
+ if(seed<0)return {kind:'original',reason:'Aucun produit détecté à cet endroit. Touchez le produit sur l’original.'};
+ const seen=new Uint8Array(n),queue=new Int32Array(n);let head=0,tail=0;
+ function add(i){if(!seen[i]&&data[i*4+3]>=threshold){seen[i]=1;queue[tail++]=i;}}
+ add(seed);
+ while(head<tail){
+  const i=queue[head++],x=i%w,y=Math.floor(i/w);
+  for(let yy=Math.max(0,y-1);yy<=Math.min(h-1,y+1);yy++)
+   for(let xx=Math.max(0,x-1);xx<=Math.min(w-1,x+1);xx++)add(yy*w+xx);
+ }
+ const out=new Uint8ClampedArray(data);
+ for(let k=0;k<tail;k++){
+  const i=queue[k],x=i%w,y=Math.floor(i/w);
+  for(let yy=Math.max(0,y-1);yy<=Math.min(h-1,y+1);yy++)
+   for(let xx=Math.max(0,x-1);xx<=Math.min(w-1,x+1);xx++){
+    const j=yy*w+xx;if(data[j*4+3]<threshold)seen[j]=1;
+   }
+ }
+ let removed=0;
+ for(let i=0;i<n;i++)if(!seen[i]){if(data[i*4+3]>=threshold)removed++;out[i*4+3]=0;}
+ return {kind:'cutout',data:out,removed:removed/n,isolated:true,otherPixels:removed};
+}
 function polygonPixels(data,w,h,points){
  const valid=Array.isArray(points)?points.filter(p=>p&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&p.x>=0&&p.x<=1&&p.y>=0&&p.y<=1):[];
  if(w<1||h<1||data.length!==w*h*4||valid.length<3)return {kind:'original',reason:'Placez au moins trois points autour du produit.'};
@@ -221,9 +255,10 @@ async function processBlob(blob,options={}){
    const x=Math.round(k*(w-1)/31),y=Math.round(k*(h-1)/31);
    for(const i of [x,(h-1)*w+x,y*w,y*w+w-1])if(id.data[i*4+3]<20)clear++;
   }
-  if(clear<64)try{aiMask=await globalThis.SableAiCutout.mask(blob);}catch(e){if(options.requireAI)throw e;aiFailure=e.message||'IA indisponible.';}
+  if(clear<64||options.forceAI)try{aiMask=await globalThis.SableAiCutout.mask(blob);}catch(e){if(options.requireAI)throw e;aiFailure=e.message||'IA indisponible.';}
  }
- const result=options.polygon?polygonPixels(id.data,w,h,options.polygon):aiMask?aiMaskPixels(id.data,w,h,aiMask,options.tolerance):cutoutPixels(id.data,w,h,options);
+ let result=options.polygon?polygonPixels(id.data,w,h,options.polygon):aiMask?aiMaskPixels(id.data,w,h,aiMask,options.tolerance):cutoutPixels(id.data,w,h,options);
+ if(options.componentPoint&&result.kind!=='original')result=isolateComponent(result.data,w,h,options.componentPoint);
  if(result.kind==='original')return {blob,kind:result.kind,reason:result.reason};
  id.data.set(result.data);ctx.putImageData(id,0,0);
  let left=w,right=0,top=h,bottom=0;
@@ -246,7 +281,7 @@ async function processBlob(blob,options={}){
   preview.getContext('2d').drawImage(trim,left-pad,top-pad);
   try{previewBlob=await canvasBlob(preview);}finally{preview.width=preview.height=1;}
  }
- return {blob:await canvasBlob(trim),width:trim.width,height:trim.height,previewBlob,bounds:{x:left/w,y:top/h,width:cw/w,height:ch/h},kind:result.kind,shadowAdded,reason:(aiMask?'Détourage IA':result.kind==='cutout'?'Fond détouré':'Photo transparente')+(aiFailure?' · IA indisponible, détourage classique utilisé':'')+' · PNG transparent'+(shadowAdded?' avec ombre portée':'')+'. Vérifiez le produit et ses contours.'};
+ return {blob:await canvasBlob(trim),width:trim.width,height:trim.height,previewBlob,bounds:{x:left/w,y:top/h,width:cw/w,height:ch/h},kind:result.kind,shadowAdded,reason:(result.isolated?(result.otherPixels>8?'Produit isolé':'Un seul ensemble détecté, vérifiez les contours'):aiMask?'Détourage IA':result.kind==='cutout'?'Fond détouré':'Photo transparente')+(aiFailure?' · IA indisponible, détourage classique utilisé':'')+' · PNG transparent'+(shadowAdded?' avec ombre portée':'')+'. Vérifiez le produit et ses contours.'};
  }finally{URL.revokeObjectURL(url);}
 }
 // Resolution enhancement is deliberately non-generative: interpolate and
@@ -290,7 +325,7 @@ async function enhanceBlob(blob){
   return {blob:output,fromWidth,fromHeight,width,height};
  }finally{URL.revokeObjectURL(url);if(canvas){canvas.width=1;canvas.height=1;}}
 }
-globalThis.SablePackshot={cutoutPixels,closeBoundary,aiMaskPixels,polygonPixels,processBlob,projectedShadow,detectImageType,normalizeImage,enhanceBlob,enhancementDimensions,sharpenPixels};
+globalThis.SablePackshot={cutoutPixels,closeBoundary,aiMaskPixels,isolateComponent,polygonPixels,processBlob,projectedShadow,detectImageType,normalizeImage,enhanceBlob,enhancementDimensions,sharpenPixels};
 })();
 
 

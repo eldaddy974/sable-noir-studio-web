@@ -26,3 +26,29 @@
  .group-composer-body { grid-template-columns:1fr; }
  .group-composer-stage { position:static; }
 }
+
+
+/* Keep the preview ahead of the optional search on narrow screens. */
+.group-composer-body {
+ grid-template-areas:"sources stage" "search stage";
+ grid-template-rows:auto 1fr;
+}
+.group-composer-sources { grid-area:sources; }
+.group-composer-stage { grid-area:stage; }
+.group-composer-search { grid-area:search; align-self:start; }
+.group-composer-canvas { touch-action:pan-y; }
+.group-composer-canvas.is-dragging { touch-action:none; }
+.group-composer-footer { position:sticky; bottom:0; z-index:2; background:#fff; border-top:1px solid #cbd9ce; padding:.5rem 0; }
+.group-composer-move-actions button[aria-pressed=true] { outline:2px solid #245b46; }
+@media (max-width:760px) {
+ .group-composer,.group-crop { width:calc(100vw - 12px); max-width:calc(100vw - 12px); max-height:calc(100vh - 16px); max-height:calc(100dvh - 16px); overscroll-behavior:contain; }
+ .group-composer-body { grid-template-columns:minmax(0,1fr); grid-template-rows:auto auto auto; grid-template-areas:"sources" "stage" "search"; }
+ .group-composer-stage { position:static; }
+ .group-composer .btn,.group-crop .btn { min-height:44px; white-space:normal; overflow-wrap:anywhere; }
+ .group-composer input[type=text],.group-composer input:not([type]) { font-size:16px; }
+ .group-composer-footer { margin-bottom:0; }
+ .group-composer-footer .btn { flex:1 1 auto; }
+}
+@media (pointer:fine) and (min-width:761px) {
+ .group-composer-move-actions { display:none; }
+}

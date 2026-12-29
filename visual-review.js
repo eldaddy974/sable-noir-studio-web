@@ -17,9 +17,13 @@ function open(blob,options={}){
   minus.setAttribute('aria-label','Réduire le zoom');plus.setAttribute('aria-label','Augmenter le zoom');
   controls.append(minus,zoom,plus,fit,native);
   const engine=button(''),engineRow=node('div','','visual-review-controls');
-  function engineLabel(){if(root.SableAiCutout)engine.textContent=root.SableAiCutout.enabled()?'Utiliser le détourage classique':'Activer le détourage IA';}
+  function engineLabel(){if(root.SableAiCutout){engine.className=root.SableAiCutout.enabled()?'btn secondary':'btn primary';engine.textContent=root.SableAiCutout.enabled()?'Utiliser le détourage classique':'Activer le détourage IA';}}
   engineLabel();
-  engineRow.append(engine,node('small','Environ 188 Mo au premier usage. Les photos restent dans le navigateur.','helper'));
+  engineRow.append(engine);
+  if(root.SableAiCutout?.modeControl)engineRow.append(root.SableAiCutout.modeControl(()=>{
+   if(root.SableAiCutout.enabled()&&!tracing){point=null;polygon=null;process();}
+  }));
+  engineRow.append(node('small','Les photos restent dans le navigateur.','helper'));
   const tabs=node('div','','visual-review-controls'),before=button('Original'),after=button('Détouré'),sampleButton=button('Choisir le fond');
   const trace=button('Tracer le contour'),undo=button('Retirer le dernier point'),complete=button('Terminer le contour');
  undo.hidden=complete.hidden=true;tabs.append(before,after,sampleButton,trace,undo,complete);
@@ -135,4 +139,5 @@ function open(blob,options={}){
 }
 root.SableVisualReview={open};
 })(globalThis);
+
 

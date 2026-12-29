@@ -14,3 +14,13 @@ Project: https://github.com/microsoft/onnxruntime
 License: MIT, see onnxruntime-LICENSE.txt.
 The runtime and model are downloaded only after the user enables AI cutout.
 Their SHA-256 digests are checked before execution. Images are processed locally.
+
+U²-Net small (u2netp)
+Authors: Xuebin Qin and collaborators
+Project: https://github.com/xuebinqin/U-2-Net
+License: Apache License 2.0, see ai-isnet-LICENSE.txt.
+ONNX distribution: https://github.com/danielgatis/rembg/releases/tag/v0.0.0
+Browser mirror: https://huggingface.co/edgetools/u2netp
+Pinned revision: 25dee37ab19c5b6ad64ba6578eba63f1ae07720c
+SHA-256: 309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8
+The mirror was checked against the upstream ONNX release.
