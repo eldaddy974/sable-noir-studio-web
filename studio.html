@@ -4,30 +4,31 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sable Noir Studio</title>
-  <link rel="stylesheet" href="styles.css?v=1.0.54">
-  <link rel="stylesheet" href="visual-group.css?v=1.0.54">
-  <link rel="stylesheet" href="ad-motion.css?v=1.0.54">
-  <link rel="stylesheet" href="ad-controls.css?v=1.0.54">
-  <script defer src="label-pdf.js?v=1.0.54"></script>
-  <script defer src="ad-render.js?v=1.0.54"></script>
-  <script defer src="ad-controls.js?v=1.0.54"></script>
-  <script defer src="print-render.js?v=1.0.54"></script>
-  <script defer src="preview-screen.js?v=1.0.54"></script>
-  <script defer src="app.js?v=1.0.54"></script>
-  <script defer src="campaign-edit.js?v=1.0.54"></script>
-  <script defer src="ad-editor.js?v=1.0.54"></script>
-  <script defer src="print-studio.js?v=1.0.54"></script>
-  <script defer src="packshot.js?v=1.0.54"></script>
-  <script defer src="ppt-legacy.js?v=1.0.54"></script>
-  <script defer src="visual-group.js?v=1.0.54"></script>
-  <script defer src="visual-review.js?v=1.0.54"></script>
-  <script defer src="visual-compare.js?v=1.0.54"></script>
-  <script defer src="visual-search.js?v=1.0.54"></script>
-  <script defer src="product-finder.js?v=1.0.54"></script>
-  <link rel="stylesheet" href="pptx-quality.css?v=1.0.54">
-  <script defer src="pptx-quality.js?v=1.0.54"></script>
-  <script defer src="pptx-draft.js?v=1.0.54"></script>
-  <script defer src="ote-batch.js?v=1.0.54"></script>
+  <link rel="stylesheet" href="styles.css?v=1.0.55">
+  <link rel="stylesheet" href="visual-group.css?v=1.0.55">
+  <link rel="stylesheet" href="ad-motion.css?v=1.0.55">
+  <link rel="stylesheet" href="ad-controls.css?v=1.0.55">
+  <script defer src="label-pdf.js?v=1.0.55"></script>
+  <script defer src="ad-render.js?v=1.0.55"></script>
+  <script defer src="ad-controls.js?v=1.0.55"></script>
+  <script defer src="print-render.js?v=1.0.55"></script>
+  <script defer src="preview-screen.js?v=1.0.55"></script>
+  <script defer src="campaign-reorder.js?v=1.0.55"></script>
+  <script defer src="app.js?v=1.0.55"></script>
+  <script defer src="campaign-edit.js?v=1.0.55"></script>
+  <script defer src="ad-editor.js?v=1.0.55"></script>
+  <script defer src="print-studio.js?v=1.0.55"></script>
+  <script defer src="packshot.js?v=1.0.55"></script>
+  <script defer src="ppt-legacy.js?v=1.0.55"></script>
+  <script defer src="visual-group.js?v=1.0.55"></script>
+  <script defer src="visual-review.js?v=1.0.55"></script>
+  <script defer src="visual-compare.js?v=1.0.55"></script>
+  <script defer src="visual-search.js?v=1.0.55"></script>
+  <script defer src="product-finder.js?v=1.0.55"></script>
+  <link rel="stylesheet" href="pptx-quality.css?v=1.0.55">
+  <script defer src="pptx-quality.js?v=1.0.55"></script>
+  <script defer src="pptx-draft.js?v=1.0.55"></script>
+  <script defer src="ote-batch.js?v=1.0.55"></script>
 <style id="print-page-style"></style>
 
 </head>
@@ -52,7 +53,7 @@
     </div>
   </aside>
   <main>
-    <header class="topbar"><div id="breadcrumb">Création <span>/</span> Étiquettes jaunes</div><div class="topbar-actions"><small class="helper" aria-label="Version du Studio">v1.0.54</small><div class="status" id="app-status" role="status">Prêt</div><button class="btn secondary server-nav" id="refresh-state" type="button" aria-label="Actualiser les campagnes et les médias">Actualiser</button></div></header>
+    <header class="topbar"><div id="breadcrumb">Création <span>/</span> Étiquettes jaunes</div><div class="topbar-actions"><small class="helper" aria-label="Version du Studio">v1.0.55</small><div class="status" id="app-status" role="status">Prêt</div><button class="btn secondary server-nav" id="refresh-state" type="button" aria-label="Actualiser les campagnes et les médias">Actualiser</button></div></header>
     <div class="main-content">
       <section id="view-labels" class="view">
         <div class="page-head"><div><h1>Étiquettes jaunes</h1><p>Préparez vos prix, puis imprimez une planche de six étiquettes.</p></div><div class="page-actions"><button class="btn secondary" id="clear-labels">Nouvelle planche</button><button class="btn secondary" id="print-labels">Imprimer</button><button class="btn primary" id="download-pdf">Télécharger le PDF</button></div></div>
@@ -231,7 +232,7 @@
         <div class="page-head"><div><h1>Campagnes</h1><p>Prévisualisez le brouillon avant de le publier vers le lecteur.</p></div><div class="page-actions"><button class="btn secondary" id="new-ad-from-campaigns">Créer une publicité</button><button type="button" class="btn secondary server-nav" id="campaign-ote-import-shortcut">Importer PowerPoint Oté</button><a class="btn secondary" id="campaign-preview" href="player.html?preview=1" target="_blank" rel="noopener">Aperçu animé du brouillon</a><button class="btn primary" id="publish">Publier la playlist</button></div></div>
         <div class="publish-summary" id="publish-summary"></div>
         <div class="campaign-layout">
-          <section class="panel"><div class="panel-head"><div><h2>Playlist</h2><p>Les contenus actifs sont lus dans cet ordre.</p></div><span class="count-pill" id="campaign-count">0 contenu</span></div><div id="campaign-list"></div></section>
+          <section class="panel"><div class="panel-head"><div><h2>Playlist</h2><p>Les contenus actifs sont lus dans cet ordre. Sur mobile, maintenez une ligne puis faites-la glisser pour la déplacer. Sur ordinateur, faites glisser la ligne ou utilisez les flèches.</p></div><span class="count-pill" id="campaign-count">0 contenu</span></div><div id="campaign-list"></div></section>
           <section class="panel campaign-editor"><div class="panel-head"><div><h2>Ajouter un contenu</h2><p>Une image, une vidéo ou un message.</p></div></div>
             <div class="segment"><button class="selected" data-kind="media">Image / vidéo</button><button data-kind="message">Message</button></div>
             <form id="campaign-form">

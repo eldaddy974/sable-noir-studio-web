@@ -313,3 +313,11 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 /* Playlist previews use the full viewport, leaving room below the slide for navigation. */
 .preview-screen-playlist .preview-screen-stage{width:100%;height:100%}
+
+/* Playlist reordering */
+.campaign-drag-handle{flex:none;color:#52675b;cursor:grab;font-size:23px;line-height:1;padding:8px 4px;touch-action:none}
+.campaign-row,.campaign-drag-handle{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.campaign-dragging{opacity:.55;background:#e8f1eb}
+.campaign-reordering .campaign-row{cursor:grabbing}
+.campaign-drop-before{box-shadow:inset 0 3px #187557}
+.campaign-drop-after{box-shadow:inset 0 -3px #187557}
