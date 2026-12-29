@@ -110,7 +110,7 @@ function mount(host,session,slide,paths){
 function mountBatch(host,session,plan){
  const rows=plan.filter(row=>row.imagePaths?.length);
  if(!rows.length){host.replaceChildren();return {destroy(){}};}
- const details=node('details','pptx-quality-batch'),summary=node('summary','','Comparer les visuels avant import');
+ const details=node('details','pptx-quality-batch'),summary=node('summary','','Comparer les visuels et rechercher sur Google Lens');
  const label=node('label','','Diapositive à vérifier'),select=node('select'),body=node('div');
  select.setAttribute('aria-label','Diapositive à vérifier');
  for(const row of rows){const o=node('option','','Diapositive '+row.number);o.value=String(row.number);select.append(o);}
@@ -126,3 +126,4 @@ function mountBatch(host,session,plan){
 }
 root.SablePptxQuality={createSession,mount,mountBatch,keyOf};
 })(globalThis);
+

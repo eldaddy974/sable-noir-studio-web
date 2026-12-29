@@ -4,28 +4,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sable Noir Studio</title>
-  <link rel="stylesheet" href="styles.css?v=1.0.39">
-  <link rel="stylesheet" href="visual-group.css?v=1.0.39">
-  <link rel="stylesheet" href="ad-motion.css?v=1.0.39">
-  <link rel="stylesheet" href="ad-controls.css?v=1.0.39">
-  <script defer src="label-pdf.js?v=1.0.39"></script>
-  <script defer src="ad-render.js?v=1.0.39"></script>
-  <script defer src="ad-controls.js?v=1.0.39"></script>
-  <script defer src="print-render.js?v=1.0.39"></script>
-  <script defer src="app.js?v=1.0.39"></script>
-  <script defer src="ad-editor.js?v=1.0.39"></script>
-  <script defer src="print-studio.js?v=1.0.39"></script>
-  <script defer src="packshot.js?v=1.0.39"></script>
-  <script defer src="ppt-legacy.js?v=1.0.39"></script>
-  <script defer src="visual-group.js?v=1.0.39"></script>
-  <script defer src="visual-search.js?v=1.0.39"></script>
-  <script defer src="product-finder.js?v=1.0.39"></script>
-  <link rel="stylesheet" href="pptx-quality.css?v=1.0.39">
-  <script defer src="pptx-quality.js?v=1.0.39"></script>
-  <script defer src="pptx-draft.js?v=1.0.39"></script>
-  <script defer src="ote-batch.js?v=1.0.39"></script>
+  <link rel="stylesheet" href="styles.css?v=1.0.40">
+  <link rel="stylesheet" href="visual-group.css?v=1.0.40">
+  <link rel="stylesheet" href="ad-motion.css?v=1.0.40">
+  <link rel="stylesheet" href="ad-controls.css?v=1.0.40">
+  <script defer src="label-pdf.js?v=1.0.40"></script>
+  <script defer src="ad-render.js?v=1.0.40"></script>
+  <script defer src="ad-controls.js?v=1.0.40"></script>
+  <script defer src="print-render.js?v=1.0.40"></script>
+  <script defer src="app.js?v=1.0.40"></script>
+  <script defer src="ad-editor.js?v=1.0.40"></script>
+  <script defer src="print-studio.js?v=1.0.40"></script>
+  <script defer src="packshot.js?v=1.0.40"></script>
+  <script defer src="ppt-legacy.js?v=1.0.40"></script>
+  <script defer src="visual-group.js?v=1.0.40"></script>
+  <script defer src="visual-search.js?v=1.0.40"></script>
+  <script defer src="product-finder.js?v=1.0.40"></script>
+  <link rel="stylesheet" href="pptx-quality.css?v=1.0.40">
+  <script defer src="pptx-quality.js?v=1.0.40"></script>
+  <script defer src="pptx-draft.js?v=1.0.40"></script>
+  <script defer src="ote-batch.js?v=1.0.40"></script>
 <style id="print-page-style"></style>
-<script defer src="quality-viewer.js?v=1.0.39"></script>
+<script defer src="quality-viewer.js?v=1.0.40"></script>
 </head>
 <body>
   <aside class="sidebar">
@@ -48,7 +48,7 @@
     </div>
   </aside>
   <main>
-    <header class="topbar"><div id="breadcrumb">Création <span>/</span> Étiquettes jaunes</div><div class="topbar-actions"><div class="status" id="app-status" role="status">Prêt</div><button class="btn secondary server-nav" id="refresh-state" type="button" aria-label="Actualiser les campagnes et les médias">Actualiser</button></div></header>
+    <header class="topbar"><div id="breadcrumb">Création <span>/</span> Étiquettes jaunes</div><div class="topbar-actions"><small class="helper" aria-label="Version du Studio">v1.0.40</small><div class="status" id="app-status" role="status">Prêt</div><button class="btn secondary server-nav" id="refresh-state" type="button" aria-label="Actualiser les campagnes et les médias">Actualiser</button></div></header>
     <div class="main-content">
       <section id="view-labels" class="view">
         <div class="page-head"><div><h1>Étiquettes jaunes</h1><p>Préparez vos prix, puis imprimez une planche de six étiquettes.</p></div><div class="page-actions"><button class="btn secondary" id="clear-labels">Nouvelle planche</button><button class="btn secondary" id="print-labels">Imprimer</button><button class="btn primary" id="download-pdf">Télécharger le PDF</button></div></div>
@@ -168,6 +168,7 @@
                 </details>
                 <div class="image-input-row"><label class="btn secondary" for="ad-image-upload">Importer sans détourage</label><input hidden type="file" id="ad-image-upload" accept="image/*,.jfif,.avif,.bmp,.svg,.tif,.tiff,.heic,.heif,.ico"><button type="button" id="ad-image-clear" class="text-btn">Retirer</button></div><small id="ad-image-name" class="helper"></small>
                 <button type="button" class="btn secondary" id="ad-enhance-existing">Améliorer la qualité du visuel</button>
+                <button type="button" class="btn primary" id="ad-search-source" disabled>Retrouver le visuel sur Google Lens</button>
                 <small class="helper" id="ad-enhance-hint" role="status"></small>
                 </div><div class="creation-save-actions server-nav"><button type="button" id="ad-save-creation" class="btn primary">Enregistrer la création</button><button type="button" class="btn secondary" id="ad-add-mixed">Ajouter à la planche mixte</button></div>
               </form>
@@ -273,6 +274,7 @@
 <button type="button" class="btn secondary" id="quality-zoom-in" aria-label="Augmenter le zoom">+</button>
 <button type="button" class="btn secondary" id="quality-fit">Ajuster à l’écran</button>
 <button type="button" class="btn secondary" id="quality-native">Taille réelle</button>
+<button type="button" class="btn primary" id="quality-find-source">Retrouver la source sur Google Lens</button>
 <button type="button" class="btn primary" id="quality-view-close">Fermer</button>
 </div>
 <div id="quality-viewport" tabindex="0" aria-label="Image agrandie, zone défilante" style="flex:1;min-height:0;overflow:auto;background:#e4e9e5;overscroll-behavior:contain">
@@ -285,3 +287,4 @@
 </dialog>
 </body>
 </html>
+

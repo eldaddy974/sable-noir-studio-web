@@ -51,8 +51,9 @@ async function toggleQuality(w){
 function setupQuality(w){
  resetQuality(w);w.enhance.onclick=()=>toggleQuality(w);
  if(!globalThis.SableVisualSearch||!w.preview)return;
- const host=document.createElement('div');w.preview.append(host);
- w.visualSearch=SableVisualSearch.mount(host,()=>previewSource(w).base,source=>{
+ const host=document.createElement('div'),tools=w.enhance.closest('.visual-quality-tools');
+ if(tools&&tools.parentElement)tools.before(host);else w.preview.prepend(host);
+ w.visualSearch=SableVisualSearch.mount(host,()=>w.original,source=>{
   const {base}=previewSource(w);if(!base)return;
   w.generation++;w.qualityBusy=false;w.quality={base,source,result:{blob:source.blob,width:source.width,height:source.height}};w.qualityActive=true;
   w.recut.disabled=w.sample.disabled=false;
@@ -604,3 +605,4 @@ function setupGoogleGallery(){
 }
 globalThis.ProductFinder={sync};if(!standalone){setup('label');setup('ad');setupIllustration();setupGoogleGallery();}
 })();
+

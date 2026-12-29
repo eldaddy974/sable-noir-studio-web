@@ -95,6 +95,7 @@ let qualityResult=null,qualityTarget=null,qualityUrls=[],qualityRun=0,qualitySea
 function qualityAvailability(){
  const button=$('ad-enhance-existing'),hint=$('ad-enhance-hint');if(!button)return;
  const available=!!imageSource();button.disabled=!available;
+ const search=$('ad-search-source');if(search)search.disabled=!available;
  hint.textContent=available?'Comparer et améliorer le visuel déjà associé.':'Associez une image pour activer l’amélioration.';
 }
 function clearQuality(){
@@ -103,7 +104,7 @@ function clearQuality(){
  for(const url of qualityUrls)URL.revokeObjectURL(url);qualityUrls=[];
  $('ad-quality-before').removeAttribute('src');$('ad-quality-after').removeAttribute('src');
 }
-async function openQuality(){
+async function openQuality(focusSearch=false){
  const source=imageSource();if(!source)return;
  const target=draft;clearQuality();qualityTarget=target;const run=qualityRun;
  $('ad-quality-apply').disabled=true;$('ad-quality-status').textContent='Préparation du comparatif…';
@@ -122,6 +123,7 @@ async function openQuality(){
    $('ad-quality-status').textContent='Source retrouvée · '+source.width+' × '+source.height+' px. Vérifiez le produit et les droits.';
    $('ad-quality-apply').disabled=false;
   });
+  if(focusSearch){const searchButton=$('ad-quality-search')?.querySelector('button');searchButton?.focus();searchButton?.scrollIntoView({block:'nearest'});}
   $('ad-quality-status').textContent='Recherchez une source ou choisissez un agrandissement local.';
   $('ad-quality-local').disabled=false;
   $('ad-quality-local').onclick=async()=>{
@@ -137,7 +139,8 @@ async function openQuality(){
  }catch(e){if(run===qualityRun&&!qualityResult?.source)$('ad-quality-status').textContent='Agrandissement local indisponible. Vous pouvez rechercher une source Google.';}
 }
 if($('ad-enhance-existing')){
- $('ad-enhance-existing').onclick=openQuality;
+ $('ad-enhance-existing').onclick=()=>openQuality();
+ if($('ad-search-source'))$('ad-search-source').onclick=()=>openQuality(true);
  $('ad-quality-cancel').onclick=()=>$('ad-quality-dialog').close();
  $('ad-quality-dialog').addEventListener('close',clearQuality);
  $('ad-quality-apply').onclick=async()=>{
@@ -216,3 +219,4 @@ if(globalThis.SableAdControls?.mountColorTools){
 globalThis.AdEditor={onShow,refreshMedia,edit,reset,openIndividual,beginIndividual,editCreation,asCreation,markSaved,productContext:()=>draft,applyProduct,applyGroup,applyImported,removeProductImage};
 renderForm();
 })();
+

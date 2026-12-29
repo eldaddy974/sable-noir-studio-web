@@ -54,7 +54,7 @@ function mount(host,getBlob,onSelect){
  let alive=true,busy=false,generation=0;
  const panel=element('section','','visual-search'),title=element('h3','Retrouver le visuel source');
  const note=element('p','Google Lens recherche des images identiques ou proches. Le visuel sélectionné est envoyé à SerpApi et Google pour cette recherche, dans la limite du quota disponible. Vérifiez le produit et les droits avant de choisir une source.','helper');
- const start=element('button','Envoyer ce visuel à Google Lens','btn secondary wide');start.type='button';
+ const start=element('button','Envoyer ce visuel à Google Lens','btn primary wide');start.type='button';
  const status=element('p','','helper');status.setAttribute('role','status');
  const list=element('div','','visual-search-results');
  const manual=element('label','Importer un fichier source depuis l’appareil','btn secondary');
@@ -101,3 +101,4 @@ function mount(host,getBlob,onSelect){
 }
 root.SableVisualSearch={mount,inspect};
 })(globalThis);
+
