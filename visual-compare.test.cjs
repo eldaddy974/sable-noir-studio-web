@@ -58,7 +58,29 @@ test('un aperçu inaccessible au téléchargement ne devient pas un PNG sélecti
   await byText('Envoyer ce visuel à Google Lens').onclick();await byText('Choisir ce visuel').onclick();
   assert.equal(selected.length,0);assert.equal(env.reviews,0);
   assert.equal(walk(host).filter(n=>n.textContent==='Détourer et ajouter une ombre')[1].disabled,true);
-  assert.ok(byText('Aperçu seulement. Importez le fichier source pour le détourer.'));
+  assert.ok(byText('Fichier source inaccessible. Ouvrez la source et importez son image.'));
+  view.destroy();
+ }finally{env.cleanup();}
+});
+test('une miniature Lens ne sert jamais de fichier source et la taille reçue remplace la taille annoncée',async()=>{
+ const env=setup(),host=new Element('div'),requests=[];
+ try{
+  globalThis.fetch=async url=>{
+   requests.push(url);
+   if(url==='/api/google-lens')return {ok:true,json:async()=>({candidates:[{
+    title:'Produit',originalURL:'https://encrypted-tbn0.gstatic.com/images?q=tbn:abc',
+    thumbnailURL:'https://encrypted-tbn0.gstatic.com/images?q=tbn:abc',token:'abc',width:2000,height:2000
+   }]})};
+   return {ok:true,blob:async()=>new Blob(['source'],{type:'image/png'})};
+  };
+  const input=new Blob(['unique input'],{type:'image/png'});
+  const view=SableVisualSearch.mount(host,()=>input,()=>{});await tick();
+  const byText=t=>walk(host).find(n=>n.textContent===t);
+  await byText('Envoyer ce visuel à Google Lens').onclick();
+  await byText('Choisir ce visuel').onclick();
+  assert.ok(requests.some(x=>x.startsWith('/api/google-lens-image?')));
+  assert.ok(byText('1000 × 800 px · '+new Intl.NumberFormat('fr-FR').format(800000)+' pixels · mesurés'));
+  assert.ok(walk(host).some(n=>n.textContent?.includes('La définition est inférieure à celle annoncée')));
   view.destroy();
  }finally{env.cleanup();}
 });

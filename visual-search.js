@@ -5,6 +5,13 @@ const request=(path,init)=>root.StudioCloud?root.StudioCloud.request(path,init):
 const lensCache=new WeakMap();
 function element(tag,text,cls){const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;}
 function httpsURL(raw){try{const u=new URL(String(raw||''));return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}}
+function sourceImageURL(c){
+ const url=httpsURL(c.originalURL);if(!url||url===httpsURL(c.thumbnailURL))return '';
+ const host=new URL(url).hostname.toLowerCase();
+ // Lens and SerpApi thumbnails are previews and cannot establish source quality.
+ if(/(^|\.)(?:gstatic\.com|googleusercontent\.com|serpapi\.com)$/.test(host)||/(^|\.)google\.[a-z.]+$/.test(host))return '';
+ return url;
+}
 function pixelCount(c){
  const w=Number(c?.width),h=Number(c?.height);
  return Number.isInteger(w)&&Number.isInteger(h)&&w>0&&h>0&&w<=20000&&h<=20000?w*h:0;
@@ -25,7 +32,7 @@ function dimensionLabel(c){
 // Measure only results without dimensions. A normal image load can read natural
 // dimensions without granting canvas access. The signed proxy is the fallback.
 async function measureDimensions(c,isCurrent){
- const url=httpsURL(c.originalURL);
+ const url=sourceImageURL(c);
  if(url){
   try{
    const im=await new Promise((ok,no)=>{
@@ -85,7 +92,9 @@ async function inspect(blob,options={}){
  return {blob,width,height};
 }
 async function originalFor(c){
- try{return await directImage(c.originalURL);}catch{}
+ const url=sourceImageURL(c);
+ if(url){try{return await directImage(url);}catch{}}
+ if(!c.token)throw Error('Fichier source inaccessible. Ouvrez la source et importez son image.');
  const r=await request('/api/google-lens-image?'+new URLSearchParams({token:c.token}));
  if(!r.ok){let data;try{data=await r.json();}catch{}throw Error(data?.error||'Source inaccessible. Ouvrez le site source et importez son fichier.');}
  return r.blob();
@@ -124,7 +133,7 @@ function mount(host,getBlob,onSelect,options={}){
    const source=await inspect(blob,{minDimension:1});if(!alive||current!==generation)return;
    if(!compare)throw Error('Comparatif indisponible. Actualisez le Studio.');
    compare.setCandidate({...source,...meta});status.textContent='Visuel affiché dans le comparatif · '+source.width+' × '+source.height+' px.';
-   compare.show();return true;
+   compare.show();return source;
   }catch(e){if(alive&&current===generation)status.textContent=e.message;}finally{if(alive&&current===generation)setBusy(false);}
  }
  function reorder(){
@@ -164,11 +173,18 @@ function mount(host,getBlob,onSelect,options={}){
    const use=element('button','Choisir ce visuel','btn secondary');use.type='button';use.setAttribute('aria-pressed','false');
    use.onclick=async()=>{if(busy)return;const current=generation;setBusy(true);status.textContent='Récupération du fichier source pour le comparatif…';
     compare?.clearCandidate();
-    const previewURL=httpsURL(c.originalURL)||thumb;
-    if(previewURL){compare?.setCandidate({title:c.title,sourcePage:source,previewURL,thumbnailURL:thumb});compare?.show();}
+    compare?.loading(c.title);
     for(const b of list.querySelectorAll('[data-choose-visual]'))b.setAttribute('aria-pressed',String(b===use));
-    try{const blob=await originalFor(c);if(!alive||current!==generation)return;await select(blob,{title:c.title,sourcePage:source});}
-    catch(e){if(alive&&current===generation){compare?.unavailable();status.textContent=e.message+' L’aperçu reste visible. Importez le fichier source pour le détourer.';}}
+    try{
+     const blob=await originalFor(c);if(!alive||current!==generation)return;
+     const announced={width:c.width,height:c.height};
+     const measured=await select(blob,{title:c.title,sourcePage:source});if(!measured||!alive||current!==generation)return;
+     Object.assign(c,{width:measured.width,height:measured.height,dimensionSource:'measured'});
+     dimensions.textContent=dimensionLabel(c);
+     if(pixelCount(announced)&&pixelCount(measured)<pixelCount(announced)*.8){
+      status.textContent='Fichier reçu · '+measured.width+' × '+measured.height+' px. La définition est inférieure à celle annoncée par Lens. Vérifiez le visuel avant de le choisir.';
+     }
+    }catch(e){if(alive&&current===generation){compare?.unavailable();status.textContent=e.message+' Aucun aperçu ne sera utilisé comme fichier source.';}}
     finally{if(alive&&current===generation)setBusy(false);}
    };use.setAttribute('data-choose-visual','');if(thumbButton)thumbButton.onclick=()=>use.onclick();card.append(use);cards.push({c,card,dimensions});
   }

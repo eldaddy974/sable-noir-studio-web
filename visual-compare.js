@@ -123,7 +123,11 @@ function mount(host,getOriginal,onUse,options={}){
   after.caption.textContent='Résultat Google Lens';status.textContent='';}
  function destroy(){alive=false;load++;revoke('original');revoke('candidate');section.remove();}
  refresh();
- return {refresh,setCandidate,clearCandidate,reset,destroy,unavailable(){status.textContent='Aperçu seulement. Importez le fichier source pour le détourer.';},show(){section.scrollIntoView({block:'nearest',behavior:'smooth'});}};
+ return {refresh,setCandidate,clearCandidate,reset,destroy,
+  loading(title){clearCandidate();after.caption.textContent=title||'Résultat Google Lens';after.placeholder.textContent='Chargement du fichier source…';status.textContent='La miniature ne sera pas utilisée pour le détourage.';section.scrollIntoView({block:'nearest',behavior:'smooth'});},
+  unavailable(){clearCandidate();after.placeholder.textContent='Fichier source inaccessible. Ouvrez la source et importez son image.';status.textContent='Aucun fichier source chargé.';},
+  show(){section.scrollIntoView({block:'nearest',behavior:'smooth'});}
+ };
 }
 root.SableVisualCompare={mount,zoom,zoomPair};
 })(globalThis);
