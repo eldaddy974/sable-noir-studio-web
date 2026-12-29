@@ -2,9 +2,9 @@
  * Fullscreen API. The caller supplies the slide renderer. */
 (function(){
 'use strict';
-function open(render,onClose=()=>{}){
+function open(render,onClose=()=>{},options={}){
  const doc=document,previous=doc.activeElement,overlay=doc.createElement('div');
- overlay.className='preview-screen';
+ overlay.className='preview-screen'+(options.playlist?' preview-screen-playlist':'');
  overlay.setAttribute('role','dialog');
  overlay.setAttribute('aria-modal','true');
  overlay.setAttribute('aria-label','Aperçu animé en plein écran');
@@ -14,13 +14,14 @@ function open(render,onClose=()=>{}){
  overlay.append(stage,exit);
  const siblings=Array.from(doc.body.children).map(el=>[el,el.inert]);
  const overflow=doc.body.style.overflow;
- let closed=false,nativeEntered=false;
+ let closed=false,nativeEntered=false,frameDoc=null;
  const fullscreenElement=()=>doc.fullscreenElement||doc.webkitFullscreenElement;
  const update=(...args)=>{if(!closed)render(stage,...args);};
  function close(){
   if(closed)return;
   closed=true;
   doc.removeEventListener('keydown',onKey,true);
+  frameDoc?.removeEventListener?.('keydown',onKey,true);
   doc.removeEventListener('fullscreenchange',onFullscreen);
   doc.removeEventListener('webkitfullscreenchange',onFullscreen);
   if(fullscreenElement()===overlay){
@@ -33,8 +34,17 @@ function open(render,onClose=()=>{}){
   onClose();
  }
  function onKey(e){
-  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();}
-  else if(e.key==='Tab'){e.preventDefault();exit.focus();}
+  if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close();return;}
+  if(options.playlist&&frameDoc&&['ArrowLeft','ArrowRight'].includes(e.key)){
+   const button=frameDoc.getElementById('preview-'+(e.key==='ArrowLeft'?'previous':'next'));
+   if(button&&!button.disabled){e.preventDefault();e.stopPropagation();button.click();}return;
+  }
+  if(e.key==='Tab'){
+   e.preventDefault();
+   const controls=options.playlist&&frameDoc?[exit,...['preview-previous','preview-next','preview-pause'].map(id=>frameDoc.getElementById(id)).filter(b=>b&&!b.disabled)]:[exit];
+   const active=frameDoc?.activeElement,at=controls.indexOf(active)>=0?controls.indexOf(active):controls.indexOf(doc.activeElement);
+   controls[(at+(e.shiftKey?-1:1)+controls.length)%controls.length].focus();
+  }
  }
  function onFullscreen(){
   if(fullscreenElement()===overlay)nativeEntered=true;
@@ -44,7 +54,7 @@ function open(render,onClose=()=>{}){
  // document do not bubble to the Studio document.
  function onFrameLoad(e){
   if(e.target.tagName!=='IFRAME')return;
-  try{e.target.contentDocument?.addEventListener('keydown',onKey,true);}catch{}
+  try{frameDoc?.removeEventListener?.('keydown',onKey,true);frameDoc=e.target.contentDocument;frameDoc?.addEventListener('keydown',onKey,true);}catch{frameDoc=null;}
  }
  for(const [el] of siblings)el.inert=true;
  doc.body.style.overflow='hidden';doc.body.append(overlay);

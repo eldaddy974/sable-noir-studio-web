@@ -310,3 +310,6 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 .preview-screen-exit:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .quantity-choice{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,.55fr);gap:8px;align-items:center}
 .quantity-choice input,.quantity-choice select{width:100%;min-width:0}
+
+/* Playlist previews use the full viewport, leaving room below the slide for navigation. */
+.preview-screen-playlist .preview-screen-stage{width:100%;height:100%}

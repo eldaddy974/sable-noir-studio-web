@@ -183,8 +183,8 @@ $('campaign-preview')?.addEventListener('click',e=>{
  e.preventDefault();
  globalThis.SablePreviewScreen.open(host=>{
   const frame=document.createElement('iframe');frame.title='Aperçu animé du brouillon';
-  frame.src='player.html?preview=1&embedded=1';host.replaceChildren(frame);
- });
+  frame.src='player.html?preview=1&embedded=1&v=1.0.53';host.replaceChildren(frame);
+ },()=>{},{playlist:true});
 });
 $('campaign-cancel').onclick=resetCampaign;
 $('goto-media').onclick=()=>show('media');

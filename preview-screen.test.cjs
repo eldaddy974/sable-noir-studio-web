@@ -51,3 +51,17 @@ test('Échap dans le lecteur intégré ferme l’aperçu',()=>{
  frameDoc.keydown({key:'Escape',preventDefault(){},stopPropagation(){}});
  assert.equal(doc.body.children.length,1);
 });
+
+test('les flèches pilotent la playlist intégrée et Tab parcourt ses commandes',()=>{
+ const {doc,screen}=fixture();let moves=[];
+ const controls=Object.fromEntries(['preview-previous','preview-next','preview-pause'].map(id=>[id,{disabled:false,click(){moves.push(id);},focus(){frameDoc.activeElement=this;}}]));
+ const frameDoc={getElementById:id=>controls[id],addEventListener(type,fn){this[type]=fn;},removeEventListener(type){delete this[type];}};
+ const handle=screen.open(()=>{},()=>{},{playlist:true}),overlay=doc.body.children[1];
+ overlay.emit('load',{target:{tagName:'IFRAME',contentDocument:frameDoc}});
+ const key=(key,shiftKey=false)=>({key,shiftKey,preventDefault(){},stopPropagation(){}});
+ doc.emit('keydown',key('ArrowLeft'));frameDoc.keydown(key('ArrowRight'));
+ assert.deepEqual(moves,['preview-previous','preview-next']);
+ doc.emit('keydown',key('Tab'));assert.equal(frameDoc.activeElement,controls['preview-previous']);
+ frameDoc.keydown(key('Tab',true));assert.equal(doc.activeElement,overlay.children[1]);
+ handle.close();assert.equal(frameDoc.keydown,undefined);
+});
