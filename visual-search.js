@@ -2,6 +2,7 @@
 (function(root){
 'use strict';
 const request=(path,init)=>root.StudioCloud?root.StudioCloud.request(path,init):fetch(path,init);
+const lensCache=new WeakMap();
 function element(tag,text,cls){const n=document.createElement(tag);if(text)n.textContent=text;if(cls)n.className=cls;return n;}
 function httpsURL(raw){try{const u=new URL(String(raw||''));return u.protocol==='https:'&&!u.username&&!u.password?u.href:'';}catch{return '';}}
 function decodeBlob(blob){return new Promise((resolve,reject)=>{
@@ -53,18 +54,26 @@ async function originalFor(c){
 function mount(host,getBlob,onSelect){
  let alive=true,busy=false,generation=0;
  const panel=element('section','','visual-search'),title=element('h3','Retrouver le visuel source');
- const note=element('p','Google Lens recherche des images identiques ou proches. Le visuel sélectionné est envoyé à SerpApi et Google pour cette recherche, dans la limite du quota disponible. Vérifiez le produit et les droits avant de choisir une source.','helper');
+ const note=element('p','Le visuel sélectionné est envoyé à SerpApi et Google. Une recherche peut utiliser deux crédits SerpApi. Vérifiez le produit et les droits avant de choisir une source.','helper');
  const start=element('button','Envoyer ce visuel à Google Lens','btn primary wide');start.type='button';
  const status=element('p','','helper');status.setAttribute('role','status');
  const list=element('div','','visual-search-results');
  const manual=element('label','Importer un fichier source depuis l’appareil','btn secondary');
  const file=element('input');file.type='file';file.accept='image/png,image/jpeg,image/webp,image/avif';file.hidden=true;manual.append(file);
- panel.append(title,note,start,status,list,manual);host.append(panel);
+ const manualLens=element('a','Ouvrir Google Lens manuellement ↗');manualLens.href='https://lens.google.com/';manualLens.target='_blank';manualLens.rel='noopener noreferrer';
+ const manualHelp=element('p','Vous pouvez aussi rechercher manuellement dans Google Lens, enregistrer le fichier source puis l’importer ici sans utiliser de crédit SerpApi.','helper');
+ panel.append(title,note,start,status,list,manualLens,manualHelp,manual);host.append(panel);
  function setBusy(v){busy=v;start.disabled=v;file.disabled=v;for(const b of list.querySelectorAll('button'))b.disabled=v;}
  async function select(blob,meta){
   const current=generation;
   setBusy(true);status.textContent='Vérification de la définition réelle…';
-  try{const source=await inspect(blob);if(!alive||current!==generation)return;onSelect({...source,...meta});status.textContent='Source sélectionnée · '+source.width+' × '+source.height+' px. Vérifiez le comparatif.';}
+  try{
+   const source=await inspect(blob);if(!alive||current!==generation)return;
+   status.textContent='Préparez le visuel dans la fenêtre de zoom.';
+   const prepared=await root.SableVisualReview.open(source.blob,{title:meta.title});
+   if(!prepared||!alive||current!==generation){if(alive&&current===generation)status.textContent='Sélection annulée.';return;}
+   onSelect({...source,...prepared,...meta});status.textContent='Visuel sélectionné · '+prepared.width+' × '+prepared.height+' px. Vérifiez le comparatif.';
+  }
   catch(e){if(alive&&current===generation)status.textContent=e.message;}finally{if(alive&&current===generation)setBusy(false);}
  }
  function render(candidates){
@@ -75,8 +84,8 @@ function mount(host,getBlob,onSelect){
    card.append(element('strong',c.title),element('small',(c.match==='exact'?'Correspondance exacte':'Visuel proche')+' · '+c.source));
    const source=httpsURL(c.sourcePage);
    if(source){const a=element('a','Ouvrir la source');a.href=source;a.target='_blank';a.rel='noopener noreferrer';card.append(a);}
-   const use=element('button','Vérifier le fichier source','btn secondary');use.type='button';
-   use.onclick=async()=>{if(busy)return;const current=generation;setBusy(true);status.textContent='Récupération du fichier source…';
+   const use=element('button','Zoomer et préparer ce visuel','btn secondary');use.type='button';
+   use.onclick=async()=>{if(busy)return;const current=generation;setBusy(true);status.textContent='Récupération du fichier source avant préparation…';
     try{const blob=await originalFor(c);if(!alive||current!==generation)return;await select(blob,{title:c.title,sourcePage:source});}
     catch(e){if(alive&&current===generation)status.textContent=e.message+' Vous pouvez importer le fichier depuis votre appareil.';}
     finally{if(alive&&current===generation)setBusy(false);}
@@ -86,11 +95,17 @@ function mount(host,getBlob,onSelect){
  start.onclick=async()=>{
   if(busy)return;const current=generation;setBusy(true);list.replaceChildren();status.textContent='Recherche Google Lens en cours…';
   try{
-   const blob=await searchJPEG(await getBlob());
-   if(!alive||current!==generation)return;
-   const r=await request('/api/google-lens',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob});
-   let data;try{data=await r.json();}catch{}
-   if(!r.ok)throw Error(data?.error||'Recherche Google Lens indisponible.');
+   const original=await getBlob();if(!alive||current!==generation)return;
+   const cached=lensCache.get(original);let data;
+   if(cached&&Date.now()-cached.time<10*60*1000){data=cached.data;}
+   else{
+    const blob=await searchJPEG(original);if(!alive||current!==generation)return;
+    const r=await request('/api/google-lens',{method:'POST',headers:{'Content-Type':'image/jpeg'},body:blob});
+    try{data=await r.json();}catch{}
+    if(!r.ok)throw Error(data?.error||'Recherche Google Lens indisponible.');
+    if(!alive||current!==generation)return;
+    if(data&&!data.partial)lensCache.set(original,{time:Date.now(),data});
+   }
    if(!alive||current!==generation)return;
    const rows=Array.isArray(data?.candidates)?data.candidates:[];
    render(rows);status.textContent=rows.length?rows.length+' résultat(s). Ouvrez la source ou vérifiez son fichier original.'+(data.partial?' Recherche partielle.':''):'Aucune correspondance trouvée. Vous pouvez importer une source depuis votre appareil.';
@@ -101,4 +116,5 @@ function mount(host,getBlob,onSelect){
 }
 root.SableVisualSearch={mount,inspect};
 })(globalThis);
+
 

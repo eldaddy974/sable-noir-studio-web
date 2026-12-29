@@ -101,7 +101,7 @@ async function normalizeImage(input){
 }
 async function processBlob(blob,options={}){
  const url=URL.createObjectURL(blob),im=new Image();im.src=url;
- try{await im.decode();const scale=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.max(1,Math.round(im.naturalWidth*scale)),h=Math.max(1,Math.round(im.naturalHeight*scale)),c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(im,0,0,w,h);const id=ctx.getImageData(0,0,w,h),result=cutoutPixels(id.data,w,h,options);
+ try{await im.decode();const limit=Math.max(1,Math.min(2400,Number(options.maxDimension)||1600)),scale=Math.min(1,limit/Math.max(im.naturalWidth,im.naturalHeight),Math.sqrt(5760000/(im.naturalWidth*im.naturalHeight))),w=Math.max(1,Math.round(im.naturalWidth*scale)),h=Math.max(1,Math.round(im.naturalHeight*scale)),c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(im,0,0,w,h);const id=ctx.getImageData(0,0,w,h),result=cutoutPixels(id.data,w,h,options);
  if(result.kind==='original')return {blob,kind:result.kind,reason:result.reason};
  id.data.set(result.data);ctx.putImageData(id,0,0);
  let left=w,right=0,top=h,bottom=0;
@@ -163,3 +163,4 @@ async function enhanceBlob(blob){
 }
 globalThis.SablePackshot={cutoutPixels,processBlob,projectedShadow,detectImageType,normalizeImage,enhanceBlob,enhancementDimensions,sharpenPixels};
 })();
+

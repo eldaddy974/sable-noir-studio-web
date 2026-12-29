@@ -57,11 +57,12 @@ function mount(host,session,slide,paths){
  const r=session.record(slide,paths),id='pptx-quality-'+(++nextId);
  let alive=true,urls=[];
  const url=blob=>{const u=URL.createObjectURL(blob);urls.push(u);return u;};
- const wrap=node('section','pptx-quality'),button=node('button','btn secondary wide','Agrandir localement');
+ const wrap=node('section','pptx-quality'),button=node('button','btn secondary wide','Agrandir localement'),prepare=node('button','btn primary wide','Zoomer, détourer et ajouter une ombre');
+ prepare.type='button';prepare.disabled=true;
  button.type='button';button.disabled=true;
  const grid=node('div','pptx-quality-grid'),before=node('img'),after=node('img'),sourceImage=node('img');
  before.alt='Visuel PowerPoint avant amélioration';after.alt='Visuel après amélioration';
- sourceImage.alt='Visuel source retrouvé';
+ sourceImage.alt='Visuel sélectionné et préparé';
  const status=node('p','helper');status.setAttribute('role','status');
  const choices=node('fieldset','pptx-quality-choices'),legend=node('legend','','Visuel à utiliser');choices.append(legend);
  const radios={};
@@ -75,7 +76,7 @@ function mount(host,session,slide,paths){
   line.append(radio,document.createTextNode(label));choices.append(line);radios[choice]=radio;
   return link;
  }
- const beforeLink=card('Original',before,'original'),afterLink=card('Amélioré',after,'enhanced'),sourceLink=card('Source retrouvée',sourceImage,'source');
+ const beforeLink=card('Original',before,'original'),afterLink=card('Amélioré',after,'enhanced'),sourceLink=card('Visuel préparé',sourceImage,'source');
  sourceLink.parentElement.hidden=true;radios.source.disabled=true;radios.source.parentElement.hidden=true;
  function showSource(){
   if(!alive||!r.source)return;
@@ -92,14 +93,24 @@ function mount(host,session,slide,paths){
   button.hidden=true;
  }
  const searchHost=node('div');
- afterLink.parentElement.hidden=true;choices.hidden=true;wrap.append(grid,choices,status,searchHost,button);host.replaceChildren(wrap);
+ afterLink.parentElement.hidden=true;choices.hidden=true;wrap.append(grid,choices,status,prepare,searchHost,button);host.replaceChildren(wrap);
  const searchView=root.SableVisualSearch?.mount(searchHost,()=>session.original(slide,paths),source=>{
   session.selectSource(slide,paths,source);showSource();
-  status.textContent='Source retrouvée · '+source.width+' × '+source.height+' px. Vérifiez le produit et choisissez la version.';
+  status.textContent='Visuel sélectionné · '+source.width+' × '+source.height+' px. Vérifiez le comparatif.';
  });
  session.original(slide,paths).then(blob=>{
-  if(!alive)return;before.src=url(blob);beforeLink.href=before.src;button.disabled=false;showResult();showSource();
+  if(!alive)return;before.src=url(blob);beforeLink.href=before.src;button.disabled=false;prepare.disabled=false;showResult();showSource();
  }).catch(e=>{if(alive)status.textContent=e.message;});
+ prepare.onclick=async()=>{
+  prepare.disabled=true;
+  try{
+   const blob=await session.original(slide,paths),prepared=await root.SableVisualReview.open(blob,{title:'PowerPoint · diapositive '+slide});
+   if(!alive||!prepared)return;
+   session.selectSource(slide,paths,{...prepared,title:'PowerPoint · diapositive '+slide,sourcePage:''});showSource();
+   status.textContent='Visuel préparé · '+prepared.width+' × '+prepared.height+' px. Vérifiez le comparatif.';
+  }catch(e){if(alive)status.textContent=e.message||'Préparation impossible.';}
+  finally{if(alive)prepare.disabled=false;}
+ };
  button.onclick=async()=>{
   button.disabled=true;status.textContent='Amélioration en cours…';
   try{await session.enhance(slide,paths);showResult();}
@@ -126,4 +137,5 @@ function mountBatch(host,session,plan){
 }
 root.SablePptxQuality={createSession,mount,mountBatch,keyOf};
 })(globalThis);
+
 

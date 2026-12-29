@@ -107,7 +107,7 @@ function clearQuality(){
 async function openQuality(focusSearch=false){
  const source=imageSource();if(!source)return;
  const target=draft;clearQuality();qualityTarget=target;const run=qualityRun;
- $('ad-quality-apply').disabled=true;$('ad-quality-status').textContent='Préparation du comparatif…';
+ $('ad-quality-apply').disabled=true;$('ad-quality-prepare').disabled=true;$('ad-quality-status').textContent='Préparation du comparatif…';
  $('ad-quality-dialog').showModal();
  try{
   const img=await resolveImage(source);if(run!==qualityRun)return;
@@ -116,13 +116,19 @@ async function openQuality(focusSearch=false){
   const original=await toBlob(canvas,'image/png');canvas.width=1;canvas.height=1;
   if(run!==qualityRun)return;
   const before=URL.createObjectURL(original);qualityUrls.push(before);$('ad-quality-before').src=before;document.querySelector('[data-quality-view="before"]')?.setAttribute('href',before);
-  qualitySearch=globalThis.SableVisualSearch?.mount($('ad-quality-search'),()=>original,source=>{
+  const showPrepared=(source,isSource)=>{
    if(run!==qualityRun||draft!==target)return;
    const after=URL.createObjectURL(source.blob);qualityUrls.push(after);$('ad-quality-after').src=after;document.querySelector('[data-quality-view="after"]')?.setAttribute('href',after);
-   qualityResult={...source,source:true,fromWidth:img.naturalWidth,fromHeight:img.naturalHeight};
-   $('ad-quality-status').textContent='Source retrouvée · '+source.width+' × '+source.height+' px. Vérifiez le produit et les droits.';
+   qualityResult={...source,source:isSource,fromWidth:img.naturalWidth,fromHeight:img.naturalHeight};
+   $('ad-quality-status').textContent='Visuel préparé · '+source.width+' × '+source.height+' px. Vérifiez le comparatif.';
    $('ad-quality-apply').disabled=false;
-  });
+  };
+  qualitySearch=globalThis.SableVisualSearch?.mount($('ad-quality-search'),()=>original,source=>showPrepared(source,true));
+  $('ad-quality-prepare').disabled=false;
+  $('ad-quality-prepare').onclick=async()=>{
+   try{const prepared=await SableVisualReview.open(original,{title:'Visuel de la diapositive'});if(prepared)showPrepared(prepared,false);}
+   catch(e){if(run===qualityRun)$('ad-quality-status').textContent=e.message;}
+  };
   if(focusSearch){const searchButton=$('ad-quality-search')?.querySelector('button');searchButton?.focus();searchButton?.scrollIntoView({block:'nearest'});}
   $('ad-quality-status').textContent='Recherchez une source ou choisissez un agrandissement local.';
   $('ad-quality-local').disabled=false;
@@ -219,4 +225,5 @@ if(globalThis.SableAdControls?.mountColorTools){
 globalThis.AdEditor={onShow,refreshMedia,edit,reset,openIndividual,beginIndividual,editCreation,asCreation,markSaved,productContext:()=>draft,applyProduct,applyGroup,applyImported,removeProductImage};
 renderForm();
 })();
+
 
