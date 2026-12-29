@@ -9,11 +9,31 @@ function key(){return draft.theme+'-'+draft.template;}
 const makeDraft=(theme,template,previous={})=>A.upgradePalette({...A.defaults(theme,template),...previous,backgroundTextColor:Object.hasOwn(previous,'backgroundTextColor')?previous.backgroundTextColor:previous.textColor??null,theme,template,fields:{...A.defaults(theme,template).fields,...(previous.fields||{})}});
 if(saved.last&&A.themes[saved.last.theme]&&A.templates[saved.last.template]){const k=saved.last.theme+'-'+saved.last.template;draft=makeDraft(saved.last.theme,saved.last.template,saved[k]);libraryId=typeof draft.libraryId==='string'?draft.libraryId:null;}
 function persist(){try{draft.libraryId=libraryId;saved[key()]=structuredClone(draft);saved.last={theme:draft.theme,template:draft.template};localStorage.setItem(draftKey,JSON.stringify(saved));}catch{}}
-function imageSource(){if(!A.templates[draft.template].image)return '';if(localImageURL)return localImageURL;return state.media.find(x=>x.id===draft.mediaId&&x.type.startsWith('image/'))?.url||'';}
+function imageSource(){
+ if(!A.templates[draft.template]?.image)return '';
+ if(localImageURL)return localImageURL;
+ // Campaigns keep the media ID. Fetch it with the current session so an
+ // expired signed thumbnail URL cannot hide the associated visual.
+ if(!standalone&&typeof draft.mediaId==='string'&&/^[a-zA-Z0-9_-]+$/.test(draft.mediaId))return 'studio-media:'+draft.mediaId;
+ return '';
+}
 function clearLocal(){if(localImageURL){URL.revokeObjectURL(localImageURL);localImageURL='';}localImageName='';}
-async function resolveImage(source){if(!source)return null;if(source===imageCacheSource){if(imageCache)return imageCache;if(imagePromise)return imagePromise;}
- imageCacheSource=source;imageCache=null;const img=new Image();img.crossOrigin='anonymous';img.src=source;
- const pending=img.decode().then(()=>{if(imageCacheSource===source)imageCache=img;return img;}).catch(err=>{if(imageCacheSource===source){imagePromise=null;imageCache=null;}throw err;});
+async function resolveImage(source){
+ if(!source)return null;if(source===imageCacheSource){if(imageCache)return imageCache;if(imagePromise)return imagePromise;}
+ imageCacheSource=source;imageCache=null;
+ const pending=(async()=>{
+  let url=source,temporary=false;
+  try{
+   if(source.startsWith('studio-media:')){
+    const id=source.slice('studio-media:'.length),r=await StudioCloud.request('/media/'+encodeURIComponent(id));
+    if(!r.ok)throw Error('Le visuel associé est inaccessible. Actualisez le Studio ou reconnectez-vous.');
+    const blob=await r.blob();if(!blob.type.startsWith('image/'))throw Error('Le média associé n’est pas une image.');
+    url=URL.createObjectURL(blob);temporary=true;
+   }
+   const img=new Image();if(!temporary)img.crossOrigin='anonymous';img.src=url;await img.decode();
+   if(imageCacheSource===source)imageCache=img;return img;
+  }finally{if(temporary)URL.revokeObjectURL(url);}
+ })().catch(err=>{if(imageCacheSource===source){imagePromise=null;imageCache=null;}throw err;});
  imagePromise=pending;return pending;
 }
 let motionEnabled=false,imageEditor=null;
@@ -96,6 +116,10 @@ function qualityAvailability(){
  const button=$('ad-enhance-existing'),hint=$('ad-enhance-hint');if(!button)return;
  const available=!!imageSource();button.disabled=!available;
  const search=$('ad-search-source');if(search)search.disabled=!available;
+ const panel=$('ad-campaign-visual'),name=$('ad-campaign-visual-name'),current=$('ad-product-compare-current');
+ if(panel)panel.hidden=!(editingId&&available);
+ if(name&&editingId&&available)name.textContent=state.media.find(m=>m.id===draft.mediaId)?.name||'Visuel déjà associé à la campagne';
+ if(current)current.disabled=!available;
  hint.textContent=available?'Rechercher, comparer et détourer le visuel associé.':'Associez une image pour activer la comparaison.';
 }
 function clearQuality(){
@@ -105,8 +129,8 @@ function clearQuality(){
 async function openQuality(focusSearch=false){
  const source=imageSource();if(!source)return;
  const target=draft;clearQuality();qualityTarget=target;const run=qualityRun;
- $('ad-quality-apply').disabled=true;$('ad-quality-local').disabled=true;$('ad-quality-status').textContent='Préparation du comparatif…';
- $('ad-quality-dialog').showModal();
+ $('ad-quality-apply').disabled=true;$('ad-quality-local').disabled=true;$('ad-quality-retry').hidden=true;$('ad-quality-status').textContent='Préparation du comparatif…';
+ if(!$('ad-quality-dialog').open)$('ad-quality-dialog').showModal();
  try{
   const img=await resolveImage(source);if(run!==qualityRun)return;
   const canvas=document.createElement('canvas');canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
@@ -119,7 +143,8 @@ async function openQuality(focusSearch=false){
    $('ad-quality-status').textContent='Visuel sélectionné · '+prepared.width+' × '+prepared.height+' px. Vous pouvez l’utiliser dans la diapositive.';
    $('ad-quality-apply').disabled=false;
   };
-  qualitySearch=globalThis.SableVisualSearch?.mount($('ad-quality-search'),()=>original,showPrepared,{
+  if(!globalThis.SableVisualSearch)throw Error('Comparatif indisponible. Actualisez le Studio.');
+  qualitySearch=globalThis.SableVisualSearch.mount($('ad-quality-search'),()=>original,showPrepared,{
    originalLabel:'Visuel actuel / PowerPoint',
    onPreview:()=>{qualitySelection++;qualityResult=null;$('ad-quality-apply').disabled=true;$('ad-quality-status').textContent='Comparez les images, puis détourer celle qui convient.';}
   });
@@ -135,11 +160,14 @@ async function openQuality(focusSearch=false){
    finally{if(run===qualityRun)$('ad-quality-local').disabled=false;}
   };
   if(focusSearch){const searchButton=$('ad-quality-search')?.querySelector('[data-lens-start]');searchButton?.focus();}
- }catch(e){if(run===qualityRun)$('ad-quality-status').textContent=e.message||'Comparatif indisponible.';}
+ }catch(e){if(run===qualityRun){$('ad-quality-status').textContent=e.message||'Comparatif indisponible.';$('ad-quality-retry').hidden=false;}}
 }
 if($('ad-enhance-existing')){
  $('ad-enhance-existing').onclick=()=>openQuality();
  if($('ad-search-source'))$('ad-search-source').onclick=()=>openQuality(true);
+ if($('ad-campaign-compare'))$('ad-campaign-compare').onclick=()=>openQuality(true);
+ if($('ad-product-compare-current'))$('ad-product-compare-current').onclick=()=>openQuality(true);
+ if($('ad-quality-retry'))$('ad-quality-retry').onclick=()=>openQuality(true);
  $('ad-quality-cancel').onclick=()=>$('ad-quality-dialog').close();
  $('ad-quality-dialog').addEventListener('close',clearQuality);
  $('ad-quality-apply').onclick=async()=>{
@@ -157,6 +185,7 @@ if($('ad-enhance-existing')){
     if(draft!==target){await load();throw Error('Le visuel a été conservé dans la médiathèque. La création a changé.');}
     clearLocal();target.mediaId=savedMedia.id;await load();
    }
+   if(result.source||result.kind==='cutout'||result.kind==='transparent')target.imageTransform=A.normalizeImageTransform();
    persist();refreshMedia();$('ad-quality-dialog').close();
    notify('Visuel amélioré. Enregistrez la modification de la campagne.');
   }catch(e){$('ad-quality-status').textContent=e.message;$('ad-quality-apply').disabled=false;}

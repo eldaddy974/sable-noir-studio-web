@@ -73,3 +73,8 @@
  .visual-compare-grid .btn { font-size:.78rem; padding:.5rem .3rem; overflow-wrap:anywhere; }
  .compare-zoom { padding:8px; }
 }
+
+.campaign-visual-tools { display:grid; gap:.45rem; margin:.75rem 0 1rem; padding:.8rem; border:1px solid #a6c4b1; border-radius:8px; background:#eef5ef; }
+.campaign-visual-tools[hidden] { display:none !important; }
+.campaign-visual-tools h3,.campaign-visual-tools p { margin:0; }
+#ad-product-compare-current { flex-basis:100%; margin-top:.4rem; }
