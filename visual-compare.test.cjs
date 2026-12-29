@@ -1,7 +1,9 @@
 const test=require('node:test');
 const assert=require('node:assert/strict');
+require('./packshot.js');
 require('./visual-compare.js');
 require('./visual-search.js');
+const png=()=>new Blob([new Uint8Array([137,80,78,71,13,10,26,10]),'pixels'],{type:'image/png'});
 const original=new Blob(['original'],{type:'image/png'}),prepared=new Blob(['prepared'],{type:'image/png'});
 class Element{
  constructor(tag){this.tag=tag;this.children=[];this.attrs={};this.events={};this.style={};this.naturalWidth=1000;this.naturalHeight=800;this.clientWidth=400;this.clientHeight=300;this.scrollWidth=400;this.scrollHeight=300;this.scrollLeft=0;this.scrollTop=0;this.classList={add(){},toggle(){}};}
@@ -26,7 +28,7 @@ const tick=()=>new Promise(r=>setImmediate(r));
 function setup(){
  globalThis.document={body:new Element('body'),activeElement:new Element('button'),createElement:t=>new Element(t),createTextNode:text=>({text})};
  globalThis.Image=class extends Element{constructor(){super('img');}async decode(){}};
- globalThis.fetch=async()=>({ok:true,json:async()=>({candidates:[{title:'Produit',source:'Catalogue',sourcePage:'https://example.com/p',originalURL:'https://example.com/image.jpg',thumbnailURL:'https://example.com/thumb.jpg',token:'abc'}]})});
+ globalThis.fetch=async url=>url==='/api/google-lens'?({ok:true,json:async()=>({candidates:[{title:'Produit',source:'Catalogue',sourcePage:'https://example.com/p',originalURL:'https://example.com/image.jpg',thumbnailURL:'https://example.com/thumb.jpg',token:'abc'}]})}):({ok:true,blob:async()=>png()});
  let reviews=0;globalThis.SableVisualReview={open:async()=>{reviews++;return {blob:prepared,width:1000,height:800,shadowAdded:true};}};
  return {get reviews(){return reviews;},cleanup(){delete globalThis.document;delete globalThis.Image;delete globalThis.fetch;delete globalThis.SableVisualReview;}};
 }
@@ -43,7 +45,8 @@ test('choisir Lens affiche côte à côte avant tout détourage et permet le zoo
   const dialog=walk(document.body).find(n=>n.tag==='dialog');assert.equal(walk(dialog).filter(n=>n.tag==='img').length,2);
   walk(dialog).find(n=>n.textContent==='Fermer').onclick();
   const buttons=walk(host).filter(n=>n.textContent==='Détourer et ajouter une ombre');
-  await buttons[1].onclick();assert.equal(env.reviews,1);assert.equal(selected[0].blob,prepared);
+  await buttons[1].onclick();assert.equal(env.reviews,1);assert.equal(selected.length,0);
+  const accept=byText('Choisir ce visuel détouré');assert.equal(accept.hidden,false);await accept.onclick();assert.equal(selected[0].blob,prepared);
   assert.equal(selected[0].sourcePage,'https://example.com/p');assert.equal(selected[0].shadowAdded,true);
   view.destroy();
  }finally{env.cleanup();}
@@ -71,7 +74,7 @@ test('une miniature Lens ne sert jamais de fichier source et la taille reçue re
     title:'Produit',originalURL:'https://encrypted-tbn0.gstatic.com/images?q=tbn:abc',
     thumbnailURL:'https://encrypted-tbn0.gstatic.com/images?q=tbn:abc',token:'abc',width:2000,height:2000
    }]})};
-   return {ok:true,blob:async()=>new Blob(['source'],{type:'image/png'})};
+   return {ok:true,blob:async()=>png()};
   };
   const input=new Blob(['unique input'],{type:'image/png'});
   const view=SableVisualSearch.mount(host,()=>input,()=>{});await tick();

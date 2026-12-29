@@ -4,8 +4,9 @@ require('./visual-review.js');
 const original=new Blob(['original'],{type:'image/png'});
 const cutout=new Blob(['cutout'],{type:'image/png'});
 class Element{
- constructor(tag){this.tag=tag;this.children=[];this.attrs={};this.events={};this.style={};this.open=false;this.clientWidth=600;this.clientHeight=350;this.naturalWidth=1000;this.naturalHeight=800;this.classList={toggle(){}};}
+ constructor(tag){this.tag=tag;this.children=[];this.attrs={};this.events={};this.style={};this.open=false;this.clientWidth=600;this.clientHeight=350;this.naturalWidth=1000;this.naturalHeight=800;this.classList={toggle(){},add(){}};}
  append(...nodes){for(const n of nodes){n.parent=this;this.children.push(n);}}
+ replaceChildren(...nodes){this.children=[];this.append(...nodes);}
  setAttribute(k,v){this.attrs[k]=v;}
  addEventListener(k,f){this.events[k]=f;}
  showModal(){this.open=true;}
@@ -20,7 +21,7 @@ class ImageMock extends Element{constructor(){super('img');}async decode(){}}
 const tick=()=>new Promise(r=>setImmediate(r));
 const walk=n=>[n,...(n.children||[]).flatMap(walk)];
 function setup(process){
- globalThis.document={body:new Element('body'),activeElement:new Element('button'),createElement:t=>new Element(t),createTextNode:text=>({text})};
+ globalThis.document={body:new Element('body'),activeElement:new Element('button'),createElement:t=>new Element(t),createElementNS:(_,t)=>new Element(t),createTextNode:text=>({text})};
  globalThis.Image=ImageMock;globalThis.SablePackshot={processBlob:process};
  return ()=>{delete globalThis.document;delete globalThis.Image;delete globalThis.SablePackshot;};
 }
@@ -48,5 +49,18 @@ test('annuler ne sélectionne aucun fichier et permet de rouvrir',async()=>{
   const next=SableVisualReview.open(original);await tick();
   walk(document.body).find(n=>n.textContent==='Utiliser l’original').onclick();
   assert.equal((await next).blob,original);
+ }finally{cleanup();}
+});
+
+test('le tracé manuel transmet les points et montre le résultat avant sélection',async()=>{
+ const calls=[],cleanup=setup(async(blob,options)=>{calls.push(options);return {blob:cutout,kind:'cutout',shadowAdded:true,reason:'PNG prêt'};});
+ try{
+  const promise=SableVisualReview.open(original,{manual:true,preview:true});await tick();
+  const byText=t=>walk(document.body).find(n=>n.textContent===t),image=walk(document.body).find(n=>n.tag==='img');
+  assert.equal(calls.length,0);
+  image.onclick({clientX:50,clientY:40});image.onclick({clientX:450,clientY:40});image.onclick({clientX:250,clientY:350});
+  byText('Terminer le contour').onclick();await tick();
+  assert.equal(calls[0].polygon.length,3);assert.equal(calls[0].shadow,true);
+  byText('Afficher le détourage dans le comparatif').onclick();assert.equal((await promise).blob,cutout);
  }finally{cleanup();}
 });

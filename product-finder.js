@@ -147,6 +147,17 @@ async function search(w,force=false,mode='code'){
  }catch(e){if(g===w.generation)message(w,e.message+' Vous pouvez rechercher sur Google Images puis importer une photo.');}
  finally{w.search.disabled=w.textSearch.disabled=w.retry.disabled=false;}
 }
+// A hand-drawn outline also works on photographs with textured backgrounds.
+async function traceVisual(w){
+ if(!w?.original)return;
+ const target=w.target,g=w.generation,original=w.original;
+ try{
+  const result=await SableVisualReview.open(original,{title:'Tracer le contour du produit',manual:true});
+  if(!result||w.target!==target||w.generation!==g||w.original!==original)return;
+  resetQuality(w);w.samplePoint=null;w.sampling=false;w.processed={...result,reason:'Contour tracé · PNG transparent'+(result.shadowAdded?' avec ombre portée':'')+'.'};
+  w.originalToggle.checked=false;(w.prefix?showPreview:showIllustrationPreview)(w);
+ }catch(e){if(w.target===target&&w.generation===g){if(w.prefix)message(w,e.message);else w.status.textContent=e.message;}}
+}
 function showPreview(w){
  if(!w.selected||!w.original)return;
  const {original:useOriginal,blob}=previewSource(w);
@@ -280,7 +291,7 @@ function setup(prefix){
  const root=$(prefix+'-product-finder');if(!root)return;
  const w={prefix,root,generation:0,target:null,candidates:[],objectURL:'',samplePoint:null};
  for(const [key,id] of Object.entries({code:'product-code',query:'product-query',textSearch:'product-text-search',web:'product-web',search:'product-search',retry:'product-retry',info:'product-info',infoResults:'product-info-results',tolerance:'product-tolerance',toleranceValue:'product-tolerance-value',recut:'product-recut',sample:'product-sample',provenance:'product-provenance',sourceURL:'product-source-url',manufacturer:'product-manufacturer',photoDate:'product-date',status:'product-status',results:'product-results',gallery:'product-gallery',count:'product-count',drop:'product-drop',paste:'product-paste',preview:'product-preview',image:'product-photo',title:'product-title',details:'product-details',sourceLink:'product-source',cutoutStatus:'product-cutout',originalToggle:'product-original',enhance:'product-enhance',qualityStatus:'product-quality-status',use:'product-use',file:'product-file',attached:'product-attached',attachedText:'product-attached-text',remove:'product-remove'}))w[key]=$(prefix+'-'+id);
- widgets[prefix]=w;setupGroup(w);setupQuality(w);
+ widgets[prefix]=w;setupGroup(w);setupQuality(w);const trace=$(prefix+'-product-trace');if(trace)trace.onclick=()=>traceVisual(w);
  root.addEventListener('paste',e=>{const f=imageTransfer(e.clipboardData);if(f){e.preventDefault();return importFile(w,f);}});
  w.drop.addEventListener('dragover',e=>{e.preventDefault();w.drop.classList.add('drag-over');if(e.dataTransfer)e.dataTransfer.dropEffect='copy';});
  w.drop.addEventListener('dragleave',()=>w.drop.classList.remove('drag-over'));
@@ -436,7 +447,7 @@ function setupIllustration(){
  const root=$('ad-illustration-finder');if(!root)return;
  const w={root,target:null,generation:0,rows:[],selected:null,original:null,processed:null,objectURL:''};
  for(const [k,id] of Object.entries({query:'query',kind:'wikimedia-kind',wikimedia:'wikimedia',wikimediaFilters:'wikimedia-filters',search:'search',status:'status',results:'results',preview:'preview',photo:'photo',title:'title',credit:'credit',source:'source',use:'use',web:'web',drop:'drop',file:'file',paste:'paste',cutoutStatus:'cutout',tolerance:'tolerance',toleranceValue:'tolerance-value',recut:'recut',sample:'sample',originalToggle:'original',enhance:'enhance',qualityStatus:'quality-status',provenance:'provenance',sourceURL:'source-url',creditInput:'credit-input'}))w[k]=$('ad-illustration-'+id);
- illustration=w;setupQuality(w);setWikimediaOpen(w,false);w.kind.value='illustration';w.wikimedia.onclick=()=>{setWikimediaOpen(w,true);w.kind.focus?.();};w.search.onclick=searchIllustrations;w.query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(!w.wikimediaFilters.hidden)return searchIllustrations();return openGoogleGallery(w,'illustration');}};
+ illustration=w;setupQuality(w);const trace=$('ad-illustration-trace');if(trace)trace.onclick=()=>traceVisual(w);setWikimediaOpen(w,false);w.kind.value='illustration';w.wikimedia.onclick=()=>{setWikimediaOpen(w,true);w.kind.focus?.();};w.search.onclick=searchIllustrations;w.query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(!w.wikimediaFilters.hidden)return searchIllustrations();return openGoogleGallery(w,'illustration');}};
  w.query.oninput=()=>resetIllustration();w.kind.onchange=()=>resetIllustration();w.web.onclick=()=>{updateIllustrationGoogle(w);w.status.textContent='Après avoir choisi une image, revenez ici pour la coller ou importer le fichier.';};
  w.file.onchange=e=>{const file=e.target.files?.[0];e.target.value='';return importIllustration(file);};w.paste.onclick=pasteIllustration;
  root.addEventListener('paste',e=>{const file=imageTransfer(e.clipboardData);if(file){e.preventDefault();return importIllustration(file);}});
