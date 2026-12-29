@@ -467,8 +467,25 @@ function googleExternalLink(g,q=g.query.value.trim()){
  const type=googleGalleryType(g),p=new URLSearchParams({tbm:'isch',q});if(type!=='all')p.set('tbs','itp:'+type);g.external.href='https://www.google.com/search?'+p;
 }
 function resetGooglePages(g){
- g.pages=[];g.rows=[];g.page=0;g.next=null;g.seen=new Set();g.total=0;g.searchContext=null;g.busy=false;
+ g.items=[];g.pages=[];g.rows=[];g.page=0;g.next=null;g.seen=new Set();g.total=0;g.searchContext=null;g.busy=false;
  g.results.replaceChildren();g.pagesNode.replaceChildren();g.pagination.hidden=true;
+}
+function googlePixels(c){
+ const w=Number(c.width),h=Number(c.height);
+ return Number.isInteger(w)&&Number.isInteger(h)&&w>0&&h>0&&w<=20000&&h<=20000?w*h:0;
+}
+function orderGooglePages(g){
+ const items=g.items.map((c,i)=>({c,i})).sort((a,b)=>{
+  if(g.order==='relevance')return a.i-b.i;
+  const x=googlePixels(a.c),y=googlePixels(b.c);
+  return x&&y?y-x||a.i-b.i:x?-1:y?1:a.i-b.i;
+ }).map(x=>x.c);
+ g.pages=[];for(let i=0;i<items.length;i+=GOOGLE_PAGE_SIZE)g.pages.push(items.slice(i,i+GOOGLE_PAGE_SIZE));
+}
+function googleSourceURL(raw){
+ const url=publicImageURL(raw);if(!url)return '';
+ const h=new URL(url).hostname;
+ return /(^|\.)(?:gstatic\.com|googleusercontent\.com|serpapi\.com)$/.test(h)||/(^|\.)google\.[a-z.]+$/.test(h)?'':url;
 }
 function closeGoogleGallery(){
  const g=googleGallery;if(!g)return;g.generation++;g.destination=null;resetGooglePages(g);g.search.disabled=false;if(g.root.open){if(typeof g.root.close==='function')g.root.close();else g.root.open=false;}
@@ -494,8 +511,8 @@ function appendGoogleBatch(g,result){
   const id=publicImageURL(c.originalURL)||googleThumbnail(c.thumbnailURL)||googleThumbnail(c.alternateThumbnailURL);if(g.seen.has(id))continue;
   g.seen.add(id);fresh.push(c);
  }
- fresh.sort((a,b)=>Number(!!b.originalURL&&Math.max(b.width,b.height)>=800)-Number(!!a.originalURL&&Math.max(a.width,a.height)>=800));
- const first=g.pages.length;for(let i=0;i<fresh.length;i+=GOOGLE_PAGE_SIZE)g.pages.push(fresh.slice(i,i+GOOGLE_PAGE_SIZE));
+ const previous=g.items.length;g.items.push(...fresh);orderGooglePages(g);
+ const first=g.order==='relevance'?Math.floor(previous/GOOGLE_PAGE_SIZE):0;
  g.total+=fresh.length;g.next=fresh.length?googleCursor(result.next):null;return {count:fresh.length,first};
 }
 function renderGooglePagination(g){
@@ -515,8 +532,10 @@ function showGooglePage(page,scroll=false){
  const g=googleGallery;if(!g?.destination||g.busy||!Number.isSafeInteger(page)||page<0||page>=g.pages.length)return;
  g.page=page;g.rows=g.pages[page];g.status.textContent=g.rows.length+' image(s) · cliquez sur celle qui vous convient.';
  g.results.innerHTML=g.rows.map((c,i)=>{
-  const photo=googleThumbnail(c.thumbnailURL)||googleThumbnail(c.alternateThumbnailURL)||publicImageURL(c.originalURL);
-  return '<button type="button" class="google-image-card" data-google-result="'+i+'"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+esc(photo)+'" alt="" data-google-thumb="'+i+'"><small class="google-thumb-fallback" hidden>Aperçu indisponible · cliquez pour essayer</small><strong>'+esc(c.title||'Image')+'</strong><small>'+esc(c.source||'Source Web')+(c.width&&c.height?' · '+esc(c.width+' × '+c.height):'')+'</small><small>'+esc(c.license?c.license+' — à vérifier':'Droits à vérifier')+'</small><span class="google-choose">Choisir cette image</span></button>';
+  const photo=googleThumbnail(c.thumbnailURL)||googleThumbnail(c.alternateThumbnailURL)||googleSourceURL(c.originalURL);
+  const original=googleSourceURL(c.originalURL),page=publicImageURL(c.sourcePage);
+  const link=original?'<a href="'+esc(original)+'" target="_blank" rel="noopener noreferrer">Ouvrir le fichier source ↗</a>':page?'<a href="'+esc(page)+'" target="_blank" rel="noopener noreferrer">Ouvrir la page source ↗</a>':'';
+  return '<article class="google-image-result"><button type="button" class="google-image-card" data-google-result="'+i+'"><img loading="lazy" decoding="async" referrerpolicy="no-referrer" src="'+esc(photo)+'" alt="" data-google-thumb="'+i+'"><small class="google-thumb-fallback" hidden>Aperçu indisponible · cliquez pour essayer</small><strong>'+esc(c.title||'Image')+'</strong><small>'+esc(c.source||'Source Web')+'</small><small class="google-pixels">'+(googlePixels(c)?esc(c.width+' × '+c.height+' px · annoncés'):'Résolution inconnue')+'</small><small>'+esc(c.license?c.license+' — à vérifier':'Droits à vérifier')+'</small><span class="google-choose">Choisir le fichier source</span></button>'+link+'</article>';
  }).join('');
  const rows=g.rows;
  g.results.querySelectorAll('[data-google-thumb]').forEach(img=>img.onerror=()=>{
@@ -552,33 +571,38 @@ async function loadMoreGoogleGallery(){
   else g.status.textContent='Aucun nouveau visuel trouvé. Les pages déjà chargées restent disponibles.';
  }catch(e){if(n===g.generation)g.status.textContent=e.message+' Les pages déjà chargées restent disponibles.';}finally{if(n===g.generation)setGoogleBusy(g,false);}
 }
-// Attempt a CORS-readable source image without credentials; websites that
-// disallow cross-origin access fall back to the signed provider thumbnail.
+// Read the source image at its native size when supported. Thumbnails are never
+// used as the file for cutout.
 function loadGoogleOriginal(raw){
- const url=publicImageURL(raw);if(!url||typeof Image==='undefined')return Promise.reject(Error('Source indisponible'));
+ const url=googleSourceURL(raw);if(!url||typeof Image==='undefined')return Promise.reject(Error('Source indisponible'));
  return new Promise((resolve,reject)=>{
   const img=new Image();let done=false;const finish=(err,blob)=>{if(done)return;done=true;clearTimeout(timer);img.onload=img.onerror=null;if(err){img.src='';reject(err);}else resolve(blob);};
   const timer=setTimeout(()=>finish(Error('Source indisponible')),6500);img.crossOrigin='anonymous';img.referrerPolicy='no-referrer';
   img.onerror=()=>finish(Error('Source indisponible'));img.onload=()=>{try{
    const w=img.naturalWidth,h=img.naturalHeight;if(!w||!h||w>20000||h>20000||w*h>50000000)throw Error('Image trop grande');
-   const scale=Math.min(1,2000/Math.max(w,h)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+   const scale=Math.min(1,4096/Math.max(w,h),Math.sqrt(16000000/(w*h))),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
    canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);canvas.toBlob(blob=>blob?finish(null,blob):finish(Error('Conversion impossible')),'image/png');
   }catch(e){finish(e);}};img.src=url;
  });
 }
 async function downloadGoogleImage(c){
- try{const blob=await loadGoogleOriginal(c.originalURL);if(globalThis.SableVisualSearch)await SableVisualSearch.inspect(blob);return {blob,quality:'original'};}catch{}
- const url='/api/google-image?'+new URLSearchParams({token:c.token}),res=globalThis.StudioCloud?await StudioCloud.request(url):await fetch(url);
- if(!res.ok)throw Error('Source originale inaccessible. Ouvrez le site source ou importez son fichier.');
- if(res.headers.get('X-Studio-Image-Quality')!=='original')throw Error('Seule une miniature est disponible. Ouvrez le site source pour obtenir le fichier original.');
- const blob=await res.blob();if(globalThis.SableVisualSearch)await SableVisualSearch.inspect(blob);return {blob,quality:'original'};
+ const validate=async blob=>{if(!globalThis.SableVisualSearch)throw Error('Validation indisponible.');return SableVisualSearch.inspect(blob,{minDimension:1});};
+ if(c.token)try{
+  const url='/api/google-image?'+new URLSearchParams({token:c.token}),res=globalThis.StudioCloud?await StudioCloud.request(url):await fetch(url);
+  if(res.ok&&res.headers.get('X-Studio-Image-Quality')==='original'){
+   const blob=await res.blob(),size=await validate(blob);return {blob,size,quality:'original'};
+  }
+ }catch{}
+ try{const blob=await loadGoogleOriginal(c.originalURL),size=await validate(blob);return {blob,size,quality:'original'};}catch{}
+ throw Error('Fichier source inaccessible. Ouvrez la source et importez son fichier. La miniature ne sera pas détourée.');
 }
 async function chooseGoogleImage(i){
  const g=googleGallery,c=g.rows[i],dest=g.destination;if(!c||!dest||g.busy)return;const n=++g.generation,{w,kind,target}=dest;
  setGoogleBusy(g,true);g.status.textContent='Récupération du visuel…';
  try{
   const file=await downloadGoogleImage(c);if(n!==g.generation||w.target!==target)return;
-  const sourcePage=publicImageURL(c.sourcePage),quality=file.quality==='original'?'Image source récupérée.':'Aperçu Google importé (résolution limitée).';
+  const sourcePage=publicImageURL(c.sourcePage),size=file.size,quality='Fichier source récupéré · '+size.width+' × '+size.height+' px.'+
+   (googlePixels(c)&&size.width*size.height<googlePixels(c)*.8?' Définition inférieure à celle annoncée par Google.':'');
   if(kind==='illustration'){
    resetIllustration();const generation=w.generation;w.status.textContent='Préparation du visuel Google Images…';
    await prepareIllustration(w,{manual:true,title:String(c.title||'Illustration').slice(0,140),credit:'',sourcePage},file.blob,generation,target);
@@ -597,7 +621,8 @@ async function chooseGoogleImage(i){
 }
 function setupGoogleGallery(){
  const root=$('google-gallery');if(!root)return;
- const g=googleGallery={root,generation:0,destination:null,rows:[],pages:[],busy:false};for(const k of ['query','type','rights','search','status','results','external','close','pagination','previous','more'])g[k]=$('google-gallery-'+k);
+ const g=googleGallery={root,generation:0,destination:null,rows:[],pages:[],busy:false,order:'pixels'};for(const k of ['query','type','rights','search','status','results','external','close','pagination','previous','more','sort'])g[k]=$('google-gallery-'+k);
+ g.sort.value=g.order;g.sort.onchange=()=>{g.order=g.sort.value==='relevance'?'relevance':'pixels';orderGooglePages(g);if(!g.busy&&g.pages.length)showGooglePage(0);};
  g.pagesNode=$('google-gallery-pages');g.nextPage=$('google-gallery-next-page');g.pageInfo=$('google-gallery-page-info');
  g.previous.onclick=()=>showGooglePage(g.page-1,true);g.nextPage.onclick=()=>showGooglePage(g.page+1,true);g.more.onclick=loadMoreGoogleGallery;resetGooglePages(g);
  g.close.onclick=closeGoogleGallery;g.root.addEventListener('cancel',e=>{e.preventDefault();closeGoogleGallery();});g.search.onclick=searchGoogleGallery;g.type.onchange=()=>googleExternalLink(g);g.query.oninput=()=>googleExternalLink(g);g.query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();if(!g.search.disabled)return searchGoogleGallery();}};

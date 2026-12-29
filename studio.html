@@ -4,28 +4,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Sable Noir Studio</title>
-  <link rel="stylesheet" href="styles.css?v=1.0.45">
-  <link rel="stylesheet" href="visual-group.css?v=1.0.45">
-  <link rel="stylesheet" href="ad-motion.css?v=1.0.45">
-  <link rel="stylesheet" href="ad-controls.css?v=1.0.45">
-  <script defer src="label-pdf.js?v=1.0.45"></script>
-  <script defer src="ad-render.js?v=1.0.45"></script>
-  <script defer src="ad-controls.js?v=1.0.45"></script>
-  <script defer src="print-render.js?v=1.0.45"></script>
-  <script defer src="app.js?v=1.0.45"></script>
-  <script defer src="ad-editor.js?v=1.0.45"></script>
-  <script defer src="print-studio.js?v=1.0.45"></script>
-  <script defer src="packshot.js?v=1.0.45"></script>
-  <script defer src="ppt-legacy.js?v=1.0.45"></script>
-  <script defer src="visual-group.js?v=1.0.45"></script>
-  <script defer src="visual-review.js?v=1.0.45"></script>
-  <script defer src="visual-compare.js?v=1.0.45"></script>
-  <script defer src="visual-search.js?v=1.0.45"></script>
-  <script defer src="product-finder.js?v=1.0.45"></script>
-  <link rel="stylesheet" href="pptx-quality.css?v=1.0.45">
-  <script defer src="pptx-quality.js?v=1.0.45"></script>
-  <script defer src="pptx-draft.js?v=1.0.45"></script>
-  <script defer src="ote-batch.js?v=1.0.45"></script>
+  <link rel="stylesheet" href="styles.css?v=1.0.46">
+  <link rel="stylesheet" href="visual-group.css?v=1.0.46">
+  <link rel="stylesheet" href="ad-motion.css?v=1.0.46">
+  <link rel="stylesheet" href="ad-controls.css?v=1.0.46">
+  <script defer src="label-pdf.js?v=1.0.46"></script>
+  <script defer src="ad-render.js?v=1.0.46"></script>
+  <script defer src="ad-controls.js?v=1.0.46"></script>
+  <script defer src="print-render.js?v=1.0.46"></script>
+  <script defer src="app.js?v=1.0.46"></script>
+  <script defer src="ad-editor.js?v=1.0.46"></script>
+  <script defer src="print-studio.js?v=1.0.46"></script>
+  <script defer src="packshot.js?v=1.0.46"></script>
+  <script defer src="ppt-legacy.js?v=1.0.46"></script>
+  <script defer src="visual-group.js?v=1.0.46"></script>
+  <script defer src="visual-review.js?v=1.0.46"></script>
+  <script defer src="visual-compare.js?v=1.0.46"></script>
+  <script defer src="visual-search.js?v=1.0.46"></script>
+  <script defer src="product-finder.js?v=1.0.46"></script>
+  <link rel="stylesheet" href="pptx-quality.css?v=1.0.46">
+  <script defer src="pptx-quality.js?v=1.0.46"></script>
+  <script defer src="pptx-draft.js?v=1.0.46"></script>
+  <script defer src="ote-batch.js?v=1.0.46"></script>
 <style id="print-page-style"></style>
 
 </head>
@@ -50,7 +50,7 @@
     </div>
   </aside>
   <main>
-    <header class="topbar"><div id="breadcrumb">Création <span>/</span> Étiquettes jaunes</div><div class="topbar-actions"><small class="helper" aria-label="Version du Studio">v1.0.45</small><div class="status" id="app-status" role="status">Prêt</div><button class="btn secondary server-nav" id="refresh-state" type="button" aria-label="Actualiser les campagnes et les médias">Actualiser</button></div></header>
+    <header class="topbar"><div id="breadcrumb">Création <span>/</span> Étiquettes jaunes</div><div class="topbar-actions"><small class="helper" aria-label="Version du Studio">v1.0.46</small><div class="status" id="app-status" role="status">Prêt</div><button class="btn secondary server-nav" id="refresh-state" type="button" aria-label="Actualiser les campagnes et les médias">Actualiser</button></div></header>
     <div class="main-content">
       <section id="view-labels" class="view">
         <div class="page-head"><div><h1>Étiquettes jaunes</h1><p>Préparez vos prix, puis imprimez une planche de six étiquettes.</p></div><div class="page-actions"><button class="btn secondary" id="clear-labels">Nouvelle planche</button><button class="btn secondary" id="print-labels">Imprimer</button><button class="btn primary" id="download-pdf">Télécharger le PDF</button></div></div>
@@ -254,6 +254,9 @@
   <dialog id="google-gallery" class="google-gallery" aria-labelledby="google-gallery-title">
     <header class="google-gallery-head"><div><h2 id="google-gallery-title">Google Images</h2><p>Choisissez une image pour votre création.</p></div><button type="button" id="google-gallery-close" class="btn secondary" aria-label="Fermer la galerie">Fermer</button></header>
     <div class="google-gallery-search"><label for="google-gallery-query">Rechercher</label><div class="product-search-row"><input type="search" maxlength="160" id="google-gallery-query" placeholder="Ex. illustration vaccination"><button type="button" class="btn primary" id="google-gallery-search">Rechercher</button></div><div class="google-gallery-filters"><div><label for="google-gallery-type">Type d’image</label><select id="google-gallery-type"><option value="all">Tous les visuels</option><option value="clipart">Dessin / illustration</option><option value="lineart">Dessin au trait</option><option value="photo">Photographie</option></select></div><label class="product-original"><input type="checkbox" id="google-gallery-rights"> Filtrer les images réutilisables (droits à vérifier)</label></div><p class="helper">Vérifiez la licence sur le site source avant diffusion. L’image sera détourée avec une ombre portée lorsque le fond le permet.</p></div>
+    <div class="google-gallery-filters">
+      <div><label for="google-gallery-sort">Trier les résultats chargés</label><select id="google-gallery-sort"><option value="pixels">Résolution annoncée décroissante</option><option value="relevance">Pertinence Google</option></select></div>
+    </div>
     <p id="google-gallery-status" class="product-status" role="status" aria-live="polite"></p>
     <div id="google-gallery-results" class="google-gallery-grid"></div>
     <nav id="google-gallery-pagination" class="google-gallery-pagination" aria-label="Pages des résultats Google Images" hidden>
