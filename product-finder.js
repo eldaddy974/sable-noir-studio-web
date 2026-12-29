@@ -103,7 +103,7 @@ function applyIdentity(w,c){
  const target=w.target;if(context(w.prefix)!==target)return;
  const sameCode=target.productCode===c.code;
  if(c.brand||!sameCode)target.brand=(c.brand||'').slice(0,45);if(c.name||!sameCode)target.name=(c.name||'').slice(0,100);
- if(c.quantity&&c.unit){target.quantity=c.quantity;target.unit=c.unit;}else if(!sameCode){target.quantity='';target.unit='ml';}
+ if(c.quantity&&c.unit){target.quantity=c.quantity;target.unit=globalThis.SableAd.canonicalUnit(c.unit)||'free';}else if(!sameCode){target.quantity='';target.unit='L';}
  const asset=state.media.find(m=>m.id===target.mediaId),different=asset?.product?.code&&asset.product.code!==c.code;
  if(different){target.mediaId=null;target.photoCredit='';}
  target.productCode=c.code;persistLabels();readSelected();

@@ -14,11 +14,12 @@ test('le nom de campagne suit le produit jusqu’à sa personnalisation',()=>{
   querySelectorAll(){return this.fields||[];}
   addEventListener(type,fn){this.handlers[type]=fn;}
   setAttribute(){}
+  scrollIntoView(){}
   getContext(){return null;}
  }
  const get=id=>{if(!nodes.has(id))nodes.set(id,new Element());return nodes.get(id);};
  const ctx={document:{querySelectorAll:()=>[],getElementById:get},$:get,esc:String,standalone:true,
-  state:{media:[],campaigns:[]},localStorage:{getItem:()=>null,setItem(){}},structuredClone,console};
+  state:{media:[],campaigns:[]},localStorage:{getItem:()=>null,setItem(){}},structuredClone,console,show(){},notify(){}};
  vm.createContext(ctx);
  for(const path of ['ad-render.js','ad-editor.js'])vm.runInContext(fs.readFileSync(__dirname+'/'+path,'utf8'),ctx);
  const product=()=>get('ad-fields').fields.find(n=>n.dataset.field==='product');
@@ -27,4 +28,15 @@ test('le nom de campagne suit le produit jusqu’à sa personnalisation',()=>{
  product().value='Mitosyl';product().handlers.input();assert.equal(get('ad-name').value,'Nom personnalisé');
  get('ad-name').value='';get('ad-name').oninput();get('ad-name').onblur();assert.equal(get('ad-name').value,'Mitosyl');
  ctx.AdEditor.reset(true);assert.equal(get('ad-duration').value,'8');assert.equal(get('ad-name').value,'');
+ ctx.state.lastSlideStyle={theme:'ote2',bg:'#123456',accent:'#abcdef',mainBg:'#456789'};
+ ctx.AdEditor.reset(true);
+ assert.equal(ctx.AdEditor.productContext().theme,'ote2');
+ assert.equal(ctx.AdEditor.productContext().bg,'#123456');
+ assert.equal(ctx.AdEditor.productContext().mainBg,'#456789');
+ const original={id:'old',name:'Mitosyl',theme:'sable',template:'price',bg:'#223344',accent:'#abcdef',fields:{product:'Mitosyl',price:'5€79'},duration:12};
+ ctx.AdEditor.duplicate(original);
+ assert.equal(ctx.AdEditor.productContext().fields.product,'Mitosyl');
+ assert.equal(get('ad-duration').value,12);
+ assert.equal(get('ad-save').textContent,'Ajouter à la playlist');
+ assert.equal(original.fields.product,'Mitosyl');
 });

@@ -50,8 +50,7 @@
       const banner=(label.name.trim()||'DESTOCKAGE').toLocaleUpperCase('fr-FR');
       drawText(ctx,banner,cx,179,73,'#ff0000',contentWidth,24);
     }else{
-      const brand=(label.brand.trim()||label.name.trim()||'MARQUE').toLocaleUpperCase('fr-FR');
-      const product=label.brand.trim()?label.name.trim():'';
+      const {brand,product}=format.labelHeadings?.(label)||{brand:(label.brand.trim()||label.name.trim()||'MARQUE').toLocaleUpperCase('fr-FR'),product:label.brand.trim()?label.name.trim():''};
       const price=format.normalizePrice(label.price)||'—',old=format.normalizePrice(label.old);
       const lines=product?splitTwo(ctx,product,29,contentWidth):[];
       const brandY=lines.length===2?123:lines.length?131:143;
@@ -131,3 +130,4 @@
   if(typeof module!=='undefined'&&module.exports)module.exports={pdfBytes,drawTicket};
   if(typeof globalThis!=='undefined'){globalThis.downloadLabelPDF=downloadLabelPDF;globalThis.sableNoirPdfBytes=pdfBytes;globalThis.sableNoirDrawTicket=drawTicket;globalThis.sableNoirLoadTemplate=loadTemplate;globalThis.sableNoirRenderLabelPages=renderLabelPages;}
 })();
+

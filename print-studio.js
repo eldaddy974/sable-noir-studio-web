@@ -3,7 +3,7 @@
 'use strict';
 const P=globalThis.SablePrint,A=globalThis.SableAd;
 const THEMES={yellow:'Étiquettes jaunes',sable:'Sable Noir',ote2:'Oté Promo 2'};
-const format={hasContent,normalizePrice,displayNote,unitPrices};
+const format={hasContent,normalizePrice,displayNote,unitPrices,labelHeadings:globalThis.SableAd.labelHeadings};
 const currentPlan=()=>state.printPlan||{slots:[],layout:'large'};
 const records=()=>state.creations||[];
 const chosen=()=>new Map(records().map(c=>[c.id,c]));
@@ -240,3 +240,4 @@ async function exportCreations(creations,layout='large',filename='promotions'){
 }
 globalThis.PrintStudio={onShow:()=>render(),refresh,updateYellowButton,saveRecords,exportCreations};updateYellowButton();
 })();
+

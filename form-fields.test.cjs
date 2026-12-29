@@ -12,7 +12,7 @@ test('les prix acceptent virgule, point et symbole euro',()=>{
 test('les mentions utilisent la contenance totale et les prix',()=>{
  assert.equal(A.unitMention('1 L','5.79','8,99'),'soit 5,79 €/L · Prix/L constaté 8,99 €/L');
  assert.equal(A.unitMention('250 mL','17,99','22,99'),'soit 71,96 €/L · Prix/L constaté 91,96 €/L');
- assert.equal(A.unitMention('500 g','5,79'),'soit 11,58 €/kg');
+ assert.equal(A.unitMention('500 g','5,79'),'soit 11,58 €/Kg');
  assert.equal(A.unitMention('2 x 500 mL','5,79'),'soit 5,79 €/L');
  assert.equal(A.unitMention('60 comprimés','6'),'soit 0,10 €/comprimé');
  assert.equal(A.unitMention('30 gélules','9'),'soit 0,30 €/gélule');
@@ -21,7 +21,7 @@ test('les mentions utilisent la contenance totale et les prix',()=>{
 });
 test('le nom et la contenance sont réunis sans répétition',()=>{
  assert.equal(A.displayProduct({product:'Gel douche',capacity:'1 L'}),'Gel douche - 1 L');
- assert.equal(A.displayProduct({product:'Gel douche - 1L',capacity:'1 L'}),'Gel douche - 1L');
+ assert.equal(A.displayProduct({product:'Gel douche - 1L',capacity:'1 L'}),'Gel douche - 1 L');
  assert.equal(A.productWithBrand('Mitosyl Change','Mitosyl'),'Mitosyl Change');
  assert.equal(A.productWithBrand('Gel douche','Neutraderm'),'Neutraderm Gel douche');
 });

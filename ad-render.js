@@ -47,14 +47,44 @@ function formatPrice(value){
  const cents=parsePrice(value);
  return cents===null?String(value??'').trim():Math.floor(cents/100)+'€'+String(cents%100).padStart(2,'0');
 }
-function unitMention(capacity,price,oldPrice){
+const quantityUnits=['L','mL','Kg','g','comprimés','gélules','free'];
+function canonicalUnit(value){
+ const s=String(value||'').trim().toLowerCase();
+ return quantityUnits.find(u=>u.toLowerCase()===s)||({comprime:'comprimés','comprimé':'comprimés',gelule:'gélules','gélule':'gélules','texte libre':'free'}[s]||'');
+}
+function quantityParts(value){
+ const s=String(value||'').trim();
+ const m=s.match(/^(\d+(?:[,.]\d+)?)\s*(ml|l|kg|g|comprim[ée]s?|g[ée]lules?)$/i);
+ if(!m)return {unit:s?'free':'L',value:s};
+ const key=m[2].toLowerCase(),unit=key==='ml'?'mL':key==='l'?'L':key==='kg'?'Kg':key==='g'?'g':key.startsWith('comprim')?'comprimés':'gélules';
+ return {unit,value:m[1]};
+}
+function formatQuantity(value,unit){
+ const s=String(value??'').trim();
+ return !s?'':unit==='free'?s:s+' '+unit;
+}
+function validQuantity(value,unit){
+ const s=String(value??'').trim();
+ return !s||unit==='free'||(/^\d{1,8}(?:[,.]\d{1,4})?$/.test(s)&&Number(s.replace(',','.'))>0);
+}
+function labelHeadings(label){
+ const capacity=formatQuantity(label.quantity,canonicalUnit(label.unit)||'free'),name=String(label.name||'').trim(),brand=String(label.brand||'').trim();
+ const product=displayProduct({product:name,capacity});
+ return brand?{brand:brand.toLocaleUpperCase('fr-FR'),product}:{brand:product||'MARQUE',product:''};
+}
+function slideStyle(input){
+ const ad=upgradePalette(input);
+ return Object.fromEntries(['theme','bg','accent','mainBg','textColor','priceTextColor','backgroundTextColor'].map(k=>[k,ad[k]]));
+}
+function unitMention(capacity,price,oldPrice,capacityUnit){
+ if(capacityUnit==='free')return '';
  const cents=parsePrice(price);
  const m=String(capacity||'').trim().match(/^(?:(\d+)\s*[x×]\s*)?(\d+(?:[,.]\d+)?)\s*(ml|cl|dl|l|kg|g|comprim[ée]s?|g[ée]lules?)\.?$/i);
  if(cents===null||!m)return '';
  const amount=Number(m[1]||1)*Number(m[2].replace(',','.')),unit=m[3].toLowerCase();
  if(!Number.isFinite(amount)||amount<=0)return '';
  const factors={ml:0.001,cl:0.01,dl:0.1,l:1,g:0.001,kg:1};
- const label=['ml','cl','dl','l'].includes(unit)?'/L':['g','kg'].includes(unit)?'/kg':unit.startsWith('comprim')?'/comprimé':'/gélule';
+ const label=['ml','cl','dl','l'].includes(unit)?'/L':['g','kg'].includes(unit)?'/Kg':unit.startsWith('comprim')?'/comprimé':'/gélule';
  const divisor=amount*(factors[unit]||1),perUnit=cents/100/divisor;
  if(!Number.isFinite(perUnit))return '';
  const decimal=n=>n.toLocaleString('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2,useGrouping:false});
@@ -69,10 +99,14 @@ function displayProduct(fields){
  const n=String(fields.product||'').trim(),c=String(fields.capacity||'').trim();
  if(!n||!c)return n;
  const compact=s=>s.toLocaleLowerCase('fr-FR').replace(/\s+/g,'');
- return compact(n).endsWith(compact(c))?n:n.replace(/\s*[-–—]\s*$/,'')+' - '+c;
+ if(compact(n).endsWith(compact(c))){
+  const escaped=c.split(/\s+/).map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\\s*');
+  return n.replace(new RegExp(escaped+'$','i'),c);
+ }
+ return n.replace(/\s*[-–—]\s*$/,'')+' - '+c;
 }
 function defaults(theme='sable',template='price'){
- const t=themes[theme]||themes.sable;return {theme,template,bg:t.bg,accent:t.accent,mainBg:null,textColor:null,priceTextColor:null,backgroundTextColor:null,fields:{signature:'Pharmacie du Sable Noir'},notesAuto:true,mediaId:null,productCode:'',photoCredit:'',imageTransform:normalizeImageTransform()};
+ const t=themes[theme]||themes.sable;return {theme,template,bg:t.bg,accent:t.accent,mainBg:null,textColor:null,priceTextColor:null,backgroundTextColor:null,fields:{signature:'Pharmacie du Sable Noir'},capacityUnit:'L',notesAuto:true,mediaId:null,productCode:'',photoCredit:'',imageTransform:normalizeImageTransform()};
 }
 // Upgrade only the original paired defaults; retain separately customized colours.
 function upgradePalette(input){
@@ -84,13 +118,19 @@ function sanitize(input){
  if(!input||!Object.hasOwn(themes,input.theme)||!Object.hasOwn(templates,input.template))throw Error('Thème ou type de publicité invalide.');
  input=upgradePalette(input);const t=themes[input.theme],spec=templates[input.template],values=input.fields||{},fields={};
  for(const f of spec.fields){const value=typeof values[f.id]==='string'?values[f.id].trim().slice(0,f.max):'';if(f.required&&!value)throw Error('Renseignez le champ « '+f.label+' ».');fields[f.id]=value;}
+ const capacityUnit=Object.hasOwn(fields,'capacity')&&quantityUnits.includes(input.capacityUnit)?input.capacityUnit:null;
+ if(capacityUnit&&capacityUnit!=='free'&&fields.capacity){
+  const parts=quantityParts(fields.capacity);
+  if(parts.unit!==capacityUnit||!validQuantity(parts.value,capacityUnit))throw Error('Vérifiez la contenance ou choisissez « Texte libre ».');
+  fields.capacity=formatQuantity(parts.value,capacityUnit);
+ }
  // Keep the separate brand in older saved advertisements until they are edited.
  if(spec.fields.some(f=>f.id==='product')&&typeof values.brand==='string'&&values.brand.trim())fields.brand=values.brand.trim().slice(0,55);
  if(typeof input.notesAuto==='boolean'){
   for(const id of ['price','oldPrice','unitPrice'])if(fields[id])fields[id]=formatPrice(fields[id]);
-  if(input.notesAuto&&Object.hasOwn(fields,'notes')&&Object.hasOwn(fields,'capacity')&&Object.hasOwn(fields,'price'))fields.notes=unitMention(fields.capacity,fields.price,fields.oldPrice);
+  if(input.notesAuto&&Object.hasOwn(fields,'notes')&&Object.hasOwn(fields,'capacity')&&Object.hasOwn(fields,'price'))fields.notes=unitMention(fields.capacity,fields.price,fields.oldPrice,capacityUnit);
  }
- return {theme:input.theme,template:input.template,bg:color(input.bg,t.bg),accent:color(input.accent,t.accent),mainBg:input.mainBg,textColor:input.textColor,priceTextColor:input.priceTextColor,backgroundTextColor:input.backgroundTextColor,fields,...(typeof input.notesAuto==='boolean'?{notesAuto:input.notesAuto}:{}),mediaId:spec.image&&typeof input.mediaId==='string'&&input.mediaId?input.mediaId:null,productCode:typeof input.productCode==='string'&&/^\d{7,14}$/.test(input.productCode)?input.productCode:'',photoCredit:typeof input.photoCredit==='string'?input.photoCredit.slice(0,170):'',imageTransform:normalizeImageTransform(spec.image?input.imageTransform:undefined)};
+ return {theme:input.theme,template:input.template,bg:color(input.bg,t.bg),accent:color(input.accent,t.accent),mainBg:input.mainBg,textColor:input.textColor,priceTextColor:input.priceTextColor,backgroundTextColor:input.backgroundTextColor,fields,...(capacityUnit?{capacityUnit}:{}),...(typeof input.notesAuto==='boolean'?{notesAuto:input.notesAuto}:{}),mediaId:spec.image&&typeof input.mediaId==='string'&&input.mediaId?input.mediaId:null,productCode:typeof input.productCode==='string'&&/^\d{7,14}$/.test(input.productCode)?input.productCode:'',photoCredit:typeof input.photoCredit==='string'?input.photoCredit.slice(0,170):'',imageTransform:normalizeImageTransform(spec.image?input.imageTransform:undefined)};
 }
 function circle(ctx,x,y,r,fill){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=fill;ctx.fill();}
 function round(ctx,x,y,w,h,r,fill){const rad=Math.max(0,Math.min(r,w/2,h/2));ctx.beginPath();ctx.moveTo(x+rad,y);ctx.lineTo(x+w-rad,y);ctx.quadraticCurveTo(x+w,y,x+w,y+rad);ctx.lineTo(x+w,y+h-rad);ctx.quadraticCurveTo(x+w,y+h,x+w-rad,y+h);ctx.lineTo(x+rad,y+h);ctx.quadraticCurveTo(x,y+h,x,y+h-rad);ctx.lineTo(x,y+rad);ctx.quadraticCurveTo(x,y,x+rad,y);ctx.closePath();ctx.fillStyle=fill;ctx.fill();}
@@ -586,5 +626,5 @@ function mountAnimated(container,input,img=null,{width=1920,height=1080,placehol
  }
  container.replaceChildren(root);return root;
 }
-globalThis.SableAd={themes,templates,defaults,sanitize,render,upgradePalette,mountAnimated,normalizeImageTransform,imageGeometry,resolvedTextColors,textZonePreviews,cleanNotes,footerNotes,parsePrice,formatPrice,unitMention,productWithBrand,displayProduct};
+globalThis.SableAd={themes,templates,defaults,sanitize,render,upgradePalette,mountAnimated,normalizeImageTransform,imageGeometry,resolvedTextColors,textZonePreviews,cleanNotes,footerNotes,parsePrice,formatPrice,unitMention,productWithBrand,displayProduct,quantityUnits,canonicalUnit,quantityParts,formatQuantity,validQuantity,labelHeadings,slideStyle};
 })();

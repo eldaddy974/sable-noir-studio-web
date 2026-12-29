@@ -17,7 +17,7 @@ test('modifier une campagne retrouve son visuel par ID et permet de le remplacer
  const ad={
   themes:{sable:{palettes:[['Palette','#112233','#445566']]}},
   templates:{photo:{image:true,label:'Photo',fields:[{id:'product'},{id:'brand'}]}},
-  defaults,upgradePalette:x=>x,normalizeImageTransform:()=>({}),textZonePreviews:()=>({backgroundTextColor:zone,priceTextColor:zone,textColor:zone}),
+  defaults,upgradePalette:x=>x,quantityUnits:['L','mL','Kg','g','comprimés','gélules','free'],quantityParts:v=>({unit:'L',value:v||''}),normalizeImageTransform:()=>({}),textZonePreviews:()=>({backgroundTextColor:zone,priceTextColor:zone,textColor:zone}),
   render(){},sanitize:x=>structuredClone(x)
  };
  const ctx={SableAd:ad,standalone:false,Blob,URL,URLSearchParams,structuredClone,console,setTimeout,
