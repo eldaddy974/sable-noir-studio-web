@@ -151,3 +151,14 @@ du ZIP pour les autres.
 
 Tests de préremplissage et de sélection
 `node --test tests/pptx-import-review.test.cjs` avec Node 20 ou plus récent.
+
+### Studio 1.0.81 — préremplissage Oté des diapositives
+
+Lorsque les tailles de police ou la disposition habituelle sont absentes,
+l’import propose les champs à partir des textes détectés. Les prix au litre
+sont écartés du prix de vente. Les montants ambigus sont signalés pour
+vérification. Dans les textes d’origine d’une diapositive, vous pouvez copier
+un bloc vers le champ choisi.
+
+Tests avec Node 20 ou plus récent
+`node --test tests/pptx-text-recovery.test.cjs`.

@@ -13,7 +13,7 @@ function planOte(doc){
   const sourceNotes=source.filter(t=>/^(?:soit\b|prix\s*\/\s*(?:l|kg)\b|prix\s+au\s+(?:litre|kilo))/i.test(t));
   const note=A.cleanNotes([f.note,...sourceNotes].filter(Boolean).join(' • '));
   const quantity=P.totalQuantity([f.name||'']);
-  const fields={...ad.fields,product:A.productWithBrand(f.name,f.brand),capacity:quantity?quantity.quantity+' '+quantity.unit:'',price:f.price,hook:monthly.date||monthly.values.hook||'',notes:note||A.cleanNotes(monthly.values.notes)};
+  const fields={...ad.fields,product:A.productWithBrand(f.name,f.brand),capacity:quantity?quantity.quantity+' '+quantity.unit:'',price:f.price,hook:monthly.date||P.sourceDate(slide.blocks||[])||monthly.values.hook||'',notes:note||A.cleanNotes(monthly.values.notes)};
   if(f.old)fields.oldPrice=f.old;
   ad.fields=Object.fromEntries(A.templates[template].fields.map(spec=>[spec.id,String(fields[spec.id]||'').slice(0,spec.max)]));
   const parts=A.quantityParts(ad.fields.capacity);ad.capacityUnit=parts.unit;ad.fields.capacity=A.formatQuantity(parts.value,parts.unit);

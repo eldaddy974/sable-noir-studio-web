@@ -13,7 +13,7 @@ function suggest(blocks,fields,{label=false,banner=false}={}){
  const result={};for(const f of fields){const matching=!label&&f.id==='quantity'?blocks.filter(b=>!/^contenance totale|^quantite totale/.test(normalize(b.name))&&!/^contenance totale|^quantite totale/.test(normalize(b.text))):blocks;const possibilities=[...new Set(matching.map(b=>explicit(b,f.id)).filter(Boolean))];if(possibilities.length===1)result[f.id]=possibilities[0];}
  const effectiveOld=label?'old':'oldPrice';const can=id=>fields.some(f=>f.id===id);
  if(can('price')){
-  const lines=blocks.map(b=>b.text);const all=lines.flatMap(priceTokens);
+  const lines=blocks.map(b=>b.text).filter(t=>!unitLine.test(t)&&!(/\/\s*(?:l(?:itre)?|kg|kilo|100\s*g)\b/i.test(t)));const all=lines.flatMap(priceTokens);
   for(const line of lines){const parts=line.split(/\bau lieu de\b/i);if(parts.length===2){if(!result.price&&priceTokens(parts[0]).length===1)result.price=priceFrom(parts[0]);if(can(effectiveOld)&&!result[effectiveOld]&&priceTokens(parts[1]).length===1)result[effectiveOld]=priceFrom(parts[1]);}}
   if(!result.price&&all.length===1&&!result[effectiveOld]&&!lines.some(x=>/remise|réduction|économi[sz]|à partir de|prix barré|ancien prix|au lieu de/i.test(x)))result.price=all[0].cents;
   for(const id of ['price',effectiveOld,'unitPrice'])if(result[id]){const value=priceFrom(result[id]);if(value)result[id]=value;else if(label)delete result[id];}
@@ -122,6 +122,100 @@ function simpleSlideSuggestions(slide,values){
  if(!out.old&&oldCandidates.length>1)warnings.push('Plusieurs anciens prix détectés : renseignez le bon montant.');
  return {values:out,warnings};
 }
+// Some PowerPoint exporters omit font sizes or split a title across text boxes.
+// Recover suggestions from the text itself when the monthly layout is unrecognized.
+function sourceDate(blocks){
+ const month=blocks.find(b=>monthPattern.test(b.text.trim()));
+ const year=blocks.find(b=>/^20\d{2}$/.test(b.text.trim())&&b.shapeId===month?.shapeId)
+  ||blocks.find(b=>/^20\d{2}$/.test(b.text.trim()));
+ return month&&year?month.text.trim()+' '+year.text.trim():'';
+}
+function recoverSlideSuggestions(slide,values){
+ const blocks=slide.blocks||[],out={...values},warnings=[],groups=new Map();
+ const unitContext=/(?:\bsoit\b|\bprix\s+(?:au|\/)|\bpar\s+(?:litre|kilo)|\/\s*(?:l(?:itre)?|kg|kilo|100\s*g)\b)/i;
+ const boilerplate=/(?:facebook|instagram|suivez[- ]nous|dans la limite des stocks|^disponibles$|^offre du mois$|^promotion$|^pharmacie du sable noir$|^prix\b|^composition$|^informations?$|^note$|^face body and hair$|^\d+\s+en\s+\d+$)/i;
+ const clean=t=>String(t||'').replace(/\s+/g,' ').trim();
+ for(const [i,b] of blocks.entries()){
+  const key=b.shapeId==null?'block-'+i:String(b.shapeId);
+  if(!groups.has(key))groups.set(key,{lines:[],font:0,strike:false,index:i});
+  const g=groups.get(key);g.lines.push(clean(b.text));g.font=Math.max(g.font,b.fontSize||0);g.strike ||= !!b.strike;
+ }
+ const source=[...groups.values()].map(g=>({...g,text:g.lines.join(' ')}));
+ {
+  const candidates=[],seen=new Set();
+  function add(text,strike=false,font=0){
+   if(unitContext.test(text)||boilerplate.test(text))return;
+   for(const token of priceTokens(text)){
+    const key=token.cents+'|'+strike;if(seen.has(key))continue;seen.add(key);
+    candidates.push({value:token.cents,strike,font,only:amountOnly.test(text)});
+   }
+  }
+  for(const b of blocks)add(clean(b.text),!!b.strike,b.fontSize||0);
+  // A currency symbol and its digits may be stored in separate text runs or boxes.
+  for(const g of source)if(!g.lines.some(t=>priceTokens(t).length))add(g.text,g.strike,g.font);
+  for(let i=0;i<blocks.length;i++){
+   const symbol=clean(blocks[i].text);
+   if(!/^€(?:\s*\d{1,2})?$/.test(symbol))continue;
+   let before=clean(blocks[i-1]?.text),after=clean(blocks[i+1]?.text);
+   const earlier=clean(blocks[i-2]?.text);
+   if(/^[,.]\d{1,2}$/.test(before)&&/^\d{1,5}$/.test(earlier))before=earlier+before;
+   else if(/^\d{2}$/.test(before)&&/^\d{1,5}[,.]$/.test(earlier))before=earlier+before;
+   if(!/^\d{1,5}(?:[,.]\d{1,2})?$/.test(before))continue;
+   add(before+' '+symbol+(/^€$/.test(symbol)&&!/[,.]/.test(before)&&/^\d{2}$/.test(after)?after:''),!!blocks[i].strike,blocks[i].fontSize||0);
+  }
+  const plain=candidates.filter(c=>!c.strike),struck=candidates.filter(c=>c.strike);
+  const unique=a=>[...new Map(a.map(c=>[c.value,c])).values()];
+  const u=unique(plain),old=unique(struck);
+  if(out.price){
+   if(!out.old&&old.length===1&&old[0].value!==out.price)out.old=old[0].value;
+   else if(!out.old&&u.length===2){
+    const sorted=u.slice().sort((a,b)=>currencyNumber(a.value)-currencyNumber(b.value));
+    out.price=sorted[0].value;out.old=sorted[1].value;
+    warnings.push('Deux montants détectés sans prix barré identifiable : vérifiez le prix de vente et l’ancien prix.');
+   }
+  }else if(u.length===1){out.price=u[0].value;if(!out.old&&old.length===1)out.old=old[0].value;}
+  else if(!u.length&&old.length===2){
+   const sorted=old.slice().sort((a,b)=>currencyNumber(a.value)-currencyNumber(b.value));
+   out.price=sorted[0].value;if(!out.old)out.old=sorted[1].value;
+   warnings.push('Prix proposés à partir des montants barrés : vérifiez les deux montants.');
+  }else if(u.length===2){
+   // A promotion normally has a lower selling price. Keep this inference visible.
+   const sorted=u.slice().sort((a,b)=>currencyNumber(a.value)-currencyNumber(b.value));
+   out.price=sorted[0].value;if(!out.old)out.old=sorted[1].value;
+   warnings.push('Deux montants détectés sans prix barré identifiable : vérifiez le prix de vente et l’ancien prix.');
+  }else if(u.length>2){
+   warnings.push('Plusieurs montants détectés : choisissez le prix dans les textes d’origine.');
+  }
+ }
+ const isBrand=t=>knownBrands.some(b=>normalize(b)===normalize(t));
+ if(out.name&&isBrand(out.name)){if(!out.brand)out.brand=out.name;delete out.name;}
+ if(!out.name){
+  const isQuantity=t=>/^(?:lot de\b|\d+(?:[,.]\d+)?\s*(?:ml|kg|l|g|comprimés|gélules|sachets)\b)/i.test(t);
+  const eligible=t=>t.length>=3&&!monthPattern.test(t)&&!/^20\d{2}$/.test(t)&&!boilerplate.test(t)&&!unitContext.test(t)&&!priceTokens(t).length&&!/^[\d\s.,€%×x+\/-]+$/i.test(t)&&!isQuantity(t)&&!isBrand(t);
+  const candidates=source.map(g=>{
+   const lines=g.lines.filter(t=>eligible(t));
+   const text=lines.join(' '),words=text.match(/[\p{L}]+/gu)||[];
+   const upper=text&&text===text.toLocaleUpperCase('fr-FR');
+   const brand=knownBrands.some(b=>normalize(text).startsWith(normalize(b)+' '));
+   const score=Math.min(words.length,8)*1.5+(upper?9:0)+(brand?5:0)+Math.min(g.font/1000,8)-(/^(?:à|au|aux|avec|pour|de|du|des)\s/i.test(text)?4:0);
+   return {...g,text,score};
+  }).filter(g=>g.text).sort((a,b)=>b.score-a.score||a.index-b.index);
+  if(candidates.length){
+   const best=candidates[0];let title=best.text;
+   const brands=source.filter(g=>isBrand(g.text));
+   if(!knownBrands.some(b=>normalize(title).startsWith(normalize(b)+' '))&&brands.length===1&&!out.brand)out.brand=brands[0].text;
+   // Keep a short subtitle immediately following the product title when present.
+   const next=candidates.find(g=>g.index>best.index&&g.index-best.index<=2&&g.text.length<=35
+    &&(/^(?:à la|au |aux |avec |mon[oïi]|au choix)/i.test(g.text)||g.text===g.text.toLocaleUpperCase('fr-FR')));
+   if(next)title+=' '+next.text;
+   const extras=source.filter(g=>isQuantity(g.text)&&!unitContext.test(g.text)).map(g=>g.text);
+   title=[title,...extras].join(' ');
+   out.name=title;warnings.push('Nom proposé à partir des textes de la diapositive : vérifiez le libellé.');
+  }
+ }
+ if(!out.quantity&&out.name){const q=totalQuantity([out.name]);if(q)Object.assign(out,q);}
+ return {values:out,warnings};
+}
 function batchPlan(doc){
  const paths=new Set((doc.images||[]).map(a=>a.path));
  return (doc.slides||[]).map(slide=>{
@@ -130,13 +224,14 @@ function batchPlan(doc){
   const fallback=monthly.recognized?{values:{...monthly.values,...explicitValues},warnings:[]}:simpleSlideSuggestions(slide,explicitValues);
   // Start from the full title for brand separation so the two fields retain more of the source.
   if(monthly.title&&!explicitValues.name)fallback.values.name=monthly.title;
-  const values=splitSourceTitle(fallback.values);
+  const recovered=recoverSlideSuggestions(slide,fallback.values);
+  const values=splitSourceTitle(recovered.values);
   const fields={};for(const field of yellowFields)fields[field.id]=String(values[field.id]||'').slice(0,field.max);
   fields.unit=labelUnit(fields.unit)||(fields.quantity?'free':'L');
   if(!fields.price||!priceFrom(fields.price))fields.price='';
   if(fields.old&&!priceFrom(fields.old))fields.old='';
   const imgs=[...new Set((slide.imagePaths||[]).filter(p=>paths.has(p)))];
-  const warnings=[...monthly.warnings.filter(w=>!w.startsWith('Un ancien contenu masqué')),...fallback.warnings];
+  const warnings=[...monthly.warnings.filter(w=>!w.startsWith('Un ancien contenu masqué')),...fallback.warnings,...recovered.warnings];
   if(slide.recoveredText)warnings.push('Textes récupérés sous un fond opaque : vérifiez qu’ils correspondent au visuel.');
   if(!slide.blocks?.length)warnings.push('Aucun texte modifiable trouvé. Si la diapositive est une image, saisissez les champs manuellement.');
   if(!fields.name)warnings.push('Nom du produit non reconnu : à compléter.');
@@ -166,13 +261,31 @@ function mountBatchText(host,doc,plan,{ote=false,adSpecs=[]}={}){
    if(!card.open||built)return;built=true;
    for(const spec of specs){
     const label=document.createElement('label'),input=document.createElement(spec.max>90?'textarea':'input');
-    label.textContent=spec.label||spec.id;input.maxLength=spec.max||600;input.value=values[spec.id]||'';
+    label.textContent=spec.label||spec.id;input.maxLength=spec.max||600;input.dataset.pptxField=spec.id;input.value=values[spec.id]||'';
     if(spec.id==='unit'&&!ote){const select=document.createElement('select');for(const u of labelUnits)select.append(new Option(u==='free'?'Texte libre':u,u));select.value=values.unit||'L';label.append(select);select.onchange=()=>{values.unit=select.value;title();};body.append(label);continue;}
     input.oninput=()=>{values[spec.id]=input.value;if(ote){if(spec.id==='notes')row.ad.notesAuto=false;if(spec.id==='oldPrice')row.ad.template=input.value?'crossed':'price';if(spec.id==='capacity'){const q=globalThis.SableAd.quantityParts(input.value);row.ad.capacityUnit=q.unit;}}title();};
     label.append(input);body.append(label);
    }
    const source=document.createElement('details'),st=document.createElement('summary'),list=document.createElement('ul');st.textContent='Textes d’origine ('+slide.blocks.length+')';list.className='pptx-sources';source.append(st,list);
-   for(const block of slide.blocks){const li=document.createElement('li');li.textContent=block.text;list.append(li);}body.append(source);
+   for(const block of slide.blocks){const li=document.createElement('li');li.textContent=block.text;list.append(li);}
+   if(slide.blocks.length){
+    const fieldChoice=document.createElement('select'),textChoice=document.createElement('select'),applyText=document.createElement('button');
+    fieldChoice.setAttribute('aria-label','Champ à remplir');textChoice.setAttribute('aria-label','Texte d’origine à utiliser');
+    for(const spec of specs)if(spec.id!=='unit')fieldChoice.append(new Option(spec.label||spec.id,spec.id));
+    textChoice.append(new Option('Choisir un texte',''));
+    slide.blocks.forEach((b,index)=>textChoice.append(new Option(b.text.slice(0,110),String(index))));
+    applyText.type='button';applyText.className='btn secondary';applyText.textContent='Copier vers le champ';applyText.disabled=true;
+    textChoice.onchange=()=>{applyText.disabled=textChoice.value==='';};
+    applyText.onclick=()=>{
+     if(textChoice.value==='')return;
+     const id=fieldChoice.value,spec=specs.find(f=>f.id===id),input=body.querySelector('[data-pptx-field="'+id+'"]');
+     if(!input||!spec)return;
+     input.value=chosenValue(slide.blocks[Number(textChoice.value)].text,id,!ote).slice(0,spec.max||600);
+     input.dispatchEvent(new Event('input',{bubbles:true}));
+    };
+    source.append(fieldChoice,textChoice,applyText);
+   }
+   body.append(source);
    if(slide.underlay?.length){const extra=document.createElement('details'),s=document.createElement('summary'),ul=document.createElement('ul');s.textContent='Textes sous le fond opaque · à vérifier';ul.className='pptx-sources';extra.append(s,ul);for(const b of slide.underlay){const li=document.createElement('li');li.textContent=b.text;ul.append(li);}body.append(extra);}
    if(row.warnings?.length){const warning=document.createElement('p');warning.className='helper';warning.textContent=row.warnings.join(' ');body.append(warning);}
   };
@@ -212,7 +325,7 @@ async function processLabelBatch(doc,plan,{upload,compose,makeLabel,visualOverri
  await Promise.all(Array.from({length:Math.min(zipOnly?1:Math.max(1,concurrency),Math.max(1,plan.length))},worker));return output;
 }
 function chosenValue(text,field,label){if(['price','old','oldPrice','unitPrice'].includes(field))return priceFrom(text)||text;if(label&&field==='quantity'){const m=String(text).match(/^\s*(\d+(?:[,.]\d+)?)\s*(ml|l|g|kg)\s*$/i);return m?m[1]:text;}return text;}
-globalThis.SablePptxDraft={mountBatchText,suggest,priceTokens,priceFrom,chosenValue,monthlySuggestions,totalQuantity,batchPlan,mergeLabelDrafts,processLabelBatch,splitSourceTitle};
+globalThis.SablePptxDraft={mountBatchText,sourceDate,recoverSlideSuggestions,suggest,priceTokens,priceFrom,chosenValue,monthlySuggestions,totalQuantity,batchPlan,mergeLabelDrafts,processLabelBatch,splitSourceTitle};
 if(typeof document==='undefined')return;
 const controls={};
 function target(prefix){return prefix==='label'?labels[active]:globalThis.AdEditor.productContext();}
