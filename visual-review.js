@@ -42,7 +42,14 @@ function open(blob,options={}){
   apply.disabled=true;keep.hidden=!!options.manual;actions.append(cancel,keep,apply);
   dialog.append(title,name,description);
   if(root.SableAiCutout)dialog.append(engineRow);
-  dialog.append(controls,tabs,viewport,settings,status,actions);
+  dialog.append(controls,tabs,viewport,settings);
+  if(root.SableAdobeHandoff){
+   const handoff=node('div');dialog.append(handoff);
+   root.SableAdobeHandoff.mount(handoff,{title:options.title||'photo',getBlob:()=>blob,onImport:result=>{
+    finish(result);
+   }});
+  }
+  dialog.append(status,actions);
   let alive=true,finished=false,generation=0,result=null,mode='original',sampling=false,tracing=false,polygon=null,points=[],point=null,scale=1,fitMode=true,originalURL='',resultURL='',w=0,h=0;
   const previous=document.activeElement;
   function revokeResult(){if(resultURL)URL.revokeObjectURL(resultURL);resultURL='';}
@@ -139,6 +146,7 @@ function open(blob,options={}){
 }
 root.SableVisualReview={open};
 })(globalThis);
+
 
 
 
