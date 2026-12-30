@@ -218,3 +218,12 @@
 .pptx-guide .guide-review-footer { padding: .7rem; border-top: 1px solid #d5e0d9; }
 
 #ote-batch-create[hidden], #label-pptx-batch-apply[hidden], #ote-batch-results[hidden], #ote-batch-progress[hidden] { display: none !important; }
+
+
+/* Explicit ZIP photo selection */
+.pptx-guide .guide-tile { text-align: center; }
+.pptx-guide .guide-tile img { width: 100%; object-fit: contain; }
+.pptx-guide .guide-tile-action { display: block; padding: .5rem .3rem; margin-top: auto; border-radius: .4rem; background: #e6f0e9; color: #15583f; font-size: .86rem; }
+.pptx-guide .guide-tile.selected .guide-tile-action { background: #176a53; color: white; }
+.pptx-guide .guide-work > .btn.primary { margin: .5rem 0; }
+.pptx-guide .guide-multi { display: flex; align-items: center; gap: .55rem; margin: .6rem 0; cursor: pointer; }
