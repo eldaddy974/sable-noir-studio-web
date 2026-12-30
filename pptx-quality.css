@@ -139,3 +139,16 @@
  .cutout-preview-grid { grid-template-columns:1fr; gap:.25rem; }
  .cutout-preview-viewport { height:26vh; height:26dvh; min-height:140px; }
 }
+
+
+/* Original photos from a local ZIP. */
+.pptx-photos { margin: 1rem 0; padding: .8rem; border: 1px solid #cbd9ce; border-radius: .7rem; }
+.pptx-photos > summary { cursor: pointer; font-weight: 700; }
+.pptx-photos label { display: block; margin: .55rem 0; }
+.pptx-photos select, .pptx-photos input { max-width: 100%; }
+.pptx-photos-compare { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .65rem; margin: .7rem 0; }
+.pptx-photos-compare figure { margin: 0; min-width: 0; }
+.pptx-photos-compare img { width: 100%; height: clamp(110px,22vw,260px); object-fit: contain; background: repeating-conic-gradient(#e2e7e3 0% 25%,#f6f8f6 0% 50%) 0 0 / 16px 16px; }
+.pptx-photos-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
+.pptx-photos button { margin: .2rem .15rem; }
+.pptx-photos [hidden] { display: none !important; }

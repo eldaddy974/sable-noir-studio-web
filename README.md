@@ -34,3 +34,27 @@ le produit dans l’original du comparatif. Les produits qui se touchent peuvent
 nécessiter un contour manuel. L’aperçu du montage apparaît avant la recherche
 Lens sur mobile. Activez « Déplacer au doigt » pour déplacer un calque sur
 l’aperçu. Les réglages de position restent disponibles.
+
+
+## Photos originales avec un PowerPoint
+
+Dans le Studio, ouvrez **Importer les promotions mensuelles (Oté)** ou
+**Importer un PowerPoint complet** pour les étiquettes jaunes. Choisissez le
+PowerPoint, puis ouvrez **Ajouter les photos originales (ZIP)**. Les fichiers
+PNG, JPEG, WebP et AVIF sont lus localement dans le navigateur. Les AVIF sont
+convertis en PNG lorsque le navigateur sait les décoder. Aucun ZIP n’est envoyé
+au serveur. Seuls les visuels retenus sont importés dans la médiathèque lors
+de la création des promotions.
+
+Les suggestions utilisent les noms de fichiers et les noms de produits du
+PowerPoint. Le bouton d’association des correspondances fiables prépare les
+associations non ambiguës. Vérifiez les produits, les variantes et les
+contenances avant la création. Pour un lot, ajoutez plusieurs photos, choisissez
+la disposition et préparez chaque détourage si nécessaire. Vous pouvez conserver
+le visuel PowerPoint pour chaque diapositive. La création reste manuelle et la
+playlist n’est pas publiée automatiquement.
+
+Le ZIP est limité à 250 Mo, 800 photos et 500 Mo décompressés. Chaque photo
+doit faire au plus 30 Mo et 40 mégapixels. Les ZIP64 et chiffrés ne sont pas
+pris en charge. Pour les tests de l’import, exécutez
+`node --test tests/pptx-photos.test.cjs` avec Node 20 ou plus récent.

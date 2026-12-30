@@ -162,7 +162,7 @@ async function processLabelBatch(doc,plan,{upload,compose,makeLabel,visualOverri
  let cursor=0,done=0;
  const visual=async row=>{
   const paths=row.imagePaths.slice(0,8),override=visualOverride(row,paths);if(override&&!variants.has(override))variants.set(override,variants.size+1);const key=JSON.stringify([paths,override?variants.get(override):0]);
-  if(!paths.length)return null;
+  if(!paths.length&&!override)return null;
   if(!cache.has(key))cache.set(key,(async()=>{
    const blobs=override?[]:await Promise.all(paths.map(async path=>({blob:await assets.get(path).blob(),name:assets.get(path).name})));
    const blob=override||(blobs.length===1?blobs[0].blob:await compose(blobs));
@@ -236,7 +236,7 @@ function showBatchResult(w,result){
 }
 function displayBatchPlan(w){
  if(!w.batchPanel)return;
- w.batchPlan=batchPlan(w.doc);w.batchImported=false;w.batchQualityView?.destroy();w.batchQualityView=SablePptxQuality.mountBatch(w.batchQualityHost,w.qualitySession,w.batchPlan);w.batchResults.replaceChildren();w.batchProgress.hidden=true;w.batchProgress.value=0;
+ w.batchPlan=batchPlan(w.doc);w.batchImported=false;w.batchQualityView?.destroy();w.batchPhotosView?.destroy();w.batchPhotosView=globalThis.SablePptxPhotos?.mount(w.batchPhotosHost,w.doc,w.batchPlan,w.qualitySession);w.batchQualityView=SablePptxQuality.mountBatch(w.batchQualityHost,w.qualitySession,w.batchPlan);w.batchResults.replaceChildren();w.batchProgress.hidden=true;w.batchProgress.value=0;
  const total=w.batchPlan.length,withImage=w.batchPlan.filter(x=>x.imagePaths.length).length,flagged=w.batchPlan.filter(x=>x.warnings.length).length;
  w.batchSummary.textContent=total+' diapositive(s) · '+Math.ceil(total/6)+' feuille(s) A4 de 6 · '+withImage+' visuel(s) détecté(s).'+(flagged?' '+flagged+' diapositive(s) à vérifier.':'');
  w.message.textContent='';
@@ -248,7 +248,7 @@ async function applyBatch(w){
  if(w.busy||w.batchImported||!w.doc||!w.batchPlan?.length)return;if(w.qualitySession?.busy){w.batchStatus.textContent='Attendez la fin de l’amélioration du visuel.';return;}
  const doc=w.doc,plan=w.batchPlan,fileName=w.fileName||'PowerPoint';
  try{mergeLabelDrafts(labels,plan);}catch(e){w.batchStatus.textContent=e.message;return;}
- w.busy=true;w.batchApply.disabled=w.apply.disabled=w.file.disabled=w.slide.disabled=true;w.batchQualityHost.inert=true;
+ w.busy=true;w.batchApply.disabled=w.apply.disabled=w.file.disabled=w.slide.disabled=true;w.batchQualityHost.inert=true;w.batchPhotosHost.inert=true;
  w.batchProgress.hidden=false;w.batchProgress.max=plan.length;w.batchProgress.value=0;w.batchStatus.textContent='Importation de '+plan.length+' diapositives…';
  try{
   const result=await processLabelBatch(doc,plan,{
@@ -264,7 +264,7 @@ async function applyBatch(w){
   await load();readSelected();showBatchResult(w,result);
   w.batchApply.textContent='PowerPoint importé';notify(result.length+' étiquettes créées. Vérifiez la planche puis enregistrez ou imprimez.');
  }catch(e){w.batchStatus.textContent='Import interrompu : '+e.message+' Les visuels déjà envoyés restent dans la médiathèque.';}
- finally{w.busy=false;w.batchQualityHost.inert=false;w.batchApply.disabled=w.batchImported;w.apply.disabled=false;w.file.disabled=false;w.slide.disabled=false;w.batchProgress.hidden=true;}
+ finally{w.busy=false;w.batchQualityHost.inert=false;w.batchPhotosHost.inert=false;w.batchApply.disabled=w.batchImported;w.apply.disabled=false;w.file.disabled=false;w.slide.disabled=false;w.batchProgress.hidden=true;}
 }
 function setup(prefix){
  const root=$(prefix+'-pptx-draft');if(!root)return;
@@ -273,11 +273,13 @@ function setup(prefix){
  const w=controls[prefix]={prefix,root,doc:null,mediaSequence:0,busy:false,inputs:{},importSequence:0};
  for(const [key,id]of Object.entries({file:'document',message:'message',body:'body',slide:'slide',sourceDetails:'source-details',sourceSummary:'source-summary',sources:'sources',fields:'fields',mediaBlock:'media-block',media:'media',image:'image',apply:'apply',batchPanel:'batch-panel',batchSummary:'batch-summary',batchApply:'batch-apply',batchProgress:'batch-progress',batchStatus:'batch-status',batchResults:'batch-results'}))w[key]=$(prefix+'-pptx-'+id);
  w.qualityHost=$(prefix+'-pptx-quality');w.batchQualityHost=prefix==='label'?$('label-pptx-batch-quality'):null;
+ if(w.batchQualityHost){w.batchPhotosHost=document.createElement('div');w.batchQualityHost.before(w.batchPhotosHost);}
  if(w.batchApply)w.batchApply.onclick=()=>applyBatch(w);
- w.file.onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file||w.busy)return;const i=++w.importSequence;resetMediaPreview(w);w.qualitySession=null;w.batchQualityView?.destroy();w.batchQualityView=null;w.batchQualityHost?.replaceChildren();w.doc=null;w.body.hidden=true;w.message.textContent='Lecture locale des diapositives…';try{
+ w.file.onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file||w.busy)return;const i=++w.importSequence;resetMediaPreview(w);w.qualitySession=null;w.batchQualityView?.destroy();w.batchQualityView=null;w.batchPhotosView?.destroy();w.batchPhotosView=null;w.batchQualityHost?.replaceChildren();w.batchPhotosHost?.replaceChildren();w.doc=null;w.body.hidden=true;w.message.textContent='Lecture locale des diapositives…';try{
   const doc=await SableVisualGroup.readPptxDocument(file);if(i!==w.importSequence)return;w.doc=doc;w.qualitySession=SablePptxQuality.createSession(doc);w.fileName=file.name;w.slide.replaceChildren(...doc.slides.map(s=>{const found=monthlySuggestions(s,[{id:'name',max:100}],{label:true});return new Option('Diapositive '+s.number+(found.recognized?' — '+found.title.slice(0,65):s.blocks[0]?' — '+s.blocks[0].text.slice(0,65):''),String(s.number-1));}));w.slide.value='0';render(w);displayBatchPlan(w);
  }catch(err){if(i===w.importSequence)w.message.textContent=err.message;}};
  w.slide.onchange=()=>render(w);w.media.onchange=()=>preview(w);w.apply.onclick=()=>apply(w);
 }
 globalThis.PptxDraftImporter={sync};if(!standalone){setup('label');setup('ad');}
 })();
+
