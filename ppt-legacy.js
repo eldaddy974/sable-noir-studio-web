@@ -170,13 +170,17 @@ function read(bytes){
     const isFrame=sp.instance===75&&!!asset&&fullFrame(mapped(coords,m),size,props.get(4));
     if(isFrame)backgrounds.add(asset.signature);
     const isBackdrop=top&&isFrame&&asset.type==='image/jpeg'&&!props.get(4)&&![256,257,258,259,262,263,264,265].some(k=>props.has(k)&&props.get(k)!==0);
-    shapes.push({asset,blocks,isBackdrop,isFrame});
+    shapes.push({asset,blocks,isBackdrop,isFrame,known:!!m});
    }
   }}
   gather(children,true);
   let backdrop=-1;for(let j=0;j<shapes.length;j++)if(shapes[j].isBackdrop)backdrop=j;
   const visible=shapes.slice(backdrop+1),blocks=visible.flatMap(s=>s.blocks).slice(0,160);
-  const images=[...new Set(visible.map(s=>s.asset).filter(Boolean))],number=i+1;
+  // The graphist may have placed an older packshot under a later full-slide
+  // image. Even when that image is PNG or translucent, never propose the
+  // earlier packshot as a product.
+  let lastFrame=-1;for(let j=0;j<shapes.length;j++)if(shapes[j].isFrame)lastFrame=j;
+  const images=[...new Set(shapes.slice(Math.max(backdrop,lastFrame)+1).filter(s=>s.known).map(s=>s.asset).filter(Boolean))],number=i+1;
   
   result.push({number,blocks,imagePaths:images.map(a=>a.path),hiddenLayers:backdrop>0,hasBackdrop:backdrop>=0||shapes.some(s=>s.isFrame)});
  }
@@ -192,4 +196,5 @@ function read(bytes){
 }
 globalThis.SableLegacyPpt={cfb,records,liveDocument,read,textSizes,fullFrame};
 })();
+
 

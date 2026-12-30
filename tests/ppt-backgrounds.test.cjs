@@ -47,3 +47,16 @@ test('binary PPT uses the same full-frame rule regardless of image encoding',()=
  assert.equal(SableLegacyPpt.fullFrame([600,0,900,500],[1000,600]),false);
  assert.equal(SableLegacyPpt.fullFrame([0,0,1000,600],[1000,600],180*65536),true);
 });
+
+test('a later full-slide translucent layer hides old product candidates and placements',()=>{
+ const s=slide([pic('small',400,40,400,500),pic('bg',0,0,1000,600,[e(A,'alphaModFix',{amt:'75000'})]),pic('product',600,50,250,450)]);
+ assert.deepEqual(s.paths,['ppt/media/product.png']);
+ assert.deepEqual(s.placements.map(p=>p.path),['ppt/media/product.png']);
+});
+test('a later full-slide PNG inside a group also cuts off older artwork',()=>{
+ const xf=e(A,'xfrm',{},[e(A,'off',{x:'0',y:'0'}),e(A,'ext',{cx:'1000',cy:'600'}),e(A,'chOff',{x:'0',y:'0'}),e(A,'chExt',{cx:'500',cy:'300'})]);
+ const group=e(P,'grpSp',{},[e(P,'grpSpPr',{},[xf]),pic('bg',0,0,500,300),pic('product',300,25,125,225)]);
+ const s=slide([pic('small',400,40,400,500),group]);
+ assert.deepEqual(s.paths,['ppt/media/product.png']);
+ assert.deepEqual(s.placements.map(p=>p.path),s.paths);
+});
