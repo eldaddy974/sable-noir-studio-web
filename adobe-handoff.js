@@ -1,4 +1,4 @@
-/* Explicit, local file handoff to the Adobe Express website. No image is sent
+/* Explicit, local file handoff to Adobe Firefly. No image is sent
    by this widget. The user uploads it to Adobe and imports the resulting PNG. */
 (function(root){
 'use strict';
@@ -32,19 +32,20 @@ async function inspectPng(file){
  finally{image?.close?.();if(url)URL.revokeObjectURL(url);if(canvas)canvas.width=canvas.height=1;}
 }
 function mount(host,{getBlob,title='photo',onImport}){
- const wrap=node('details',null,'adobe-handoff'),summary=node('summary','Détourer avec Adobe Express'),desc=node('p','Adobe Express s’ouvre dans un autre onglet. Téléchargez le PNG transparent puis importez-le ici.','helper');
+ const wrap=node('details',null,'adobe-handoff'),summary=node('summary','Autres options Adobe'),desc=node('p','Le lien ouvre Adobe Firefly, qui peut demander un compte. Téléchargez le PNG transparent puis importez-le ici.','helper');
  const actions=node('div',null,'adobe-handoff-actions'),download=node('button','1 · Télécharger la photo source','btn secondary');
  download.type='button';
- const link=node('a','2 · Ouvrir Adobe Express','btn secondary');link.href=ADOBE_URL;link.target='_blank';link.rel='noopener noreferrer';
+ const link=node('a','2 · Ouvrir Adobe Firefly','btn secondary');link.href=ADOBE_URL;link.target='_blank';link.rel='noopener noreferrer';
  const label=node('label','3 · Importer le PNG détouré','adobe-handoff-import'),input=node('input');input.type='file';input.accept='image/png,.png';label.append(input);
  const status=node('p',null,'helper');status.setAttribute('role','status');
- actions.append(download,link,label);wrap.append(summary,desc,actions,status);host.append(wrap);
+ const help=node('a','Aide Adobe pour l’extension Photoshop dans Chrome');help.href='https://helpx.adobe.com/photoshop/web/get-set-up/learn-the-basics/install-photoshop-browser-extension-and-open-image.html';help.target='_blank';help.rel='noopener noreferrer';
+ actions.append(download,link,label);wrap.append(summary,desc,actions,status,help);host.append(wrap);
  download.onclick=async()=>{
   download.disabled=true;let url;
   try{
    const blob=await getBlob();if(!blob)throw Error('Photo source indisponible.');
    url=URL.createObjectURL(blob);const a=node('a');a.href=url;a.download=filename(title,blob.type);document.body.append(a);a.click();a.remove();
-   status.textContent='Photo téléchargée. Ouvrez Adobe Express et choisissez ce fichier.';
+   status.textContent='Photo téléchargée. Ouvrez Adobe Firefly et choisissez ce fichier.';
   }catch(e){status.textContent=e.message||'Téléchargement impossible.';}
   finally{download.disabled=false;if(url)setTimeout(()=>URL.revokeObjectURL(url),60000);}
  };
@@ -59,3 +60,4 @@ function mount(host,{getBlob,title='photo',onImport}){
 }
 root.SableAdobeHandoff={mount,inspectPng,filename};
 })(globalThis);
+
