@@ -246,19 +246,31 @@ async function normalizeImage(input){
   }finally{c.width=c.height=1;}
  }finally{URL.revokeObjectURL(url);}
 }
+// The upload may outlive a preview when another consumer shares the request.
+async function birefnetInput(blob){
+ const url=URL.createObjectURL(blob),im=new Image();im.src=url;let c;
+ try{
+  await im.decode();const w=im.naturalWidth,h=im.naturalHeight,scale=Math.min(1,2400/Math.max(w,h),Math.sqrt(5760000/(w*h)));
+  c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*scale));c.height=Math.max(1,Math.round(h*scale));
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height);return await canvasBlob(c);
+ }finally{URL.revokeObjectURL(url);if(c)c.width=c.height=1;}
+}
 async function processBlob(blob,options={}){
- const url=URL.createObjectURL(blob),im=new Image();im.src=url;
- try{await im.decode();const limit=Math.max(1,Math.min(2400,Number(options.maxDimension)||2400)),scale=Math.min(1,limit/Math.max(im.naturalWidth,im.naturalHeight),Math.sqrt(5760000/(im.naturalWidth*im.naturalHeight))),w=Math.max(1,Math.round(im.naturalWidth*scale)),h=Math.max(1,Math.round(im.naturalHeight*scale)),c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(im,0,0,w,h);const id=ctx.getImageData(0,0,w,h);
+ const url=URL.createObjectURL(blob),im=new Image();im.src=url;let workCanvas,trimCanvas;
+ try{await im.decode();if(options.signal?.aborted)throw Error('Détourage interrompu.');const limit=Math.max(1,Math.min(2400,Number(options.maxDimension)||2400)),scale=Math.min(1,limit/Math.max(im.naturalWidth,im.naturalHeight),Math.sqrt(5760000/(im.naturalWidth*im.naturalHeight))),w=Math.max(1,Math.round(im.naturalWidth*scale)),h=Math.max(1,Math.round(im.naturalHeight*scale)),c=document.createElement('canvas');c.width=w;c.height=h;workCanvas=c;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(im,0,0,w,h);const id=ctx.getImageData(0,0,w,h);
  let aiMask=null,aiFailure='',hrResult=null;
  let existingTransparency=false;
  for(let i=3;i<id.data.length;i+=4)if(id.data[i]<20){
   let clear=0;for(let j=3;j<id.data.length;j+=4)if(id.data[j]<20)clear++;
   existingTransparency=clear>w*h*.015&&cutoutPixels(id.data,w,h).kind==='transparent';break;
  }
- const engine=globalThis.SableBirefnet,automatic=!options.polygon&&!options.sample&&options.method!=='classic';
- if(automatic&&!existingTransparency&&engine?.shouldOffer())await engine.ensureEnabled();
- if(automatic&&!existingTransparency&&engine?.enabled()){
-  const cut=await globalThis.SableBirefnet.cutout(blob,()=>canvasBlob(c));
+ const engine=globalThis.SableBirefnet,method=options.method||'auto';
+ const automatic=!options.polygon&&!options.sample&&method!=='classic';
+ const useHR=automatic&&(method==='birefnet'||(method==='auto'&&engine?.enabled()&&!existingTransparency));
+ const useLocal=automatic&&(method==='local'||(method==='auto'&&!useHR&&!existingTransparency&&globalThis.SableAiCutout?.enabled()));
+ if(useHR&&(!existingTransparency||method==='birefnet')){
+  if(!engine||!await engine.ensureEnabled())throw Error('BiRefNet_HR non activé. Choisissez un autre mode.');
+  const cut=await engine.cutout(blob,()=>birefnetInput(blob),options.signal);
   const objectURL=URL.createObjectURL(cut),processed=new Image();
   try{
    processed.src=objectURL;await processed.decode();
@@ -269,13 +281,16 @@ async function processBlob(blob,options={}){
    hrResult={kind:'cutout',data:pixels};
   }finally{URL.revokeObjectURL(objectURL);}
  }
- if(!hrResult&&!existingTransparency&&!engine?.enabled()&&automatic&&globalThis.SableAiCutout?.enabled()){
+ if(!hrResult&&useLocal){
+  if(!globalThis.SableAiCutout)throw Error('IA locale indisponible.');
+  if(method==='local')globalThis.SableAiCutout.setEnabled(true);
   let clear=0;for(let k=0;k<32;k++){
    const x=Math.round(k*(w-1)/31),y=Math.round(k*(h-1)/31);
    for(const i of [x,(h-1)*w+x,y*w,y*w+w-1])if(id.data[i*4+3]<20)clear++;
   }
-  if(clear<64||options.forceAI)try{aiMask=await globalThis.SableAiCutout.mask(blob);}catch(e){if(options.requireAI)throw e;aiFailure=e.message||'IA indisponible.';}
+  if(clear<64||options.forceAI||method==='local')try{aiMask=await globalThis.SableAiCutout.mask(blob);}catch(e){if(options.requireAI||method==='local')throw e;aiFailure=e.message||'IA indisponible.';}
  }
+ if(options.signal?.aborted)throw Error('Détourage interrompu.');
  let result=hrResult||(options.polygon?polygonPixels(id.data,w,h,options.polygon):aiMask?aiMaskPixels(id.data,w,h,aiMask,options.tolerance):cutoutPixels(id.data,w,h,options));
  if(options.componentPoint&&result.kind!=='original')result=isolateComponent(result.data,w,h,options.componentPoint);
  if(result.kind==='original')return {blob,kind:result.kind,reason:result.reason};
@@ -286,7 +301,7 @@ async function processBlob(blob,options={}){
  const cw=right-left+1,ch=bottom-top+1,size=Math.max(cw,ch),shadowAdded=options.shadow!==false;
  // Leave enough transparent room for a soft silhouette shadow, including at the edges.
  const pad=Math.max(5,Math.ceil(size*(shadowAdded ? .10 : .035))),trim=document.createElement('canvas');trim.width=cw+2*pad;trim.height=ch+2*pad;
- const t=trim.getContext('2d');
+ trimCanvas=trim;const t=trim.getContext('2d');
  if(shadowAdded){
   const mask=projectedShadow(result.data,w,left,top,cw,ch,pad),pixels=t.createImageData(mask.width,mask.height);
   for(let i=0;i<mask.alpha.length;i++){const j=i*4;pixels.data[j]=20;pixels.data[j+1]=25;pixels.data[j+2]=35;pixels.data[j+3]=mask.alpha[i];}
@@ -301,7 +316,7 @@ async function processBlob(blob,options={}){
   try{previewBlob=await canvasBlob(preview);}finally{preview.width=preview.height=1;}
  }
  return {blob:await canvasBlob(trim),width:trim.width,height:trim.height,previewBlob,bounds:{x:left/w,y:top/h,width:cw/w,height:ch/h},kind:result.kind,shadowAdded,reason:(result.isolated?(result.otherPixels>8?'Produit isolé':'Un seul ensemble détecté, vérifiez les contours'):hrResult?'Détourage BiRefNet_HR':aiMask?'Détourage IA':result.kind==='cutout'?'Fond détouré':'Photo transparente')+(aiFailure?' · IA indisponible, détourage classique utilisé':'')+' · PNG transparent'+(shadowAdded?' avec ombre portée':'')+'. Vérifiez le produit et ses contours.'};
- }finally{URL.revokeObjectURL(url);}
+ }finally{URL.revokeObjectURL(url);if(workCanvas)workCanvas.width=workCanvas.height=1;if(trimCanvas)trimCanvas.width=trimCanvas.height=1;}
 }
 // Resolution enhancement is deliberately non-generative: interpolate and
 // gently sharpen luminance, without creating invented product details.
@@ -335,13 +350,10 @@ async function enhanceBirefnetBlob(blob){
  const engine=globalThis.SableBirefnet;
  if(!engine)throw Error('BiRefNet_HR est indisponible.');
  if(!await engine.ensureEnabled())throw Error('Activation annulée. Le visuel précédent est conservé.');
- const url=URL.createObjectURL(blob),im=new Image();im.src=url;let canvas;
+ const url=URL.createObjectURL(blob),im=new Image();im.src=url;
  try{
   await im.decode();const fromWidth=im.naturalWidth,fromHeight=im.naturalHeight;
-  const scale=Math.min(1,2400/Math.max(fromWidth,fromHeight),Math.sqrt(5760000/(fromWidth*fromHeight)));
-  canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(fromWidth*scale));canvas.height=Math.max(1,Math.round(fromHeight*scale));
-  const ctx=canvas.getContext('2d');ctx.drawImage(im,0,0,canvas.width,canvas.height);
-  const output=await engine.cutout(blob,()=>canvasBlob(canvas));
+  const output=await engine.cutout(blob,()=>birefnetInput(blob));
   const outURL=URL.createObjectURL(output),out=new Image();
   try{
    out.src=outURL;await out.decode();
@@ -353,7 +365,7 @@ async function enhanceBirefnetBlob(blob){
    if(!clear||!solid)throw Error('BiRefNet_HR n’a pas produit de détourage exploitable. L’original est conservé.');
    return {blob:output,fromWidth,fromHeight,width:out.naturalWidth,height:out.naturalHeight};
   }finally{URL.revokeObjectURL(outURL);}
- }finally{URL.revokeObjectURL(url);if(canvas)canvas.width=canvas.height=1;}
+ }finally{URL.revokeObjectURL(url);}
 }
 async function enhanceBlob(blob){
  const url=URL.createObjectURL(blob),im=new Image();im.src=url;

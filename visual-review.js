@@ -9,7 +9,7 @@ function button(text,cls='btn secondary'){const n=node('button',text,cls);n.type
 function open(blob,options={}){
  if(active)return Promise.reject(Error('Fermez la préparation du visuel en cours.'));
  if(!blob||!root.SablePackshot)return Promise.reject(Error('Visuel ou détourage indisponible.'));
- if(options.preferAI&&!root.SableBirefnet?.enabled()&&root.SableAiCutout&&!root.SableAiCutout.enabled())root.SableAiCutout.setEnabled(true);
+ let method=options.method||(options.preferAI?'local':'auto');
  return new Promise((resolve,reject)=>{
   const dialog=node('dialog','','visual-review'),title=node('h2','Préparer le visuel'),description=node('p','Zoomez, vérifiez les contours et choisissez la version à placer sur la diapositive.','helper');
   title.id='visual-review-title';dialog.setAttribute('aria-labelledby',title.id);
@@ -18,14 +18,13 @@ function open(blob,options={}){
   const controls=node('div','','visual-review-controls'),minus=button('−'),zoom=node('output','Ajusté'),plus=button('+'),fit=button('Ajuster'),native=button('Taille réelle');
   minus.setAttribute('aria-label','Réduire le zoom');plus.setAttribute('aria-label','Augmenter le zoom');
   controls.append(minus,zoom,plus,fit,native);
-  const engine=button(''),engineRow=node('div','','visual-review-controls');
-  function engineLabel(){if(root.SableAiCutout){engine.className=root.SableAiCutout.enabled()?'btn secondary':'btn primary';engine.textContent=root.SableAiCutout.enabled()?'Utiliser le détourage classique':'Activer le détourage IA';}}
-  engineLabel();
-  engineRow.append(engine);
+  const engineRow=node('div','','visual-review-controls');
+  if(root.SableAiCutout?.methodControl)engineRow.append(root.SableAiCutout.methodControl(value=>{
+   method=value;point=null;polygon=null;stopTrace();updateTabs();process();
+  },method));
   if(root.SableAiCutout?.modeControl)engineRow.append(root.SableAiCutout.modeControl(()=>{
-   if(root.SableAiCutout.enabled()&&!tracing){point=null;polygon=null;process();}
+   if(method==='local'||(method==='auto'&&root.SableAiCutout.enabled()&&!root.SableBirefnet?.enabled()))process();
   }));
-  engineRow.append(node('small','Les photos restent dans le navigateur.','helper'));
   const tabs=node('div','','visual-review-controls'),before=button('Original'),after=button('Détouré'),sampleButton=button('Choisir le fond');
   const trace=button('Tracer le contour'),undo=button('Retirer le dernier point'),complete=button('Terminer le contour');
  undo.hidden=complete.hidden=true;tabs.append(before,after,sampleButton,trace,undo,complete);
@@ -44,9 +43,8 @@ function open(blob,options={}){
   apply.disabled=true;keep.hidden=!!options.manual;actions.append(cancel,keep,apply);
   dialog.append(title,name,description);
   if(root.SableAiCutout)dialog.append(engineRow);
-  engineRow.hidden=!!root.SableBirefnet?.enabled();
   if(root.SableBirefnet)root.SableBirefnet.mountControl(dialog,enabled=>{
-   engineRow.hidden=enabled;point=null;polygon=null;stopTrace();updateTabs();process();
+   method='auto';const select=engineRow.querySelector('select');if(select)select.value=method;point=null;polygon=null;stopTrace();updateTabs();process();
   });
   dialog.append(controls,tabs,viewport,settings);
   if(root.SableAdobeHandoff){
@@ -55,8 +53,12 @@ function open(blob,options={}){
     finish(result);
    }});
   }
+  if(root.SableRemoveBgHandoff){
+   const handoff=node('div');dialog.append(handoff);
+   root.SableRemoveBgHandoff.mount(handoff,{title:options.title||'photo',getBlob:()=>blob,onImport:result=>finish(result)});
+  }
   dialog.append(status,actions);
-  let alive=true,finished=false,generation=0,result=null,mode='original',sampling=false,tracing=false,polygon=null,points=[],point=null,scale=1,fitMode=true,originalURL='',resultURL='',w=0,h=0;
+  let controller=null,alive=true,finished=false,generation=0,result=null,mode='original',sampling=false,tracing=false,polygon=null,points=[],point=null,scale=1,fitMode=true,originalURL='',resultURL='',w=0,h=0;
   const previous=document.activeElement;
   function revokeResult(){if(resultURL)URL.revokeObjectURL(resultURL);resultURL='';}
   function updateTabs(){
@@ -91,11 +93,11 @@ function open(blob,options={}){
    image.src=which==='cutout'?resultURL:originalURL;
   }
   async function process(){
-   const run=++generation;result=null;revokeResult();apply.disabled=true;updateTabs();
+   const run=++generation;controller?.abort();controller=new AbortController();result=null;revokeResult();apply.disabled=true;updateTabs();
    if(mode==='cutout')show('original');
    status.textContent='Préparation du détourage…';
    try{
-    const out=await root.SablePackshot.processBlob(blob,{tolerance:Number(tol.value),sample:point,polygon,shadow:shadow.checked,maxDimension:2400,requireAI:!!root.SableAiCutout?.enabled()&&!point&&!polygon});
+    const out=await root.SablePackshot.processBlob(blob,{tolerance:Number(tol.value),sample:point,polygon,shadow:shadow.checked,maxDimension:2400,method,signal:controller.signal,requireAI:method==='local'||(method==='auto'&&!!root.SableAiCutout?.enabled()&&!root.SableBirefnet?.enabled())});
     if(!alive||run!==generation)return;
     if(out.kind==='original'){status.textContent=out.reason+' Choisissez le fond ou tracez le contour pour réessayer.';return;}
     result=out;resultURL=URL.createObjectURL(out.blob);apply.disabled=false;
@@ -110,13 +112,8 @@ function open(blob,options={}){
   root.addEventListener?.('sable-ai-cutout-progress',progress);
   const hrProgress=e=>{if(alive&&root.SableBirefnet?.enabled())status.textContent=e.detail.label;};
   root.addEventListener?.('sable-birefnet-progress',hrProgress);
-  engine.onclick=()=>{
-   if(!root.SableAiCutout)return;
-   root.SableAiCutout.setEnabled(!root.SableAiCutout.enabled());engineLabel();
-   point=null;polygon=null;stopTrace();updateTabs();process();
-  };
   function finish(value,error){
-   if(finished)return;finished=true;alive=false;generation++;root.removeEventListener?.('sable-ai-cutout-progress',progress);root.removeEventListener?.('sable-birefnet-progress',hrProgress);
+   if(finished)return;finished=true;alive=false;generation++;controller?.abort();root.removeEventListener?.('sable-ai-cutout-progress',progress);root.removeEventListener?.('sable-birefnet-progress',hrProgress);
    if(dialog.open)dialog.close();dialog.remove();if(originalURL)URL.revokeObjectURL(originalURL);revokeResult();active=null;
    previous?.focus?.();if(error)reject(error);else resolve(value);
   }

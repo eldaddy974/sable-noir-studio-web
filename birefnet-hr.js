@@ -60,9 +60,11 @@ function errorFor(message){
  if(/quota|runs limit|zerogpu|exceeded/i.test(message||''))return Error('Quota Hugging Face épuisé. Réactivez BiRefNet_HR avec votre jeton ou réessayez plus tard.');
  return Error('La démo BiRefNet_HR est indisponible. Réessayez plus tard ou désactivez ce mode.');
 }
-async function execute(originalFile,makeInput){
+async function execute(originalFile,makeInput,signal){
  if(!active)throw Error('BiRefNet_HR a été désactivé.');
  const controller=new AbortController();controllers.add(controller);
+ const abort=()=>controller.abort();
+ if(signal?.aborted)abort();else signal?.addEventListener('abort',abort,{once:true});
  const timer=setTimeout(()=>controller.abort(),480000);
  const headers=token?{'X-HF-Authorization':'Bearer '+token}:{};
  const opts={signal:controller.signal,credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'};
@@ -133,14 +135,40 @@ async function execute(originalFile,makeInput){
   if(e.name==='AbortError')throw Error('Détourage interrompu ou délai dépassé.');
   if(e instanceof TypeError)throw Error('Connexion à Hugging Face impossible. Vérifiez le réseau puis réessayez.');
   throw e;
- }finally{clearTimeout(timer);controllers.delete(controller);}
+ }finally{clearTimeout(timer);controllers.delete(controller);signal?.removeEventListener('abort',abort);}
 }
-function cutout(original,makeInput){
+function cutout(original,makeInput,signal){
  if(!active)return Promise.reject(Error('BiRefNet_HR est désactivé.'));
- if(cache.has(original))return cache.get(original);
- const version=generation;
- const p=tail.catch(()=>{}).then(()=>{if(version!==generation)throw Error('Détourage interrompu.');return execute(original,makeInput);});
- tail=p.catch(()=>{});cache.set(original,p);p.catch(()=>cache.delete(original));return p;
+ if(signal?.aborted)return Promise.reject(Error('Détourage interrompu.'));
+ let task=cache.get(original);
+ if(!task){
+  const version=generation,controller=new AbortController();
+  task={controller,users:0,settled:false,promise:null};
+  const current=task;
+  task.promise=tail.catch(()=>{}).then(()=>{
+   if(version!==generation||controller.signal.aborted)throw Error('Détourage interrompu.');
+   return execute(original,makeInput,controller.signal);
+  });
+  tail=task.promise.catch(()=>{});cache.set(original,task);
+  task.promise.then(()=>{current.settled=true;},()=>{
+   current.settled=true;if(cache.get(original)===current)cache.delete(original);
+  });
+ }
+ task.users++;
+ return new Promise((resolve,reject)=>{
+  let done=false;
+  function finish(fn,value){
+   if(done)return;done=true;signal?.removeEventListener('abort',cancel);task.users--;
+   if(!task.settled&&task.users===0){
+    if(cache.get(original)===task)cache.delete(original);
+    task.controller.abort();
+   }
+   fn(value);
+  }
+  function cancel(){finish(reject,Error('Détourage interrompu.'));}
+  signal?.addEventListener('abort',cancel,{once:true});
+  task.promise.then(v=>finish(resolve,v),e=>finish(reject,e));
+ });
 }
 // Show the two versions before replacing a visual in any Studio workflow.
 function compare(original,cut){

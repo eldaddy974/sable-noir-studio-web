@@ -106,3 +106,19 @@ Le détourage produit un PNG transparent à comparer à l’original. Le modèle
 ne restaure pas les détails absents de la photo. Les options de détourage local,
 de tracé manuel et d’agrandissement restent disponibles. Les photos envoyées
 à la démo sont soumises aux conditions du service tiers.
+
+
+## Détourage sur plusieurs diapositives
+
+Dans l’import PowerPoint avec ZIP, chaque photo propose « Détourer avec
+BiRefNet_HR » et « Essayer l’IA locale ». Le sélecteur de méthode permet
+aussi de passer au mode classique. Les échecs peuvent être relancés.
+Changer de méthode ou fermer l’aperçu interrompt la demande distante lorsqu’elle n’est plus utilisée.
+
+## RemoveBG.net
+
+Dans « Détourer avec RemoveBG.net », téléchargez la source, ouvrez le site
+et importez le PNG transparent obtenu. Le Studio ne transmet pas la photo
+automatiquement à ce site. RemoveBG.net ne publie pas d’API d’intégration
+identifiée et ses conditions encadrent la réutilisation de son contenu.
+Vérifiez les conditions du site pour un usage professionnel.

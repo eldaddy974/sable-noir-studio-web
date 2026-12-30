@@ -13,14 +13,15 @@ function open(blob,options={}){
   const controls=el('div','','cutout-preview-controls'),minus=btn('−'),zoom=el('output','Ajusté'),plus=btn('+'),fit=btn('Ajuster'),native=btn('Taille réelle');
   minus.setAttribute('aria-label','Réduire le zoom');plus.setAttribute('aria-label','Augmenter le zoom');
   controls.append(minus,zoom,plus,fit,native);
-  const engine=btn(''),engineHelp=el('small','Le mode léger est recommandé sur mobile. Le mode détaillé demande plus de mémoire. Les photos restent dans le navigateur.','helper'),engineRow=el('div','','cutout-preview-controls');
-  function engineLabel(){if(!root.SableAiCutout)return;engine.className=root.SableAiCutout.enabled()?'btn secondary':'btn primary';engine.textContent=root.SableAiCutout.enabled()?'Utiliser le détourage classique':'Activer le détourage IA';}
-  engineLabel();engineRow.append(engine);
+  let method=options.method||(options.preferAI?'local':'auto');
+  const engineRow=el('div','','cutout-preview-controls');
+  if(root.SableAiCutout?.methodControl)engineRow.append(root.SableAiCutout.methodControl(value=>{
+   method=value;revision++;pending=true;result=null;apply.disabled=true;run();
+  },method));
   if(root.SableAiCutout?.modeControl)engineRow.append(root.SableAiCutout.modeControl(()=>{
-   if(!root.SableAiCutout.enabled())return;
+   if(method!=='local'&&method!=='auto')return;
    revision++;pending=true;result=null;apply.disabled=true;run();
   }));
-  engineRow.append(engineHelp);
   const grid=el('div','','cutout-preview-grid');
   function pane(label){
    const figure=el('figure'),caption=el('figcaption',label),viewport=el('div','','cutout-preview-viewport'),stage=el('div','','cutout-preview-stage'),image=el('img');
@@ -36,12 +37,16 @@ function open(blob,options={}){
   const status=el('p','','helper');status.setAttribute('role','status');
   const actions=el('div','','cutout-preview-controls'),cancel=btn('Annuler'),apply=btn('Appliquer ce détourage','btn primary');apply.disabled=true;actions.append(cancel,apply);
   if(root.SableAiCutout)dialog.append(heading,engineRow);else dialog.append(heading);
-  engineRow.hidden=!!root.SableBirefnet?.enabled();
   if(root.SableBirefnet)root.SableBirefnet.mountControl(dialog,enabled=>{
-   engineRow.hidden=enabled;revision++;pending=true;result=null;apply.disabled=true;run();
+   method='auto';const select=engineRow.querySelector('select');if(select)select.value=method;revision++;pending=true;result=null;apply.disabled=true;run();
   });
-  dialog.append(controls,isolationRow,grid,label,status,actions);
-  let alive=true,sourceURL='',resultURL='',timer=0,revision=0,busy=false,pending=false,result=null,scale=1,fitMode=true,syncing=false;
+  dialog.append(controls,isolationRow,grid,label);
+  if(root.SableRemoveBgHandoff){
+   const handoff=el('div');dialog.append(handoff);
+   root.SableRemoveBgHandoff.mount(handoff,{title:options.title||'photo',getBlob:()=>blob,onImport:result=>finish({result,tolerance:Number(range.value),sample:null})});
+  }
+  dialog.append(status,actions);
+  let controller=null,runningRevision=-1,alive=true,sourceURL='',resultURL='',timer=0,revision=0,busy=false,pending=false,result=null,scale=1,fitMode=true,syncing=false;
   const revoke=()=>{if(resultURL)URL.revokeObjectURL(resultURL);resultURL='';};
   let bounds=null,displayWidth=0,displayHeight=0;
   function fitScale(){
@@ -78,18 +83,20 @@ function open(blob,options={}){
    b.viewport.scrollLeft=x*Math.max(0,b.viewport.scrollWidth-b.viewport.clientWidth);b.viewport.scrollTop=y*Math.max(0,b.viewport.scrollHeight-b.viewport.clientHeight);syncing=false;
   });
   async function run(){
-   clearTimeout(timer);timer=0;if(!alive||busy)return;busy=true;pending=false;const id=revision,tolerance=Number(range.value);
+   clearTimeout(timer);timer=0;if(!alive||(busy&&runningRevision===revision))return;
+   controller?.abort();controller=new AbortController();busy=true;pending=false;
+   const id=revision,tolerance=Number(range.value);runningRevision=id;
    status.textContent='Calcul du détourage automatique…';apply.disabled=true;
    try{
-    const useAI=!!root.SableAiCutout?.enabled()&&!options.sample;
-    const out=await root.SablePackshot.processBlob(blob,{tolerance,sample:options.sample||null,shadow:options.shadow!==false,maxDimension:2400,preview:true,requireAI:useAI,forceAI:!!options.preferAI,componentPoint});
+    const useAI=method==='local'||(method==='auto'&&!!root.SableAiCutout?.enabled()&&!root.SableBirefnet?.enabled()&&!options.sample);
+    const out=await root.SablePackshot.processBlob(blob,{tolerance,sample:options.sample||null,shadow:options.shadow!==false,maxDimension:2400,preview:true,method,signal:controller.signal,requireAI:useAI,forceAI:method==='local',componentPoint});
     if(!alive||id!==revision)return;
     revoke();result=null;
     if(out.kind==='original'||!out.previewBlob){after.image.removeAttribute('src');status.textContent=out.reason||'Détourage automatique indisponible.';return;}
     result=out;bounds=out.bounds||null;resultURL=URL.createObjectURL(out.previewBlob);after.image.src=resultURL;
     status.textContent=out.reason;apply.disabled=false;
    }catch(e){if(alive&&id===revision){result=null;status.textContent=e.message||'Détourage impossible.';}}
-   finally{busy=false;if(alive&&(pending||id!==revision))run();}
+   finally{if(runningRevision===id){busy=false;if(alive&&(pending||id!==revision))run();}}
   }
   const progress=e=>{
    if(!alive||!busy||!root.SableAiCutout?.enabled())return;
@@ -99,11 +106,6 @@ function open(blob,options={}){
   root.addEventListener?.('sable-ai-cutout-progress',progress);
   const hrProgress=e=>{if(alive&&busy&&root.SableBirefnet?.enabled())status.textContent=e.detail.label;};
   root.addEventListener?.('sable-birefnet-progress',hrProgress);
-  engine.onclick=()=>{
-   if(!root.SableAiCutout)return;
-   root.SableAiCutout.setEnabled(!root.SableAiCutout.enabled());engineLabel();
-   revision++;pending=true;result=null;apply.disabled=true;run();
-  };
   function setPicking(value){
    picking=value;isolate.setAttribute('aria-pressed',String(value));isolateHelp.hidden=!value;
    before.image.style.cursor=value?'crosshair':'';resetIsolation.hidden=!componentPoint;
@@ -118,7 +120,7 @@ function open(blob,options={}){
   range.oninput=()=>{value.textContent=range.value;revision++;pending=true;apply.disabled=true;status.textContent='Mise à jour de l’aperçu…';clearTimeout(timer);timer=setTimeout(run,180);};
   range.onchange=()=>{clearTimeout(timer);if(pending)run();};
   function finish(out){
-   if(!alive)return;alive=false;clearTimeout(timer);root.removeEventListener?.('sable-ai-cutout-progress',progress);root.removeEventListener?.('sable-birefnet-progress',hrProgress);if(dialog.open)dialog.close();dialog.remove();if(sourceURL)URL.revokeObjectURL(sourceURL);revoke();active=false;previous?.focus?.();resolve(out);
+   if(!alive)return;alive=false;controller?.abort();clearTimeout(timer);root.removeEventListener?.('sable-ai-cutout-progress',progress);root.removeEventListener?.('sable-birefnet-progress',hrProgress);if(dialog.open)dialog.close();dialog.remove();if(sourceURL)URL.revokeObjectURL(sourceURL);revoke();active=false;previous?.focus?.();resolve(out);
   }
   cancel.onclick=()=>finish(null);apply.onclick=()=>{if(result&&!apply.disabled)finish({result,tolerance:Number(range.value),sample:options.sample||null});};
   dialog.addEventListener('cancel',e=>{e.preventDefault();finish(null);});dialog.addEventListener('close',()=>finish(null));

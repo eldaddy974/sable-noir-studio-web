@@ -21,6 +21,14 @@ function modeControl(onChange){
  }
  select.value=mode;select.onchange=()=>{setMode(select.value);onChange?.();};label.append(select);return label;
 }
+function methodControl(onChange,initial='auto'){
+ const label=document.createElement('label'),select=document.createElement('select');
+ label.append(document.createTextNode('Méthode de détourage '));
+ for(const [value,text] of [['auto','Automatique'],['birefnet','BiRefNet_HR'],['local','IA locale'],['classic','Classique']]){
+  const option=document.createElement('option');option.value=value;option.textContent=text;select.append(option);
+ }
+ select.value=initial;select.onchange=()=>onChange(select.value);label.append(select);return label;
+}
 function stop(message){
  if(worker)worker.terminate();worker=null;cache=new WeakMap();
  for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error(message));}pending.clear();
@@ -76,6 +84,6 @@ function mask(blob){
  })();
  cache.set(blob,promise);promise.catch(()=>cache.delete(blob));return promise;
 }
-root.SableAiCutout={enabled,setEnabled,getMode,setMode,modeControl,mask};
+root.SableAiCutout={enabled,setEnabled,getMode,setMode,modeControl,methodControl,mask};
 })(globalThis);
 

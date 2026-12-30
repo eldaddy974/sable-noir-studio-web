@@ -174,7 +174,7 @@ function mount(host,doc,plan,session){
  const targetButton=createTarget(),targetWasHidden=targetButton?.hidden;
  let archive=null,current=null,alive=true,revision=0,loadRevision=0,working=false,stopRequested=false;
  let guidePage=0,guideRevision=0,guideBlob=null,guideBlobKey='',guideUrl='',refUrl='';
- const thumbs=new Map(),PAGE=12,reviewItems=new Map(),reviewErrors=new Map(),reviewUrls=new Map(),reviewRefs=new Map(),rawSelections=new Set(),multiModes=new Map(),autoCuts=new Map(),autoAligned=new Set();
+ const thumbs=new Map(),PAGE=12,reviewItems=new Map(),reviewErrors=new Map(),reviewUrls=new Map(),reviewRefs=new Map(),rawSelections=new Set(),multiModes=new Map(),autoCuts=new Map(),originals=new Map(),autoAligned=new Set();
  let reviewEpoch=0;
  let editing=false,sequential=false,reviewUpdating=false,reviewWorking=false;
  function refreshZip(){
@@ -222,10 +222,22 @@ function mount(host,doc,plan,session){
  const url=b=>{const u=URL.createObjectURL(b);urls.add(u);return u;};
  const message=t=>{if(alive)status.textContent=t;};
  const key=(entry)=>entry.id;
- async function blobFor(entry){return prepared.get(key(entry))?.blob||archive.photo(entry);}
+ async function blobFor(entry){
+  const k=key(entry),ready=prepared.get(k);if(ready)return ready.blob;
+  if(!originals.has(k)){
+   const source=archive,job=source.photo(entry).catch(e=>{if(originals.get(k)===job)originals.delete(k);throw e;});
+   originals.set(k,job);
+   if(originals.size>8)originals.delete(originals.keys().next().value);
+  }
+  return originals.get(k);
+ }
  async function cutFor(entry){
   const k=key(entry),reviewed=prepared.get(k);if(reviewed)return reviewed.blob;
-  if(!autoCuts.has(k))autoCuts.set(k,(async()=>L().cutout(await blobFor(entry)))());
+  if(!autoCuts.has(k)){
+   const job=(async()=>L().cutout(await blobFor(entry)))().catch(e=>{if(autoCuts.get(k)===job)autoCuts.delete(k);throw e;});
+   autoCuts.set(k,job);
+   if(autoCuts.size>12)autoCuts.delete(autoCuts.keys().next().value);
+  }
   return autoCuts.get(k);
  }
  async function blobsFor(items){
@@ -494,20 +506,32 @@ function mount(host,doc,plan,session){
   guidePicked.replaceChildren();
   for(const entry of items){
    const line=el('div',null,'guide-picked-row'),name=el('span',entry.name+(prepared.has(key(entry))?(prepared.get(key(entry)).kind==='original'?' · Original retenu':' · Détourage enregistré'):'')),edit=button(prepared.has(key(entry))?'Modifier le détourage':'Détourer'),remove=button('Retirer');
-   const prepare=preferAI=>task(async()=>{
+   const prepare=(method='auto')=>task(async()=>{
     const result=await root.SableVisualReview.open(await blobFor(entry),{title:entry.name,
-     preferAI,shadow:items.length===1,acceptLabel:items.length>1?'Ajouter ce détourage au montage':undefined});
+     method,preferAI:method==='local',shadow:items.length===1,acceptLabel:items.length>1?'Ajouter ce détourage au montage':undefined});
     if(result&&alive){session.clearZip(row.number,row.imagePaths||[]);prepared.set(keyOfEntry(entry),result);autoCuts.delete(keyOfEntry(entry));rawSelections.delete(row.number);autoAligned.delete(row.number);scenes.delete(row.number);renderGuide();}
    });
-   edit.onclick=()=>prepare(false);
+   edit.onclick=()=>prepare();
    remove.onclick=()=>{setSelected(selected().filter(e=>e.id!==entry.id));renderGuide();};
    line.append(name,edit);
+   if(root.SableBirefnet){
+    const hr=button('Détourer avec BiRefNet_HR');hr.onclick=()=>prepare('birefnet');line.append(hr);
+   }
    if(root.SableAiCutout){
-    const ai=button('Détourer par IA sans compte Adobe');
+    const ai=button('Essayer l’IA locale');
     ai.title='Téléchargement initial du modèle local, environ 16 à 188 Mo selon le mode.';
-    ai.onclick=()=>prepare(true);line.append(ai);
+    ai.onclick=()=>prepare('local');line.append(ai);
    }
    line.append(remove);guidePicked.append(line);
+   if(root.SableRemoveBgHandoff&&archive){
+    const source=archive,slot=el('div',null,'guide-adobe-slot');guidePicked.append(slot);
+    root.SableRemoveBgHandoff.mount(slot,{title:entry.name,getBlob:()=>source.photo(entry),onImport:result=>{
+     if(!alive||archive!==source||!selections.get(row.number)?.some(e=>e.id===entry.id))throw Error('Cette photo n’est plus sélectionnée.');
+     session.clearZip(row.number,row.imagePaths||[]);prepared.set(keyOfEntry(entry),result);autoCuts.delete(keyOfEntry(entry));
+     rawSelections.delete(row.number);autoAligned.delete(row.number);scenes.delete(row.number);
+     if(current===row)renderGuide();
+    }});
+   }
    if(root.SableAdobeHandoff&&archive){
     const source=archive,slot=el('div',null,'guide-adobe-slot');guidePicked.append(slot);
     root.SableAdobeHandoff.mount(slot,{title:entry.name,getBlob:()=>source.photo(entry),onImport:result=>{
@@ -551,7 +575,7 @@ function mount(host,doc,plan,session){
     for(const entry of items){
      if(!alive||run!==guideRevision)return;
      try{blobs.push(raw?await blobFor(entry):await cutFor(entry));}
-     catch{failed.push(entry.name);blobs.push(await blobFor(entry));}
+     catch(e){failed.push(entry.name+' ('+(e.message||'échec')+')');blobs.push(await blobFor(entry));}
     }
     if(!alive||run!==guideRevision)return;
     const layoutChoice=guideLayout.value;
@@ -698,7 +722,7 @@ function mount(host,doc,plan,session){
    const f=file.files?.[0];file.value='';if(!f)return;
    const run=++loadRevision;message('Lecture du ZIP…');
    const next=await zip(f);if(!alive||run!==loadRevision)return;
-   clearThumbs();clearReview();rawSelections.clear();multiModes.clear();autoCuts.clear();autoAligned.clear();editing=false;archive=next;session.beginZip();selections.clear();layouts.clear();prepared.clear();scenes.clear();proposals.clear();references.clear();showProposals();body.hidden=false;
+   clearThumbs();clearReview();rawSelections.clear();multiModes.clear();autoCuts.clear();originals.clear();autoAligned.clear();editing=false;archive=next;session.beginZip();selections.clear();layouts.clear();prepared.clear();scenes.clear();proposals.clear();references.clear();showProposals();body.hidden=false;
    select.replaceChildren(...rows.map(r=>new Option('Diapositive '+r.number+' · '+titleOf(r),String(r.number))));
    switchRow();refreshZip();loaded=true;message('ZIP chargé. Cliquez sur « Préparer les associations » pour obtenir le récapitulatif.');
   });
