@@ -58,3 +58,28 @@ Le ZIP est limité à 250 Mo, 800 photos et 500 Mo décompressés. Chaque photo
 doit faire au plus 30 Mo et 40 mégapixels. Les ZIP64 et chiffrés ne sont pas
 pris en charge. Pour les tests de l’import, exécutez
 `node --test tests/pptx-photos.test.cjs` avec Node 20 ou plus récent.
+
+### Reconstituer les montages de produits
+
+Dans l’import PowerPoint des promotions Oté ou des étiquettes jaunes, ajoutez
+le ZIP des photos originales. Pour les lots, choisissez **Proposer les montages
+des offres groupées**. Le Studio recherche des photos candidates par leur nom,
+compare leurs détails au visuel PowerPoint et estime leur position, leur taille,
+leur rotation et leur ordre de superposition. Vérifiez les propositions avec
+**Voir la diapositive**, puis **Reconstruire et ajuster les chevauchements**.
+Le déplacement au doigt, la taille, la rotation et l’ordre des calques sont
+modifiables. Utilisez ensuite **Utiliser les montages proposés** ou validez
+chaque montage séparément.
+
+Un passage propose jusqu’à huit montages. Les offres non reconnues restent à
+vérifier. Vous pouvez ajouter les photos une par une et choisir
+**Reproduire le montage PowerPoint**. Un visuel aplati ne contient pas les
+parties masquées des produits ni l’ordre explicite des calques. La
+reconstruction est estimée à partir des détails visibles et des originaux du
+ZIP. Vérifiez les variantes, les contours et les chevauchements avant la
+création. Certains fonds nécessitent un détourage manuel. La mise en page
+finale conserve le modèle Studio choisi pour la promotion.
+
+Tests locaux des transformations et de la reconnaissance sur des images
+synthétiques, avec Node 20 ou plus récent
+`node --test tests/pptx-layout.test.cjs`.

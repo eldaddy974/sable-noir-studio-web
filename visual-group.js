@@ -79,6 +79,40 @@ function coversSlide(pic,path,size){
  const [x,y,w,h]=[off.getAttribute('x'),off.getAttribute('y'),ext.getAttribute('cx'),ext.getAttribute('cy')].map(Number);
  return [x,y,w,h].every(Number.isFinite)&&x<=0&&y<=0&&x+w>=size.w&&y+h>=size.h;
 }
+// Keep picture geometry for reconstructing the product montage, including groups.
+function picturePlacements(nodes,relationships,map){
+ const L=globalThis.SablePptxLayout;if(!L)return null;
+ const result=[];let valid=true;
+ function transform(xf){
+  if(!xf)return null;
+  const off=direct(xf,DRAW,'off'),ext=direct(xf,DRAW,'ext');if(!off||!ext)return null;
+  const [x,y,w,h]=[off.getAttribute('x'),off.getAttribute('y'),ext.getAttribute('cx'),ext.getAttribute('cy')].map(Number);
+  if(![x,y,w,h].every(Number.isFinite)||w<=0||h<=0)return null;
+  const flag=k=>['1','true'].includes(xf.getAttribute(k));
+  return L.unitTransform(x,y,w,h,Number(xf.getAttribute('rot')||0)/60000,flag('flipH'),flag('flipV'));
+ }
+ function walk(node,parent,depth){
+  if(depth>20){valid=false;return;}
+  if(node.namespaceURI!==PPT)return;
+  if(node.localName==='grpSp'){
+   const xf=direct(direct(node,PPT,'grpSpPr'),DRAW,'xfrm'),m=transform(xf),co=direct(xf,DRAW,'chOff'),ce=direct(xf,DRAW,'chExt');
+   if(!m||!co||!ce){valid=false;return;}
+   const [x,y,w,h]=[co.getAttribute('x'),co.getAttribute('y'),ce.getAttribute('cx'),ce.getAttribute('cy')].map(Number);
+   if(![x,y,w,h].every(Number.isFinite)||w<=0||h<=0){valid=false;return;}
+   const next=L.mul(parent,L.mul(m,[1/w,0,0,1/h,-x/w,-y/h]));
+   for(const child of node.children)walk(child,next,depth+1);
+  }else if(node.localName==='pic'){
+   const path=picturePath(node,relationships,map),props=direct(node,PPT,'spPr'),xf=direct(props,DRAW,'xfrm'),m=transform(xf);
+   if(!path||!m){valid=false;return;}
+   const geom=direct(props,DRAW,'prstGeom');if(geom&&geom.getAttribute('prst')!=='rect'){valid=false;return;}
+   const fill=direct(node,PPT,'blipFill'),crop=direct(fill,DRAW,'srcRect'),values=['l','t','r','b'].map(k=>Number(crop?.getAttribute(k)||0)/100000);
+   if(values.some(v=>!Number.isFinite(v)||v<0)||values[0]+values[2]>=1||values[1]+values[3]>=1){valid=false;return;}
+   result.push({path,matrix:L.mul(parent,m),crop:values});
+  }
+ }
+ for(const node of nodes)walk(node,[1,0,0,1,0,0],0);
+ return valid&&result.length?result:null;
+}
 function visibleSlide(doc,relationships,map,size){
  const tree=doc.getElementsByTagNameNS(PPT,'spTree')[0];if(!tree)return {blocks:textBlocks(doc),paths:[],hiddenLayers:false};
  const shapes=[...tree.children];let backdrop=-1;
@@ -98,7 +132,7 @@ function visibleSlide(doc,relationships,map,size){
   const pics=node.localName==='pic'?[node]:[...node.getElementsByTagNameNS(PPT,'pic')];
   for(const pic of pics){const path=picturePath(pic,relationships,map);if(path&&!paths.includes(path))paths.push(path);}
  }
- return {blocks:blocks.slice(0,160),paths,hiddenLayers:backdrop>=0&&shapes.slice(0,backdrop).some(x=>['sp','pic','grpSp','graphicFrame'].includes(x.localName)),hasBackdrop:backdrop>=0};
+ return {blocks:blocks.slice(0,160),paths,placements:picturePlacements(visible,relationships,map),hiddenLayers:backdrop>=0&&shapes.slice(0,backdrop).some(x=>['sp','pic','grpSp','graphicFrame'].includes(x.localName)),hasBackdrop:backdrop>=0};
 }
 function relationshipMap(doc){return new Map([...doc.getElementsByTagNameNS('*','Relationship')].filter(x=>x.getAttribute('TargetMode')!=='External').map(x=>[x.getAttribute('Id'),x.getAttribute('Target')||'']));}
 async function readPptxDocument(file){
@@ -121,7 +155,7 @@ async function readPptxDocument(file){
   const extracted=visibleSlide(doc,relationships,map,slideSize),blocks=extracted.blocks,paths=extracted.paths;
   // Fallback only for exporters without a shape tree; never reintroduce hidden artwork.
   if(!paths.length&&!extracted.hasBackdrop)for(const t of relationships.values()){const m=t.match(/^\.\.\/media\/([^/]+)$/);if(m&&map.has('ppt/media/'+m[1])&&!paths.includes('ppt/media/'+m[1]))paths.push('ppt/media/'+m[1]);}
-  const text=blocks.map(b=>b.text).join(' · ').slice(0,300);for(const path of paths){const list=refs.get(path)||[];list.push({slide:n,text});refs.set(path,list);}slides.push({number:n,blocks,imagePaths:paths,hiddenLayers:extracted.hiddenLayers,hasBackdrop:extracted.hasBackdrop});
+  const text=blocks.map(b=>b.text).join(' · ').slice(0,300);for(const path of paths){const list=refs.get(path)||[];list.push({slide:n,text});refs.set(path,list);}slides.push({number:n,blocks,imagePaths:paths,placements:extracted.placements,hiddenLayers:extracted.hiddenLayers,hasBackdrop:extracted.hasBackdrop});
 
  }
  const assets=images.map(entry=>({path:entry.name,name:entry.name.split('/').pop(),slides:refs.get(entry.name)||[],type:TYPES[entry.name.split('.').pop().toLowerCase()],async blob(){return new Blob([await unzipEntry(bytes,entry)],{type:this.type});}}));
