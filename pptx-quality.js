@@ -7,6 +7,7 @@ const keyOf=(slide,paths)=>JSON.stringify([slide,pathsOf(paths)]);
 function createSession(doc){
  const assets=new Map(doc.images.map(a=>[a.path,a])),records=new Map();
  let pending=0;
+ function hold(){pending++;let released=false;return ()=>{if(!released){released=true;pending--;}};}
  function record(slide,paths){
   const key=keyOf(slide,paths);
   if(!records.has(key))records.set(key,{chosen:'original',result:null,source:null,original:null,loading:null,enhancing:null});
@@ -48,7 +49,7 @@ function createSession(doc){
   const r=records.get(keyOf(slide,paths));
   return r?.chosen==='enhanced'?r.result?.blob||null:r?.chosen==='source'?r.source?.blob||null:null;
  }
- return {original,enhance,choose,selectSource,sourceInfo,override,record,get busy(){return pending>0;}};
+ return {original,enhance,choose,selectSource,sourceInfo,override,record,hold,get busy(){return pending>0;}};
 }
 function node(tag,cls,text){
  const el=document.createElement(tag);if(cls)el.className=cls;if(text)el.textContent=text;return el;
@@ -159,6 +160,7 @@ function mountBatch(host,session,plan){
 }
 root.SablePptxQuality={createSession,mount,mountBatch,keyOf};
 })(globalThis);
+
 
 
 
