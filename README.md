@@ -122,3 +122,6 @@ et importez le PNG transparent obtenu. Le Studio ne transmet pas la photo
 automatiquement à ce site. RemoveBG.net ne publie pas d’API d’intégration
 identifiée et ses conditions encadrent la réutilisation de son contenu.
 Vérifiez les conditions du site pour un usage professionnel.
+
+### Studio 1.0.77 — détourage local
+Les calculs locaux sont exécutés un par un. Une annulation ou un arrêt du moteur libère les ressources et permet de relancer le détourage. Le bouton « Relancer le détourage » apparaît en cas d’échec. Le mode léger utilise moins de mémoire. Les images restent dans le navigateur.

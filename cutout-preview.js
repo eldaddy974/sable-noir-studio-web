@@ -35,7 +35,7 @@ function open(blob,options={}){
   const label=el('label','Tolérance du fond '),value=el('output'),range=el('input');range.type='range';range.min='0';range.max='95';range.step='1';
   const initial=Number(options.tolerance??36);range.value=String(Math.max(0,Math.min(95,Number.isFinite(initial)?initial:36)));value.textContent=range.value;label.append(value,range);
   const status=el('p','','helper');status.setAttribute('role','status');
-  const actions=el('div','','cutout-preview-controls'),cancel=btn('Annuler'),apply=btn('Appliquer ce détourage','btn primary');apply.disabled=true;actions.append(cancel,apply);
+  const actions=el('div','','cutout-preview-controls'),cancel=btn('Annuler'),retry=btn('Relancer le détourage'),apply=btn('Appliquer ce détourage','btn primary');apply.disabled=true;retry.hidden=true;actions.append(cancel,retry,apply);
   if(root.SableAiCutout)dialog.append(heading,engineRow);else dialog.append(heading);
   if(root.SableBirefnet)root.SableBirefnet.mountControl(dialog,enabled=>{
    method='auto';const select=engineRow.querySelector('select');if(select)select.value=method;revision++;pending=true;result=null;apply.disabled=true;run();
@@ -83,7 +83,7 @@ function open(blob,options={}){
    b.viewport.scrollLeft=x*Math.max(0,b.viewport.scrollWidth-b.viewport.clientWidth);b.viewport.scrollTop=y*Math.max(0,b.viewport.scrollHeight-b.viewport.clientHeight);syncing=false;
   });
   async function run(){
-   clearTimeout(timer);timer=0;if(!alive||(busy&&runningRevision===revision))return;
+   clearTimeout(timer);timer=0;retry.hidden=true;if(!alive||(busy&&runningRevision===revision))return;
    controller?.abort();controller=new AbortController();busy=true;pending=false;
    const id=revision,tolerance=Number(range.value);runningRevision=id;
    status.textContent='Calcul du détourage automatique…';apply.disabled=true;
@@ -92,10 +92,10 @@ function open(blob,options={}){
     const out=await root.SablePackshot.processBlob(blob,{tolerance,sample:options.sample||null,shadow:options.shadow!==false,maxDimension:2400,preview:true,method,signal:controller.signal,requireAI:useAI,forceAI:method==='local',componentPoint});
     if(!alive||id!==revision)return;
     revoke();result=null;
-    if(out.kind==='original'||!out.previewBlob){after.image.removeAttribute('src');status.textContent=out.reason||'Détourage automatique indisponible.';return;}
+    if(out.kind==='original'||!out.previewBlob){after.image.removeAttribute('src');status.textContent=out.reason||'Détourage automatique indisponible.';retry.hidden=false;return;}
     result=out;bounds=out.bounds||null;resultURL=URL.createObjectURL(out.previewBlob);after.image.src=resultURL;
     status.textContent=out.reason;apply.disabled=false;
-   }catch(e){if(alive&&id===revision){result=null;status.textContent=e.message||'Détourage impossible.';}}
+   }catch(e){if(alive&&id===revision){result=null;status.textContent=e.message||'Détourage impossible.';retry.hidden=false;}}
    finally{if(runningRevision===id){busy=false;if(alive&&(pending||id!==revision))run();}}
   }
   const progress=e=>{
@@ -122,7 +122,7 @@ function open(blob,options={}){
   function finish(out){
    if(!alive)return;alive=false;controller?.abort();clearTimeout(timer);root.removeEventListener?.('sable-ai-cutout-progress',progress);root.removeEventListener?.('sable-birefnet-progress',hrProgress);if(dialog.open)dialog.close();dialog.remove();if(sourceURL)URL.revokeObjectURL(sourceURL);revoke();active=false;previous?.focus?.();resolve(out);
   }
-  cancel.onclick=()=>finish(null);apply.onclick=()=>{if(result&&!apply.disabled)finish({result,tolerance:Number(range.value),sample:options.sample||null});};
+  retry.onclick=()=>{revision++;pending=true;run();};cancel.onclick=()=>finish(null);apply.onclick=()=>{if(result&&!apply.disabled)finish({result,tolerance:Number(range.value),sample:options.sample||null});};
   dialog.addEventListener('cancel',e=>{e.preventDefault();finish(null);});dialog.addEventListener('close',()=>finish(null));
   document.body.append(dialog);
   try{sourceURL=URL.createObjectURL(blob);dialog.showModal();before.image.src=sourceURL;if(options.startPicking){setPicking(true);status.textContent='Touchez le produit à conserver dans l’image originale.';}run();}catch{finish(null);}

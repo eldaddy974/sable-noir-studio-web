@@ -39,8 +39,8 @@ function open(blob,options={}){
   shadowLabel.append(shadow,document.createTextNode(' Ajouter une ombre portée'));
   settings.append(tolLabel,shadowLabel);
   const status=node('p','','helper');status.setAttribute('role','status');
-  const actions=node('div','','visual-review-controls'),cancel=button('Annuler'),keep=button('Utiliser l’original'),apply=button(options.preview?'Afficher le détourage dans le comparatif':'Utiliser le PNG détouré','btn primary');
-  apply.disabled=true;keep.hidden=!!options.manual;actions.append(cancel,keep,apply);
+  const actions=node('div','','visual-review-controls'),cancel=button('Annuler'),retry=button('Relancer le détourage'),keep=button('Utiliser l’original'),apply=button(options.preview?'Afficher le détourage dans le comparatif':'Utiliser le PNG détouré','btn primary');
+  apply.disabled=true;retry.hidden=true;keep.hidden=!!options.manual;actions.append(cancel,retry,keep,apply);
   dialog.append(title,name,description);
   if(root.SableAiCutout)dialog.append(engineRow);
   if(root.SableBirefnet)root.SableBirefnet.mountControl(dialog,enabled=>{
@@ -93,17 +93,17 @@ function open(blob,options={}){
    image.src=which==='cutout'?resultURL:originalURL;
   }
   async function process(){
-   const run=++generation;controller?.abort();controller=new AbortController();result=null;revokeResult();apply.disabled=true;updateTabs();
+   const run=++generation;retry.hidden=true;controller?.abort();controller=new AbortController();result=null;revokeResult();apply.disabled=true;updateTabs();
    if(mode==='cutout')show('original');
    status.textContent='Préparation du détourage…';
    try{
     const out=await root.SablePackshot.processBlob(blob,{tolerance:Number(tol.value),sample:point,polygon,shadow:shadow.checked,maxDimension:2400,method,signal:controller.signal,requireAI:method==='local'||(method==='auto'&&!!root.SableAiCutout?.enabled()&&!root.SableBirefnet?.enabled())});
     if(!alive||run!==generation)return;
-    if(out.kind==='original'){status.textContent=out.reason+' Choisissez le fond ou tracez le contour pour réessayer.';return;}
+    if(out.kind==='original'){status.textContent=out.reason+' Choisissez le fond ou tracez le contour pour réessayer.';retry.hidden=false;return;}
     result=out;resultURL=URL.createObjectURL(out.blob);apply.disabled=false;
     apply.textContent=options.acceptLabel||(options.preview?'Afficher le détourage dans le comparatif':out.shadowAdded?'Utiliser le PNG détouré avec ombre':'Utiliser le PNG détouré');
     status.textContent=out.reason;show('cutout');
-   }catch(e){if(alive&&run===generation)status.textContent=e.message||'Détourage impossible. L’original reste disponible.';}
+   }catch(e){if(alive&&run===generation){status.textContent=e.message||'Détourage impossible. L’original reste disponible.';retry.hidden=false;}}
   }
   const progress=e=>{
    if(!alive||!root.SableAiCutout?.enabled())return;
@@ -141,7 +141,7 @@ function open(blob,options={}){
   undo.onclick=()=>{points.pop();drawOutline();updateTabs();};
   complete.onclick=()=>{if(points.length<3)return;polygon=points.slice();stopTrace();updateTabs();process();};
   tol.oninput=()=>{tolValue.textContent=tol.value;};tol.onchange=()=>{if(!tracing){polygon=null;point=null;process();}};shadow.onchange=()=>{if(!tracing)process();};
-  cancel.onclick=()=>finish(null);keep.onclick=()=>selected(false);apply.onclick=()=>selected(true);
+  retry.onclick=()=>process();cancel.onclick=()=>finish(null);keep.onclick=()=>selected(false);apply.onclick=()=>selected(true);
   dialog.addEventListener('cancel',e=>{e.preventDefault();finish(null);});
   dialog.addEventListener('close',()=>{if(!finished)finish(null);});
   document.body.append(dialog);active=dialog;

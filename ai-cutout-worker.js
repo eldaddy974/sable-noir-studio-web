@@ -54,14 +54,16 @@ async function infer(message){
  if(message.input.byteLength!==3*size*size*4)throw Error('Dimensions de l’image invalides.');
  const session=await initialize(mode);progress('Analyse du produit',0,0);
  const tensor=new ort.Tensor('float32',new Float32Array(message.input),[1,3,size,size]);
- const output=(await session.run({[session.inputNames[0]]:tensor},[session.outputNames[0]]))[session.outputNames[0]];
- const values=output.data;if(values.length!==size*size)throw Error('Dimensions du masque IA inattendues.');
- let lo=Infinity,hi=-Infinity;for(let i=0;i<values.length;i++){const v=values[i];if(!Number.isFinite(v))throw Error('Masque IA invalide.');lo=Math.min(lo,v);hi=Math.max(hi,v);}
- const mask=new Uint8Array(values.length),range=hi-lo;
- if(hi<.05||range<.00001)throw Error('Le modèle ne distingue pas de produit sur cette image.');
- for(let i=0;i<values.length;i++)mask[i]=Math.round(255*Math.max(0,Math.min(1,(values[i]-lo)/range)));
- tensor.dispose?.();output.dispose?.();
- self.postMessage({type:'mask',id:message.id,width:size,height:size,mask:mask.buffer},[mask.buffer]);
+ let output;
+ try{
+  output=(await session.run({[session.inputNames[0]]:tensor},[session.outputNames[0]]))[session.outputNames[0]];
+  const values=output.data;if(values.length!==size*size)throw Error('Dimensions du masque IA inattendues.');
+  let lo=Infinity,hi=-Infinity;for(let i=0;i<values.length;i++){const v=values[i];if(!Number.isFinite(v))throw Error('Masque IA invalide.');lo=Math.min(lo,v);hi=Math.max(hi,v);}
+  const mask=new Uint8Array(values.length),range=hi-lo;
+  if(hi<.05||range<.00001)throw Error('Le modèle ne distingue pas de produit sur cette image.');
+  for(let i=0;i<values.length;i++)mask[i]=Math.round(255*Math.max(0,Math.min(1,(values[i]-lo)/range)));
+  self.postMessage({type:'mask',id:message.id,width:size,height:size,mask:mask.buffer},[mask.buffer]);
+ }finally{tensor.dispose?.();output?.dispose?.();}
 }
 self.onmessage=e=>{
  const m=e.data;if(m?.type!=='infer')return;

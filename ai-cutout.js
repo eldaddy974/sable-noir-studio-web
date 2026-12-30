@@ -2,9 +2,10 @@
 (function(root){
 'use strict';
 const KEY='sable-noir-ai-cutout-v1',MODE_KEY='sable-noir-ai-cutout-mode-v1';
-let mode=/Android|iPhone|iPad|Mobile/i.test(globalThis.navigator?.userAgent||'')?'light':'detail';
+// Prefer the smaller model to leave memory available for successive slides.
+let mode='light';
 try{const saved=localStorage.getItem(MODE_KEY);if(saved==='light'||saved==='detail')mode=saved;}catch{}
-let active=false,worker=null,serial=0,cache=new WeakMap(),pending=new Map();
+let active=false,worker=null,serial=0,cache=new WeakMap(),running=null,queue=[],jobs=new Set(),idleTimer=0;
 try{active=localStorage.getItem(KEY)==='on';}catch{}
 function enabled(){return active;}
 function getMode(){return mode;}
@@ -29,9 +30,33 @@ function methodControl(onChange,initial='auto'){
  }
  select.value=initial;select.onchange=()=>onChange(select.value);label.append(select);return label;
 }
+function disposeWorker(){
+ clearTimeout(idleTimer);idleTimer=0;
+ if(worker){worker.onmessage=null;worker.onerror=null;worker.terminate();worker=null;}
+}
+function finishJob(job,error,value){
+ if(!jobs.has(job))return;
+ jobs.delete(job);clearTimeout(job.timer);
+ if(error){if(cache.get(job.blob)===job)cache.delete(job.blob);}
+ else {job.done=true;job.value=value;}
+ for(const listener of job.listeners){
+  listener.signal?.removeEventListener('abort',listener.abort);
+  if(error)listener.reject(error);else listener.resolve(value);
+ }
+ job.listeners.clear();
+ if(running===job)running=null;
+ queueMicrotask(pump);
+}
 function stop(message){
- if(worker)worker.terminate();worker=null;cache=new WeakMap();
- for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error(message));}pending.clear();
+ disposeWorker();queue=[];cache=new WeakMap();
+ for(const job of [...jobs])finishJob(job,Error(message));
+ running=null;
+}
+function abortError(){return Error('Détourage IA interrompu.');}
+function cancelIfUnused(job){
+ if(job.listeners.size||!jobs.has(job))return;
+ if(running===job)disposeWorker();
+ finishJob(job,abortError());
 }
 function setEnabled(value){
  active=!!value;try{localStorage.setItem(KEY,active?'on':'off');}catch{}
@@ -43,15 +68,49 @@ function announce(detail){
 function getWorker(){
  if(worker)return worker;
  if(typeof Worker==='undefined'||!root.crypto?.subtle)throw Error('Détourage IA indisponible dans ce navigateur.');
- worker=new Worker(new URL('ai-cutout-worker.js?v=1.0.61',document.baseURI));
- worker.onmessage=e=>{
-  const m=e.data;if(m.type==='progress'){announce(m);return;}
-  const p=pending.get(m.id);if(!p)return;pending.delete(m.id);clearTimeout(p.timer);
-  if(m.type==='mask')p.resolve({data:new Uint8Array(m.mask),width:m.width,height:m.height});
-  else p.reject(Error(m.message||'Détourage IA impossible.'));
+ const current=new Worker(new URL('ai-cutout-worker.js?v=1.0.77',document.baseURI));worker=current;
+ current.onmessage=e=>{
+  if(worker!==current)return;
+  const m=e.data,job=running;
+  if(m.type==='progress'){
+   if(job){armTimeout(job);announce(m);}return;
+  }
+  if(!job||m.id!==job.id)return;
+  if(m.type==='mask')finishJob(job,null,{data:new Uint8Array(m.mask),width:m.width,height:m.height});
+  else {disposeWorker();finishJob(job,Error(m.message||'Détourage IA impossible.'));}
  };
- worker.onerror=()=>stop('Le moteur IA n’a pas pu démarrer. Vérifiez la connexion et la mémoire disponible.');
- return worker;
+ current.onerror=e=>{
+  e.preventDefault?.();if(worker!==current)return;
+  const job=running;disposeWorker();
+  if(job)finishJob(job,Error('Le moteur IA s’est arrêté. Relancez le détourage ou choisissez le mode léger.'));
+ };
+ return current;
+}
+function armTimeout(job){
+ clearTimeout(job.timer);
+ job.timer=setTimeout(()=>{
+  if(running!==job)return;
+  disposeWorker();finishJob(job,Error('Le moteur IA ne répond plus. Relancez le détourage ou choisissez le mode léger.'));
+ },180000);
+}
+function pump(){
+ if(running||!active)return;
+ clearTimeout(idleTimer);idleTimer=0;
+ let job;while(queue.length&&!job){const candidate=queue.shift();if(jobs.has(candidate))job=candidate;}
+ if(!job){
+  // Release the model after inactivity, keeping downloaded assets in browser storage.
+  if(worker)idleTimer=setTimeout(disposeWorker,60000);
+  return;
+ }
+ running=job;armTimeout(job);
+ (async()=>{
+  const values=await tensorFor(job.blob,job.mode);
+  if(running!==job||!jobs.has(job))return;
+  const w=getWorker();w.postMessage({type:'infer',id:job.id,mode:job.mode,input:values.buffer},[values.buffer]);
+ })().catch(e=>{
+  if(running!==job)return;
+  disposeWorker();finishJob(job,e);
+ });
 }
 async function tensorFor(blob,selectedMode){
  const size=selectedMode==='light'?320:1024;
@@ -69,20 +128,26 @@ async function tensorFor(blob,selectedMode){
   c.width=c.height=1;return values;
  }finally{URL.revokeObjectURL(url);}
 }
-function mask(blob){
+function mask(blob,options={}){
+ const signal=options.signal;
  if(!active)return Promise.reject(Error('Détourage IA désactivé.'));
- if(cache.has(blob))return cache.get(blob);
- const selectedMode=mode;
- const promise=(async()=>{
-  const values=await tensorFor(blob,selectedMode);if(!active||mode!==selectedMode)throw Error('Détourage IA désactivé.');
-  const w=getWorker(),id=++serial;
-  return new Promise((resolve,reject)=>{
-   const timer=setTimeout(()=>stop('Le détourage IA a dépassé le délai disponible.'),600000);
-   pending.set(id,{resolve,reject,timer});
-   try{w.postMessage({type:'infer',id,mode:selectedMode,input:values.buffer},[values.buffer]);}catch(e){clearTimeout(timer);pending.delete(id);reject(e);}
-  });
- })();
- cache.set(blob,promise);promise.catch(()=>cache.delete(blob));return promise;
+ if(signal?.aborted)return Promise.reject(abortError());
+ let job=cache.get(blob);
+ if(job?.done)return Promise.resolve(job.value);
+ if(!job){
+  job={id:++serial,blob,mode,listeners:new Set(),timer:0,done:false};
+  cache.set(blob,job);jobs.add(job);queue.push(job);
+ }
+ return new Promise((resolve,reject)=>{
+  const listener={resolve,reject,signal,abort:null};
+  listener.abort=()=>{
+   if(!job.listeners.delete(listener))return;
+   signal?.removeEventListener('abort',listener.abort);reject(abortError());cancelIfUnused(job);
+  };
+  job.listeners.add(listener);signal?.addEventListener('abort',listener.abort,{once:true});
+  if(signal?.aborted)listener.abort();
+  queueMicrotask(pump);
+ });
 }
 root.SableAiCutout={enabled,setEnabled,getMode,setMode,modeControl,methodControl,mask};
 })(globalThis);
