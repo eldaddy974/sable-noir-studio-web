@@ -1,0 +1,254 @@
+/* Shared, single-list PowerPoint review for Oté promotions and yellow labels. */
+(function(root){
+'use strict';
+const A=root.SableAd;
+const make=(tag,cls='',text='')=>{const el=document.createElement(tag);if(cls)el.className=cls;if(text)el.textContent=text;return el;};
+const button=(text,cls='btn secondary')=>{const b=make('button',cls,text);b.type='button';return b;};
+const specs={
+ ote:[['product','Nom du produit',110,true],['capacity','Contenance ou nombre d’unités',55],['price','Prix de vente',24],['oldPrice','Ancien prix',24],['hook','Mois ou accroche',90],['notes','Mentions',180,true],['signature','Signature',90]],
+ yellow:[['brand','Marque',45],['name','Nom du produit',100,true],['price','Prix de vente',12],['old','Ancien prix',12],['quantity','Contenance ou texte',55],['unit','Unité',12],['note','Mention complémentaire',85,true]]
+};
+function fields(row,kind){return kind==='ote'?row.ad.fields:row.fields;}
+function problems(row,kind){
+ const f=fields(row,kind),name=kind==='ote'?f.product:f.name,old=kind==='ote'?f.oldPrice:f.old;
+ const result=[];
+ if(!String(name||'').trim())result.push('Nom du produit à renseigner.');
+ const price=A.parsePrice(f.price),previous=old?A.parsePrice(old):null;
+ if(price===null)result.push('Prix de vente à renseigner ou à corriger.');
+ if(old&&(previous===null||price!==null&&previous<=price))result.push('Vérifiez l’ancien prix, qui doit dépasser le prix de vente.');
+ if(kind==='ote'&&row.ad.capacityUnit!=='free'&&f.capacity&&!A.validQuantity(A.quantityParts(f.capacity).value,row.ad.capacityUnit))result.push('Vérifiez la contenance ou choisissez le texte libre.');
+ if(kind==='yellow'&&f.quantity&&f.unit!=='free'&&!A.validQuantity(f.quantity,f.unit))result.push('Vérifiez la contenance ou choisissez le texte libre.');
+ return result;
+}
+function mount(host,{doc=null,rows,kind,fileName='',actions=[],onChange=()=>{}}){
+ if(!host||!rows?.length)return null;
+ const session=doc?root.SablePptxQuality.createSession(doc):null;
+ let index=0,alive=true,revision=0,paintRevision=0,zip=null,zipRevision=0,busy=false,dirty=!!doc,searchView=null,urls=[],timer=null,zipName='';
+ const choices=rows.map(r=>({type:'powerpoint',mediaId:(r.ad||r).mediaId||null,blob:null,name:''}));
+ const originalCache=new Map(),imageCache=new Map(),materialized=new Map(),listButtons=[];
+ const wrap=make('section','import-workspace'),head=make('div','iw-heading'),heading=make('h3','','Vérifier les créations'),count=make('p','helper');
+ head.append(heading,count);
+ const grid=make('div','iw-grid'),nav=make('nav','iw-nav'),list=make('div','iw-list'),nextBad=button('Premier à vérifier'),editor=make('section','iw-editor'),preview=make('section','iw-preview');
+ nav.setAttribute('aria-label','Diapositives');nav.append(make('h4','','Diapositives'),nextBad,list);
+ const editTitle=make('h4'),editFields=make('div','iw-fields'),warn=make('div','iw-warnings');
+ editor.append(editTitle,editFields,warn);
+ const canvas=make('canvas','iw-ad-preview');canvas.width=kind==='yellow'?626:640;canvas.height=kind==='yellow'?358:360;
+ preview.append(make('h4','','Aperçu final'),canvas);
+ const visuals=make('div','iw-visuals'),originalCard=make('figure','iw-visual-card'),selectedCard=make('figure','iw-visual-card');
+ function card(fig,label){const img=make('img'),empty=make('span','','Aucun visuel'),area=make('div','iw-image');img.alt=label;img.hidden=true;area.append(img,empty);const zoom=button('Voir en grand');zoom.disabled=true;fig.append(make('figcaption','',label),area,zoom);return {img,empty,zoom};}
+ const original=card(originalCard,doc?'PowerPoint':'Visuel enregistré'),selected=card(selectedCard,'Visuel retenu');
+ visuals.append(originalCard,selectedCard);preview.append(visuals);
+ const keep=button(doc?'Choisir le visuel PowerPoint':'Choisir le visuel enregistré'),noImage=button('Sans visuel'),fileLabel=make('label','btn secondary','Importer un visuel'),file=make('input');
+ file.type='file';file.accept='image/png,image/jpeg,image/webp,image/avif,image/gif';file.hidden=true;fileLabel.append(file);
+ const chooseBar=make('div','iw-choices');chooseBar.append(keep,fileLabel,noImage);preview.append(chooseBar);
+ const zipDetails=make('details','iw-extra'),zipFile=make('input'),zipStatus=make('p','helper'),zipSelect=make('select'),zipUse=button('Choisir cette photo du ZIP');
+ zipFile.type='file';zipFile.accept='.zip';zipSelect.setAttribute('aria-label','Photo du ZIP');zipSelect.disabled=zipUse.disabled=true;
+ zipDetails.append(make('summary','','Choisir une photo du ZIP'),zipFile,zipStatus,zipSelect,zipUse);preview.append(zipDetails);
+ const advanced=make('details','iw-extra'),review=button('Détourer ou préparer le visuel'),search=button('Rechercher avec Google Lens'),gallery=button('Galerie Google Images'),compose=button('Composer plusieurs produits'),searchHost=make('div');searchHost.hidden=true;
+ advanced.append(make('summary','','Outils visuels supplémentaires'),review,gallery,search,compose,searchHost);preview.append(advanced);
+ let styleView=null;
+ if(kind==='ote'&&root.SableAdControls){
+  const appearance=make('details','iw-extra'),applyStyle=button('Appliquer cette apparence à tout le lot');
+  appearance.append(make('summary','','Thème et couleurs'),applyStyle);editor.append(appearance);
+  styleView=root.SableAdControls.mountStyle(appearance,{id:'iw-style-'+Math.random().toString(36).slice(2),getStyle:()=>rows[index].ad,
+   change:style=>{Object.assign(rows[index].ad,style);changed();paint();}});
+  applyStyle.onclick=()=>{const style=root.SableAdControls.styleOf(rows[index].ad);for(const r of rows)Object.assign(r.ad,style);changed();paint();report('Apparence appliquée à toutes les diapositives.');};
+ }
+ const source=make('details','iw-extra'),sourceList=make('ul','pptx-sources');source.append(make('summary','','Textes d’origine'),sourceList);editor.append(source);
+ const footer=make('div','iw-footer'),status=make('p','helper'),actionBar=make('div','iw-actions');status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ const actionButtons=actions.map(a=>{const b=button(a.label,a.primary?'btn primary':'btn secondary');b.onclick=()=>run(a);actionBar.append(b);return b;});
+ footer.append(actionBar,status);wrap.append(head,grid,footer);grid.append(nav,editor,preview);host.replaceChildren(wrap);
+ const report=s=>{if(alive)status.textContent=s;};
+ function beforeUnload(e){if(dirty){e.preventDefault();e.returnValue='';}}
+ root.addEventListener('beforeunload',beforeUnload);
+ function changed(){revision++;dirty=true;onChange(rows);updateList();}
+ function updateList(){
+  const bad=rows.filter(r=>problems(r,kind).length).length;
+  count.textContent=(fileName?fileName+' · ':'')+rows.length+' diapositives · '+(bad?bad+' à vérifier':'textes prêts');
+  nextBad.disabled=!bad;
+  listButtons.forEach((b,i)=>{const f=fields(rows[i],kind),name=kind==='ote'?f.product:f.name,issue=problems(rows[i],kind).length;
+   b.textContent=(issue?'● ':'✓ ')+(rows[i].number||i+1)+' · '+(name?.trim()||'Produit à compléter');
+   b.classList.toggle('iw-active',i===index);b.classList.toggle('iw-incomplete',!!issue);b.setAttribute('aria-current',i===index?'true':'false');
+  });
+ }
+ rows.forEach((r,i)=>{const b=button('','iw-list-item');b.onclick=()=>select(i);listButtons.push(b);list.append(b);});
+ nextBad.onclick=()=>{const i=rows.findIndex(r=>problems(r,kind).length);if(i>=0)select(i);};
+ function originalBlob(i){
+  if(!doc||!session||!rows[i].imagePaths?.length)return Promise.resolve(null);
+  if(!originalCache.has(i)){
+   const r=rows[i],p=(root.SablePptxLayout?.hasReference(doc,r.number)?root.SablePptxLayout.referenceFor(doc,r.number,session):session.original(r.number,r.imagePaths)).catch(()=>session.original(r.number,r.imagePaths)).catch(e=>{originalCache.delete(i);throw e;});
+   originalCache.set(i,p);
+  }return originalCache.get(i);
+ }
+ async function blobFor(i){
+  const c=choices[i];if(c.type==='none')return null;if(c.type==='file')return c.blob;
+  if(doc)return originalBlob(i);return null;
+ }
+ function remoteFor(i){const c=choices[i];return c.type==='powerpoint'&&!doc&&c.mediaId?state.media.find(m=>m.id===c.mediaId)?.url||'':'';}
+ function revoke(){for(const url of urls)URL.revokeObjectURL(url);urls=[];}
+ function showCard(c,blob,url,label){
+  c.img.hidden=!(blob||url);c.empty.hidden=!!(blob||url);c.zoom.disabled=!(blob||url);
+  if(blob||url){const src=blob?URL.createObjectURL(blob):url;if(blob)urls.push(src);c.img.src=src;c.zoom.onclick=()=>root.SableVisualCompare.openZoom([{blob,url,label}]);}
+  else {c.img.removeAttribute('src');c.zoom.onclick=null;}
+ }
+ async function imageFor(blob,url){
+  if(!blob&&!url)return null;const key=blob||url;
+  if(!imageCache.has(key)){
+   const p=(async()=>{if(blob&&typeof createImageBitmap==='function')return createImageBitmap(blob);
+    const im=new Image();im.crossOrigin='anonymous';const src=blob?URL.createObjectURL(blob):url;
+    try{im.src=src;await im.decode();return im;}finally{if(blob)URL.revokeObjectURL(src);}
+   })().catch(e=>{imageCache.delete(key);throw e;});imageCache.set(key,p);
+  }return imageCache.get(key);
+ }
+ async function paint(i=index){
+  const gen=++paintRevision;let image=null,blob=null,url='';
+  try{blob=await blobFor(i);url=remoteFor(i);image=await imageFor(blob,url);}catch(e){if(gen===paintRevision)report('Visuel indisponible. Choisissez une autre image.');}
+  if(!alive||gen!==paintRevision||i!==index)return;
+  try{
+   const ctx=canvas.getContext('2d'),r=rows[i];
+   if(kind==='ote'){r.ad.template=r.ad.fields.oldPrice?'crossed':'price';A.render(ctx,r.ad,image,{placeholders:true});}
+   else{
+    ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
+    const template=await root.sableNoirLoadTemplate();if(!alive||gen!==paintRevision)return;
+    root.sableNoirDrawTicket(ctx,template,{...emptyLabel(),...r.fields,type:'price',mediaId:null},0,0,626,358,{hasContent,normalizePrice,displayNote,unitPrices,labelHeadings:A.labelHeadings},image);
+   }
+  }catch(e){if(alive&&gen===paintRevision)report('Aperçu indisponible : '+e.message);}
+ }
+ async function refreshVisual(i=index){
+  const gen=++visualRevision;revoke();showCard(original,null,null,'PowerPoint');showCard(selected,null,null,'Visuel retenu');
+  const start=Date.now();let tick;
+  const waiting=()=>{if(!alive||gen!==visualRevision){clearInterval(tick);return;}const seconds=Math.floor((Date.now()-start)/1000);report('Chargement du visuel · '+seconds+' s');};
+  waiting();tick=setInterval(waiting,1000);
+  try{
+   const orig=doc?await originalBlob(i):null,chosen=await blobFor(i);
+   if(!alive||gen!==visualRevision||i!==index)return;
+   const savedId=(rows[i].ad||rows[i]).mediaId,savedUrl=!doc&&savedId?state.media.find(m=>m.id===savedId)?.url||'':'';
+   showCard(original,orig,savedUrl,doc?'Visuel PowerPoint':'Visuel enregistré');
+   showCard(selected,chosen,remoteFor(i),'Visuel retenu');
+   keep.disabled=doc?!rows[i].imagePaths?.length:!choices[i].mediaId;
+   report('');
+  }catch(e){if(alive&&gen===visualRevision)report('Impossible de lire le visuel : '+e.message);}
+  finally{clearInterval(tick);}
+  paint(i);
+ }
+ let visualRevision=0;
+ function setChoice(i,choice){choices[i]=choice;materialized.delete(i);changed();if(i===index)refreshVisual(i);}
+ function updateWarnings(){
+  const r=rows[index],f=fields(r,kind),msgs=[...problems(r,kind),...(r.warnings||[]).filter(w=>{
+   if(/Nom du produit non reconnu/i.test(w)&&String(f.product||f.name||'').trim())return false;
+   if(/Prix de vente non reconnu/i.test(w)&&A.parsePrice(f.price)!==null)return false;
+   return true;
+  })];warn.replaceChildren();
+  if(msgs.length){const ul=make('ul');for(const m of [...new Set(msgs)])ul.append(make('li','',m));warn.append(ul);}
+  warn.hidden=!msgs.length;
+ }
+ function updateNotes(r){
+  if(kind!=='ote'||!r.ad.notesAuto)return;
+  const f=r.ad.fields;f.notes=A.unitMention(f.capacity,f.price,f.oldPrice,r.ad.capacityUnit);
+  const input=editFields.querySelector('[data-field="notes"]');if(input)input.value=f.notes;
+ }
+ function renderFields(){
+  const r=rows[index],f=fields(r,kind);editFields.replaceChildren();editTitle.textContent='Diapositive '+(r.number||index+1);
+  for(const [key,label,max,area] of specs[kind]){
+   const line=make('label','iw-field'),caption=make('span','',label);line.append(caption);
+   let input;
+   if(kind==='yellow'&&key==='unit'){
+    input=make('select');for(const u of A.quantityUnits)input.append(new Option(u==='free'?'Texte libre':u,u));input.value=f.unit||'L';
+   }else if(kind==='ote'&&key==='capacity'){
+    const parts=A.quantityParts(f.capacity),group=make('div','iw-quantity'),unit=make('select');
+    input=make('input');input.value=r.ad.capacityUnit==='free'?f.capacity:parts.value;input.maxLength=max;
+    for(const u of A.quantityUnits)unit.append(new Option(u==='free'?'Texte libre':u,u));unit.value=r.ad.capacityUnit||parts.unit;
+    unit.setAttribute('aria-label','Unité de contenance');
+    const change=()=>{r.ad.capacityUnit=unit.value;f.capacity=A.formatQuantity(input.value,unit.value);updateNotes(r);changed();updateWarnings();paint();};
+    input.oninput=change;unit.onchange=change;group.append(input,unit);line.append(group);editFields.append(line);continue;
+   }else{input=make(area?'textarea':'input');input.maxLength=max;input.value=f[key]||'';if(area)input.rows=2;}
+   input.dataset.field=key;
+   if(['price','old','oldPrice'].includes(key))input.inputMode='decimal';
+   const change=()=>{f[key]=input.value;if(kind==='ote'&&key==='notes')r.ad.notesAuto=false;
+    if(['price','oldPrice'].includes(key))updateNotes(r);
+    changed();updateWarnings();clearTimeout(timer);timer=setTimeout(()=>paint(index),80);
+   };
+   input.oninput=change;if(input.tagName==='SELECT')input.onchange=change;
+   if(['price','old','oldPrice'].includes(key))input.onblur=()=>{const value=A.formatPrice(input.value);if(value!==input.value){input.value=value;change();}};
+   line.append(input);editFields.append(line);
+  }
+  if(kind==='ote'){
+   const label=make('label','iw-check'),toggle=make('input');toggle.type='checkbox';toggle.checked=!!r.ad.notesAuto;
+   toggle.onchange=()=>{r.ad.notesAuto=toggle.checked;updateNotes(r);changed();paint();};label.append(toggle,document.createTextNode(' Calculer automatiquement la mention'));editFields.append(label);
+  }
+  sourceList.replaceChildren(...(r.source||doc?.slides?.find(s=>s.number===r.number)?.blocks?.map(b=>b.text)||[]).map(t=>make('li','',t)));
+  source.hidden=!sourceList.children.length;updateWarnings();
+ }
+ function select(i){
+  if(i<0||i>=rows.length||busy)return;
+  index=i;searchView?.destroy?.();searchView=null;searchHost.replaceChildren();searchHost.hidden=true;
+  updateList();renderFields();styleView?.sync();refreshVisual(i);updateZipSelect();
+ }
+ keep.onclick=()=>setChoice(index,{type:'powerpoint',mediaId:!doc?(rows[index].ad||rows[index]).mediaId:null});
+ noImage.onclick=()=>setChoice(index,{type:'none'});
+ file.onchange=()=>{const f=file.files?.[0];file.value='';if(f)setChoice(index,{type:'file',blob:f,name:f.name});};
+ function updateZipSelect(){
+  zipSelect.replaceChildren(new Option('Choisir une photo',''));
+  zipUse.disabled=true;zipSelect.disabled=!zip;if(!zip)return;
+  const f=fields(rows[index],kind),ranked=root.SablePptxPhotos.rank(f.product||f.name,zip.entries),seen=new Set(ranked.map(x=>x.entry.id));
+  const ordered=[...ranked.map(x=>x.entry),...zip.entries.filter(x=>!seen.has(x.id))];
+  for(const e of ordered)zipSelect.append(new Option(e.path,String(e.id)));
+  zipStatus.textContent=zipName+' · '+zip.entries.length+' photos. Vérifiez la correspondance avant de choisir.';
+ }
+ zipFile.onchange=async()=>{
+  const f=zipFile.files?.[0];zipFile.value='';if(!f)return;const gen=++zipRevision;zip=null;updateZipSelect();zipStatus.textContent='Lecture du ZIP…';
+  try{const parsed=await root.SablePptxPhotos.zip(f);if(!alive||gen!==zipRevision)return;zip=parsed;zipName=f.name;updateZipSelect();}catch(e){zipStatus.textContent=e.message;}
+ };
+ zipSelect.onchange=()=>zipUse.disabled=!zipSelect.value;
+ zipUse.onclick=async()=>{const i=index,e=zip?.entries.find(x=>String(x.id)===zipSelect.value);if(!e)return;zipUse.disabled=true;report('Lecture de la photo du ZIP…');
+  try{const b=await zip.photo(e);if(alive){setChoice(i,{type:'file',blob:b,name:e.name});report('Photo du ZIP sélectionnée.');}}catch(err){report(err.message);}finally{zipUse.disabled=!zipSelect.value;}
+ };
+ review.onclick=async()=>{const i=index;review.disabled=true;try{
+  const blob=await blobFor(i);if(!blob)throw Error('Importez d’abord un visuel.');
+  const result=await root.SableVisualReview.open(blob,{title:'Diapositive '+(rows[i].number||i+1)});
+  if(result?.blob&&alive)setChoice(i,{type:'file',blob:result.blob,name:'Visuel préparé'});
+ }catch(e){report(e.message);}finally{review.disabled=false;}};
+ gallery.onclick=()=>{
+  const i=index,f=fields(rows[i],kind);
+  if(!root.SableGoogleGallery?.openForCompare){report('Galerie indisponible. Actualisez le Studio.');return;}
+  root.SableGoogleGallery.openForCompare(f.product||f.name,(blob,s)=>{if(alive&&blob)setChoice(i,{type:'file',blob,name:s.title,sourcePage:s.sourcePage});});
+ };
+ compose.onclick=async()=>{const i=index;compose.disabled=true;try{
+  const reference=await blobFor(i),result=await root.SableGroupComposer?.open({reference,title:'Diapositive '+(rows[i].number||i+1)});
+  if(result?.blob&&alive)setChoice(i,{type:'file',blob:result.blob,name:result.title,visualSources:result.visualSources});
+ }catch(e){report(e.message);}finally{compose.disabled=false;}};
+ search.onclick=()=>{if(searchView){searchHost.hidden=!searchHost.hidden;return;}searchHost.hidden=false;
+  searchView=root.SableVisualSearch.mount(searchHost,()=>blobFor(index),s=>{if(s?.blob)setChoice(index,{type:'file',blob:s.blob,name:s.title||'Source'});});
+ };
+ async function materialize(){
+  const output=[];
+  for(let i=0;i<rows.length;i++){
+   const r=rows[i],c=choices[i];report('Préparation des visuels · '+(i+1)+' / '+rows.length);
+   let id=c.type==='powerpoint'&&!doc?c.mediaId:null;
+   if(c.type!=='none'&&!id){
+    if(materialized.has(i))id=materialized.get(i);
+    else {const blob=await blobFor(i);if(blob){
+     const params=new URLSearchParams({name:(c.name||fileName.replace(/\.[^.]+$/,'')+' · diapo '+r.number).slice(0,165)});
+     if(c.visualSources?.length)params.set('visualSources',JSON.stringify(c.visualSources));
+     else if(c.sourcePage)params.set('visualSources',JSON.stringify([{name:c.name||'Google Images',source:c.sourcePage}]));
+     const media=await api('/api/media?'+params,{method:'POST',headers:{'Content-Type':blob.type},body:blob});
+     id=media.id;materialized.set(i,id);
+    }}
+   }
+   output.push(id||null);
+  }
+  await load();return output;
+ }
+ async function run(action){
+  if(busy)return;const invalid=rows.findIndex(r=>problems(r,kind).length);
+  if(invalid>=0){select(invalid);report('Corrigez les champs signalés avant de continuer.');return;}
+  busy=true;grid.inert=true;actionButtons.forEach(b=>b.disabled=true);
+  try{const ids=await materialize();if(await action.run(rows,ids,report)===true)dirty=false;}
+  catch(e){report('Opération interrompue : '+e.message);}
+  finally{busy=false;grid.inert=false;actionButtons.forEach(b=>b.disabled=false);}
+ }
+ select(0);
+ return {get busy(){return busy;},get dirty(){return dirty;},destroy(){root.removeEventListener('beforeunload',beforeUnload);alive=false;paintRevision++;visualRevision++;zipRevision++;clearTimeout(timer);searchView?.destroy?.();revoke();for(const p of imageCache.values())p.then(im=>im?.close?.()).catch(()=>{});wrap.remove();}};
+}
+root.SableImportWorkspace={mount,problems};
+})(globalThis);

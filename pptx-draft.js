@@ -385,13 +385,28 @@ function showBatchResult(w,result){
 }
 function displayBatchPlan(w){
  if(!w.batchPanel)return;
- w.batchPlan=batchPlan(w.doc);w.batchImported=false;mountBatchText(w.batchTextHost,w.doc,w.batchPlan);w.batchQualityView?.destroy();w.batchPhotosView?.destroy();w.batchPhotosView=globalThis.SablePptxPhotos?.mount(w.batchPhotosHost,w.doc,w.batchPlan,w.qualitySession);w.batchQualityView=SablePptxQuality.mountBatch(w.batchQualityHost,w.qualitySession,w.batchPlan);w.batchResults.replaceChildren();w.batchProgress.hidden=true;w.batchProgress.value=0;
- const total=w.batchPlan.length,withImage=w.batchPlan.filter(x=>x.imagePaths.length).length,flagged=w.batchPlan.filter(x=>x.warnings.length).length;
- w.batchSummary.textContent=total+' diapositive(s) · '+Math.ceil(total/6)+' feuille(s) A4 de 6 · '+withImage+' visuel(s) détecté(s).'+(flagged?' '+flagged+' diapositive(s) à vérifier.':'');
+ w.workspace?.destroy();w.batchPlan=batchPlan(w.doc);w.batchImported=false;
+ const plan=w.batchPlan;if(!plan.length||plan.length>120){w.batchPanel.textContent='Choisissez un PowerPoint de 1 à 120 diapositives.';return;}
+ const host=document.createElement('div');w.batchPanel.replaceChildren(host);
+ for(const r of plan)r.id=uid();
+ const makeLabels=(rs,ids)=>rs.map((r,i)=>({...emptyLabel(),...r.fields,id:r.id,type:'price',mediaId:ids[i]||null,pptxSource:{file:(w.fileName||'PowerPoint').slice(0,160),slide:r.number},pptxWarnings:r.warnings}));
+ const creations=(rs,ids)=>makeLabels(rs,ids).map(label=>({id:label.id,kind:'yellow',label}));
+ w.workspace=globalThis.SableImportWorkspace.mount(host,{doc:w.doc,rows:plan,kind:'yellow',fileName:w.fileName,actions:[
+  {label:'Ajouter à la planche jaune',primary:true,async run(rs,ids,report){
+   const incoming=makeLabels(rs,ids),idsSet=new Set(incoming.map(l=>l.id));
+   const merged=mergeLabelDrafts(existingDrafts(labels).filter(l=>!idsSet.has(l.id)),incoming);
+   labels=merged.items;active=merged.start;persistLabels();readSelected();
+   w.batchImported=true;report('Les étiquettes ont été ajoutées à la planche jaune.');w.root.open=false;document.querySelector('#view-labels .label-layout')?.scrollIntoView?.({behavior:'smooth',block:'start'});return true;
+  }},
+  {label:'Enregistrer dans Mes créations',async run(rs,ids,report){
+   if(await PrintStudio.saveRecords(creations(rs,ids))){report('Toutes les étiquettes sont enregistrées dans Mes créations.');return true;}
+   else report('Enregistrement non effectué. Vérifiez le message du Studio.');
+  }},
+  {label:'Télécharger le PDF A4',async run(rs,ids,report){
+   await PrintStudio.exportCreations(creations(rs,ids),'large','etiquettes-jaunes');report('PDF A4 prêt.');
+  }}
+ ]});
  w.message.textContent='';
- w.batchStatus.textContent='Les étiquettes sont ajoutées à la planche actuelle ; le brouillon vide est remplacé.';
- w.batchApply.textContent='Créer les '+total+' étiquettes';
- w.batchApply.disabled=!total;
 }
 async function applyBatch(w){
  if(w.busy||w.batchImported||!w.doc||!w.batchPlan?.length)return;if(w.qualitySession?.busy){w.batchStatus.textContent='Attendez la fin de l’amélioration du visuel.';return;}
@@ -425,7 +440,7 @@ function setup(prefix){
  w.qualityHost=$(prefix+'-pptx-quality');w.batchQualityHost=prefix==='label'?$('label-pptx-batch-quality'):null;
  if(w.batchQualityHost){w.batchTextHost=document.createElement('div');w.batchPhotosHost=document.createElement('div');w.batchQualityHost.before(w.batchTextHost,w.batchPhotosHost);}
  if(w.batchApply)w.batchApply.onclick=()=>applyBatch(w);
- w.file.onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file||w.busy)return;const i=++w.importSequence;resetMediaPreview(w);w.qualitySession=null;w.batchQualityView?.destroy();w.batchQualityView=null;w.batchPhotosView?.destroy();w.batchPhotosView=null;w.batchQualityHost?.replaceChildren();w.batchPhotosHost?.replaceChildren();w.batchTextHost?.replaceChildren();w.doc=null;w.body.hidden=true;w.message.textContent='Lecture locale des diapositives…';try{
+ w.file.onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file||w.busy||w.workspace?.busy)return;if(w.workspace?.dirty&&!confirm('Remplacer le lot en cours ? Les modifications non enregistrées seront perdues.'))return;w.workspace?.destroy();w.workspace=null;const i=++w.importSequence;resetMediaPreview(w);w.qualitySession=null;w.batchQualityView?.destroy();w.batchQualityView=null;w.batchPhotosView?.destroy();w.batchPhotosView=null;w.batchQualityHost?.replaceChildren();w.batchPhotosHost?.replaceChildren();w.batchTextHost?.replaceChildren();w.doc=null;w.body.hidden=true;w.message.textContent='Lecture locale des diapositives…';try{
   const doc=await SableVisualGroup.readPptxDocument(file);if(i!==w.importSequence)return;w.doc=doc;w.qualitySession=SablePptxQuality.createSession(doc);w.fileName=file.name;w.slide.replaceChildren(...doc.slides.map(s=>{const found=monthlySuggestions(s,[{id:'name',max:100}],{label:true});return new Option('Diapositive '+s.number+(found.recognized?' — '+found.title.slice(0,65):s.blocks[0]?' — '+s.blocks[0].text.slice(0,65):''),String(s.number-1));}));w.slide.value='0';render(w);displayBatchPlan(w);
  }catch(err){if(i===w.importSequence)w.message.textContent=err.message;}};
  w.slide.onchange=()=>render(w);w.media.onchange=()=>preview(w);w.apply.onclick=()=>apply(w);

@@ -36,60 +36,36 @@ Lens sur mobile. Activez « Déplacer au doigt » pour déplacer un calque sur
 l’aperçu. Les réglages de position restent disponibles.
 
 
-## Photos originales avec un PowerPoint
+## Import PowerPoint simplifié — Studio 1.0.82
 
-Dans le Studio, ouvrez **Importer les promotions mensuelles (Oté)** ou
-**Importer un PowerPoint complet** pour les étiquettes jaunes. Choisissez le
-PowerPoint, puis ouvrez **Ajouter les photos originales (ZIP)**. Les fichiers
-PNG, JPEG, WebP et AVIF sont lus localement dans le navigateur. Les AVIF sont
-convertis en PNG lorsque le navigateur sait les décoder. Aucun ZIP n’est envoyé
-au serveur. Seuls les visuels retenus sont importés dans la médiathèque lors
-de la création des promotions.
+Dans **Publicités écran**, ouvrez **Importer les promotions mensuelles (Oté)**.
+Pour les étiquettes, ouvrez **Importer un PowerPoint complet** dans
+**Étiquettes jaunes**. Choisissez le fichier PowerPoint. Les textes de toutes
+les diapositives sont proposés dans une seule liste.
 
-Les noms de fichiers et les noms de produits du PowerPoint servent à
-présélectionner des candidats. L’association automatique vérifie aussi leurs
-détails visuels contre le PowerPoint. Les photos inutilisées restent dans le
-ZIP. Les variantes trop proches restent à choisir manuellement. Vérifiez les produits, les variantes et les
-contenances avant la création. Pour un lot, ajoutez plusieurs photos, choisissez
-la disposition et préparez chaque détourage si nécessaire. Vous pouvez conserver
-le visuel PowerPoint pour chaque diapositive. La création reste manuelle et la
-playlist n’est pas publiée automatiquement.
+Sélectionnez une diapositive pour modifier ses champs et voir l’aperçu final.
+Les éléments incomplets sont signalés en orange. Les deux visuels peuvent être
+agrandis séparément. Le visuel PowerPoint est retenu par défaut. Vous pouvez
+importer une image, choisir une photo dans un ZIP ou retirer le visuel.
 
-Le ZIP est limité à 250 Mo, 800 photos et 500 Mo décompressés. Chaque photo
-doit faire au plus 30 Mo et 40 mégapixels. Les ZIP64 et chiffrés ne sont pas
-pris en charge. Pour les tests de l’import, exécutez
-`node --test tests/pptx-photos.test.cjs` avec Node 20 ou plus récent.
+Les outils supplémentaires donnent accès au détourage, à la galerie Google
+Images, à Google Lens et au montage de plusieurs produits. Une recherche est
+lancée uniquement à votre demande. Les images du PowerPoint et du ZIP restent
+locales jusqu’à la préparation d’une sauvegarde ou d’un export.
 
-### Reconstituer les montages de produits
+En bas du parcours, enregistrez le lot dans **Mes créations**, téléchargez le
+PDF A4 ou ajoutez les publicités au brouillon de diffusion. La diffusion reste
+à publier séparément. Pour les étiquettes jaunes, vous pouvez aussi ajouter
+le lot à la planche jaune. Les promotions enregistrées peuvent être reprises
+sur le même navigateur avec **Reprendre le dernier lot enregistré ici**.
 
-Dans l’import PowerPoint des promotions Oté ou des étiquettes jaunes, ajoutez
-le ZIP des photos originales. Pour les lots, choisissez **Proposer les montages
-des offres groupées**. Le Studio recherche des photos candidates par leur nom,
-compare leurs détails au visuel PowerPoint et estime leur position, leur taille,
-leur rotation et leur ordre de superposition. Vérifiez les propositions avec
-**Voir la diapositive**, puis **Reconstruire et ajuster les chevauchements**.
-Le déplacement au doigt, la taille, la rotation et l’ordre des calques sont
-modifiables. Utilisez ensuite **Utiliser les montages proposés** ou validez
-chaque montage séparément.
+Le ZIP accepte les fichiers PNG, JPEG, WebP et AVIF, dans les limites de
+250 Mo, 800 photos et 500 Mo décompressés. Chaque photo doit faire au plus
+30 Mo et 40 mégapixels. Les ZIP64 et chiffrés ne sont pas pris en charge.
+Les diapositives composées uniquement d’une image peuvent nécessiter une
+saisie manuelle des textes. Les prix ambigus demandent une vérification.
 
-Un passage propose jusqu’à huit montages. Les offres non reconnues restent à
-vérifier. Vous pouvez ajouter les photos une par une et choisir
-**Reproduire le montage PowerPoint**. Un visuel aplati ne contient pas les
-parties masquées des produits ni l’ordre explicite des calques. La
-reconstruction est estimée à partir des détails visibles et des originaux du
-ZIP. Vérifiez les variantes, les contours et les chevauchements avant la
-création. Certains fonds nécessitent un détourage manuel. La mise en page
-finale conserve le modèle Studio choisi pour la promotion.
-
-Tests locaux des transformations et de la reconnaissance sur des images
-synthétiques, avec Node 20 ou plus récent
-`node --test tests/pptx-layout.test.cjs`.
-
-Pour une diapositive dont les fichiers sont mal nommés, **Chercher visuellement
-dans tout le ZIP** compare les photos une par une à la référence. Cette recherche
-peut être longue sur un téléphone. Elle peut être interrompue. Les résultats
-restent à vérifier avant de les utiliser.
-
+Les tests du parcours sont dans `tests/studio-import-workspace.test.cjs`.
 
 ## Détourage BiRefNet_HR
 

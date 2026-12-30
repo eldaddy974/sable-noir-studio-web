@@ -51,93 +51,50 @@ function campaigns(existing,creations,schedule){
 globalThis.SableOteBatch={planOte,validatedRows,pages,campaigns};
 if(typeof document==='undefined')return;
 const root=document.getElementById('ad-ote-batch');if(!root)return;
-const el=id=>document.getElementById('ote-batch-'+id);
-if(typeof standalone==='undefined'||standalone||!A||!P||!globalThis.SableVisualGroup){const status=el('status');if(status)status.textContent='Importateur indisponible : actualisez le Studio. Si le message persiste, signalez-le.';return;}
-if(!el('file')||!el('create'))return;
-let doc=null,plan=[],fileName='',pendingFileName='',rows=[],busy=false,sequence=0,batchStyle=null,rowEditors=[],qualitySession=null,qualityView=null,photosView=null;
-const qualityHost=document.createElement('div'),photosHost=document.createElement('div'),textHost=document.createElement('div');el('create').before(textHost,photosHost,qualityHost);
-const normalizeTransform=A.normalizeImageTransform||(()=>({scale:1,x:0,y:0,rotation:0}));
-try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');if(saved?.rows?.length&&saved.rows.length<=120&&saved.rows.every(r=>Object.hasOwn(A.themes,r.ad?.theme)&&r.id)){rows=saved.rows.map(r=>{
- const fields={...r.ad.fields,notes:A.cleanNotes(r.ad.fields?.notes)};fields.product=A.productWithBrand(fields.product,fields.brand).slice(0,110);delete fields.brand;
- return {...r,ad:{...A.upgradePalette(r.ad),fields,capacityUnit:r.ad.capacityUnit||A.quantityParts(fields.capacity).unit,notesAuto:typeof r.ad.notesAuto==='boolean'?r.ad.notesAuto:!fields.notes,imageTransform:normalizeTransform(r.ad.imageTransform)}};
- });fileName=saved.fileName||'';}}catch{}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify({rows,fileName}));}catch{el('status').textContent='Le stockage local est indisponible. Enregistrez les créations avant de fermer.';}}
-function setBusy(on){busy=on;qualityHost.inert=on;photosHost.inert=on;textHost.inert=on;for(const id of ['file','create','save','pdf','playlist','layout','start','end','duration','apply-style'])el(id).disabled=on;for(const n of [...el('list').querySelectorAll('input,textarea,select,button'),...el('theme-all').querySelectorAll('input,select,button')])n.disabled=on;}
-function report(msg){el('status').textContent=msg;}
-function optionalControl(callback){try{return callback();}catch(e){console.warn('Oté — réglage avancé indisponible :',e.message);return null;}}
-const make=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n;};
-function refreshOptions(select,row){const media=state.media.filter(m=>m.type.startsWith('image/'));select.replaceChildren(new Option('Aucun visuel',''),...media.map(m=>new Option(m.name,m.id)));if(row.ad.mediaId&&!media.some(m=>m.id===row.ad.mediaId))select.append(new Option('Visuel importé (actualisation nécessaire)',row.ad.mediaId));select.value=row.ad.mediaId||'';}
-function renderRows(){
- el('list').replaceChildren();rowEditors=[];el('results').hidden=!rows.length;
- if(!rows.length)return;
- el('plan').textContent=(fileName?fileName+' · ':'')+rows.length+' promotions · '+pages(rows).length+' feuilles A4 de 6';
- const resultTitle=document.getElementById('ote-batch-results-title');if(resultTitle)resultTitle.textContent=rows.length+' promotions créées';
- el('save').textContent='Enregistrer les '+rows.length+' promotions dans Mes créations';
- const all=el('theme-all');
- const batchControls=C?optionalControl(()=>{
-  batchStyle=C.styleOf(rows[0].ad);el('style-all').replaceChildren();const mount=C.mountStyle(el('style-all'),{id:'ote-all-style',getStyle:()=>batchStyle,change:s=>{batchStyle=s;},title:'Thème du lot'});
-  el('apply-style').onclick=()=>{if(busy)return;for(const row of rows)Object.assign(row.ad,batchStyle);persist();for(const editor of rowEditors){optionalControl(()=>editor.style?.sync());editor.currentTitle();editor.paint();}report('Thème et couleurs appliqués aux '+rows.length+' diapositives.');};
-  return mount;
- }):null;
- if(all)all.hidden=!batchControls;
-
- for(const [index,row] of rows.entries()){
-  const card=make('details','ote-batch-row'),summary=make('summary'),body=make('div','ote-batch-fields');
-  const currentTitle=()=>{summary.textContent='Diapo '+row.number+' · '+[row.ad.fields.brand,row.ad.fields.product,row.ad.fields.price].filter(Boolean).join(' — ')+' · '+A.themes[row.ad.theme].label;};
-  currentTitle();card.append(summary);if(row.pptxWarnings?.length){const warn=make('p','pptx-warning',row.pptxWarnings.join(' '));body.append(warn);}
-  const canvas=make('canvas','ote-batch-preview');canvas.width=640;canvas.height=360;body.append(canvas);
-  let image=null,loaded='',g=0,visualEditor=null;
-  function draw(ctx,a,img){try{A.render(ctx,a,img,{placeholders:true});}catch(e){console.warn('Oté — aperçu :',e.message);return;}optionalControl(()=>visualEditor?.afterPaint(ctx,img));}
-  async function paint(){if(!card.open)return;const ctx=canvas.getContext?.('2d');if(!ctx)return;const a=row.ad;a.template=a.fields.oldPrice?'crossed':'price';const m=state.media.find(m=>m.id===a.mediaId),url=m?.url||'',generation=++g;draw(ctx,a,loaded===url?image:null);if(url&&url!==loaded){try{const img=new Image();img.crossOrigin='anonymous';img.src=url;await img.decode();if(generation===g){loaded=url;image=img;draw(ctx,a,img);}}catch{if(generation===g)report('Diapo '+row.number+' : le visuel ne peut pas être chargé. Actualisez les médias.');}}}
-  const visualHost=make('div','ote-visual-tuning');body.append(visualHost);
-  visualEditor=optionalControl(()=>C?.mountImageEditor({host:visualHost,canvas,id:'ote-visual-'+row.id,getAd:()=>row.ad,change:t=>{if(busy)return;row.ad.imageTransform=t;persist();paint();},redraw:paint,enabled:()=>!busy}))||null;
-  const style=optionalControl(()=>C?.mountStyle(body,{id:'ote-style-'+row.id,getStyle:()=>row.ad,change:s=>{if(busy)return;Object.assign(row.ad,s);currentTitle();persist();paint();}}));
-  rowEditors.push({style,currentTitle,paint,refresh(){if(card.open){refreshOptions(select,row);paint();}}});
-  for(const [key,label,max,area] of [['product','Nom du produit',110,true],['capacity','Contenance ou nombre d’unités',55],['price','Prix de vente (ex. 8,99 ou 8.99)',24],['oldPrice','Ancien prix (facultatif, ex. 8,99 ou 8.99)',24],['hook','Mois / accroche',90],['notes','Mentions et prix unitaires',180,true],['signature','Signature',90]]){
-   if(key==='capacity'){
-    const parts=A.quantityParts(row.ad.fields.capacity),unit=row.ad.capacityUnit||parts.unit;
-    const l=make('label','',label),input=make('input'),select=make('select'),group=make('div','quantity-choice');
-    input.id='ote-field-'+row.id+'-capacity';l.htmlFor=input.id;input.maxLength=max;input.value=unit==='free'?row.ad.fields.capacity||'':parts.value;input.inputMode=unit==='free'?'text':'decimal';
-    select.setAttribute('aria-label','Unité de contenance');for(const u of A.quantityUnits)select.append(new Option(u==='free'?'Texte libre':u,u));select.value=unit;
-    const change=()=>{row.ad.capacityUnit=select.value;row.ad.fields.capacity=A.formatQuantity(input.value,select.value);if(row.ad.notesAuto){row.ad.fields.notes=A.unitMention(row.ad.fields.capacity,row.ad.fields.price,row.ad.fields.oldPrice,row.ad.capacityUnit);const notes=body.querySelector('#ote-field-'+row.id+'-notes');if(notes)notes.value=row.ad.fields.notes;}persist();paint();};
-    input.oninput=change;select.onchange=()=>{input.inputMode=select.value==='free'?'text':'decimal';change();};
-    group.append(input,select);body.append(l,group);continue;
-   }
-   const id='ote-field-'+row.id+'-'+key,l=make('label','',label),input=make(area?'textarea':'input');l.htmlFor=id;input.id=id;input.maxLength=max;input.value=row.ad.fields[key]||'';if(area)input.rows=2;
-   input.oninput=()=>{row.ad.fields[key]=input.value;row.ad.template=row.ad.fields.oldPrice?'crossed':'price';
-    if(key==='notes')row.ad.notesAuto=false;
-    if(['price','oldPrice'].includes(key)&&row.ad.notesAuto){row.ad.fields.notes=A.unitMention(row.ad.fields.capacity,row.ad.fields.price,row.ad.fields.oldPrice,row.ad.capacityUnit);const notes=body.querySelector('#ote-field-'+row.id+'-notes');if(notes)notes.value=row.ad.fields.notes;}
-    currentTitle();persist();paint();};
-   if(['price','oldPrice'].includes(key)){input.inputMode='decimal';input.onblur=()=>{input.value=A.formatPrice(input.value);row.ad.fields[key]=input.value;persist();paint();};}
-   body.append(l,input);
-   if(key==='notes'){const toggle=make('input');toggle.type='checkbox';toggle.checked=!!row.ad.notesAuto;const tl=make('label','ad-auto-mention');tl.append(toggle,document.createTextNode(' Calculer automatiquement la mention'));toggle.onchange=()=>{row.ad.notesAuto=toggle.checked;if(toggle.checked){row.ad.fields.notes=A.unitMention(row.ad.fields.capacity,row.ad.fields.price,row.ad.fields.oldPrice,row.ad.capacityUnit);input.value=row.ad.fields.notes;}persist();paint();};body.append(tl);}
-  }
-  const label=make('label','','Visuel produit'),select=make('select');select.id='ote-media-'+row.id;label.htmlFor=select.id;refreshOptions(select,row);
-  select.onchange=()=>{row.ad.mediaId=select.value||null;row.ad.imageTransform=normalizeTransform();loaded='';image=null;persist();paint();};body.append(label,select);
-  const origin=make('details','ote-batch-source'),originSummary=make('summary','','Textes d’origine'),list=make('ul','pptx-sources');for(const t of row.source||[])list.append(make('li','',t));origin.append(originSummary,list);body.append(origin);
-  card.append(body);card.ontoggle=()=>{if(card.open){refreshOptions(select,row);paint();}};el('list').append(card);if(index===0){card.open=true;paint();}
- }
+const file=document.getElementById('ote-batch-file'),host=document.getElementById('ote-batch-workspace'),status=document.getElementById('ote-batch-status'),resume=document.getElementById('ote-batch-resume');
+if(typeof standalone==='undefined'||standalone||!A||!P||!globalThis.SableVisualGroup||!globalThis.SableImportWorkspace){status.textContent='Importateur indisponible. Actualisez le Studio.';return;}
+let workspace=null,sequence=0;
+function previous(){try{const saved=JSON.parse(localStorage.getItem(KEY)||'null');return saved?.rows?.length&&saved.rows.length<=120&&saved.rows.every(r=>r.id&&Object.hasOwn(A.themes,r.ad?.theme))?saved:null;}catch{return null;}}
+function resumeButton(){resume.hidden=!previous();}
+function persist(rows,ids,name){
+ try{localStorage.setItem(KEY,JSON.stringify({fileName:name,rows:rows.map((r,i)=>({id:r.id,number:r.number,source:r.source||[],needsVisual:!!ids[i],ad:{...r.ad,mediaId:ids[i]||null}}))}));resumeButton();}catch{}
 }
-el('file').onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file||busy)return;const seq=++sequence;doc=null;plan=[];qualitySession=null;qualityView?.destroy();qualityView=null;photosView?.destroy();photosView=null;photosHost.replaceChildren();qualityHost.replaceChildren();textHost.replaceChildren();el('create').hidden=true;report('Lecture du PowerPoint…');try{
- const parsed=await SableVisualGroup.readPptxDocument(file);if(seq!==sequence)return;const p=planOte(parsed);if(!p.length||p.length>120)throw Error('Choisissez un PowerPoint de 1 à 120 diapositives.');
- doc=parsed;plan=p;P.mountBatchText(textHost,parsed,p,{ote:true,adSpecs:A.templates.crossed.fields});qualitySession=SablePptxQuality.createSession(parsed,{requireZip:true});qualityHost.hidden=true;qualitySession.onChange(()=>{qualityHost.hidden=qualitySession?.zipOnly??true;el('create').hidden=qualitySession.zipOnly&&qualitySession.zipMissing(p).length>0;});qualityView=SablePptxQuality.mountBatch(qualityHost,qualitySession,p);photosView=globalThis.SablePptxPhotos?.mount(photosHost,parsed,p,qualitySession);pendingFileName=file.name;el('create').hidden=qualitySession.zipOnly&&qualitySession.zipMissing(p).length>0;el('create').textContent='Créer les '+p.length+' promotions Oté';el('plan').textContent=p.length+' diapositives · '+pages(p).length+' feuilles A4 · '+p.filter(r=>r.imagePaths.length).length+' diapos avec visuel candidat · '+parsed.slides.filter(s=>s.hasBackdrop).length+' diapos avec fond écarté';report('Le modèle Oté est choisi automatiquement.');
- }catch(err){report(err.message);}
+const schedule=document.createElement('details');schedule.className='iw-extra';schedule.hidden=true;
+schedule.innerHTML='<summary>Dates et durée de diffusion</summary><div class="iw-fields"><label class="iw-field">Début (facultatif)<input type="date" data-start></label><label class="iw-field">Fin (facultatif)<input type="date" data-end></label><label class="iw-field">Durée par publicité en secondes<input type="number" min="2" max="180" value="10" data-duration></label><p class="helper">Les publicités seront ajoutées au brouillon. La publication reste à votre initiative.</p></div>';
+host.before(schedule);
+function records(rows,ids){return rows.map((r,i)=>{
+ const ad=A.sanitize({...r.ad,template:r.ad.fields.oldPrice?'crossed':'price',mediaId:ids[i]||null});
+ return {id:r.id,kind:'ad',ad};
+});}
+function mount(doc,rows,name){
+ workspace?.destroy();schedule.hidden=false;
+ rows.forEach(r=>{r.id=r.id||uid();});
+ const actions=[
+  {label:'Enregistrer dans Mes créations',primary:true,async run(rs,ids,report){const cs=records(rs,ids);if(await PrintStudio.saveRecords(cs)){persist(rs,ids,name);report('Toutes les promotions sont enregistrées dans Mes créations.');return true;}else report('Enregistrement non effectué. Vérifiez le message du Studio.');}},
+  {label:'Télécharger le PDF A4',async run(rs,ids,report){await PrintStudio.exportCreations(records(rs,ids),'large','promotions-ote');persist(rs,ids,name);report('PDF A4 prêt.');return true;}},
+  {label:'Ajouter au brouillon de diffusion',async run(rs,ids,report){
+   const start=schedule.querySelector('[data-start]').value,end=schedule.querySelector('[data-end]').value,duration=Number(schedule.querySelector('[data-duration]').value);
+   const cs=records(rs,ids),next=campaigns(state.campaigns,cs,{start,end,duration});
+   if(await saveCampaigns(next,cs.at(-1)?.id)){persist(rs,ids,name);report('Publicités ajoutées au brouillon de diffusion. Rien n’a été publié.');return true;}else report('Brouillon non modifié. Vérifiez le message du Studio.');
+  }}
+ ];
+ workspace=globalThis.SableImportWorkspace.mount(host,{doc,rows,kind:'ote',fileName:name,actions});
+ status.textContent='';resumeButton();
+}
+file.onchange=async e=>{
+ const f=e.target.files?.[0];e.target.value='';if(!f||workspace?.busy)return;
+ if(workspace?.dirty&&!confirm('Remplacer le lot en cours ? Les modifications non enregistrées seront perdues.'))return;
+ const seq=++sequence;workspace?.destroy();workspace=null;host.replaceChildren();schedule.hidden=true;file.disabled=true;resume.disabled=true;
+ const started=Date.now(),tick=setInterval(()=>status.textContent='Lecture du PowerPoint · '+Math.floor((Date.now()-started)/1000)+' s',1000);
+ status.textContent='Lecture du PowerPoint…';
+ try{const doc=await SableVisualGroup.readPptxDocument(f);if(seq!==sequence)return;const rows=planOte(doc);
+  if(!rows.length||rows.length>120)throw Error('Choisissez un PowerPoint de 1 à 120 diapositives.');
+  mount(doc,rows,f.name);
+ }catch(err){status.textContent=err.message;}finally{clearInterval(tick);file.disabled=false;resume.disabled=false;}
 };
-el('create').onclick=async()=>{if(busy||!doc||!plan.length)return;if(qualitySession?.busy){report('Attendez la fin de l’amélioration du visuel.');return;}if(qualitySession.zipOnly){const missing=qualitySession.zipMissing(plan);if(missing.length){report('Sélectionnez les photos du ZIP pour les diapos '+missing.join(', ')+'. Aucune promotion créée.');return;}}if(rows.length&&!confirm('Remplacer le lot de promotions Oté de ce navigateur ? Les créations et campagnes déjà enregistrées seront conservées.'))return;setBusy(true);el('progress').hidden=false;el('progress').max=plan.length;el('progress').value=0;
- try{const result=await P.processLabelBatch(doc,plan,{concurrency:1,zipOnly:qualitySession.zipOnly,visualOverride:(row,paths)=>qualitySession.zipOnly?qualitySession.zipOverride(row.number,paths):qualitySession.override(row.number,paths),upload:(row,blob)=>{const params=new URLSearchParams({name:(pendingFileName.replace(/\.(?:ppt[xm]?|pps[xm]?|pot[xm]?)$/i,'')+' · Oté · diapo '+row.number).slice(0,165)}),source=qualitySession.sourceInfo(row.number,row.imagePaths);if(source?.sourcePage)params.set('visualSources',JSON.stringify([{name:source.title,source:source.sourcePage}]));return api('/api/media?'+params,{method:'POST',headers:{'Content-Type':blob.type},body:blob});},compose:items=>SableVisualGroup.compose('mixed',items,items.length),makeLabel:(row,media)=>({id:uid(),number:row.number,source:row.source,needsVisual:!!row.imagePaths.length||!!qualitySession.override(row.number,row.imagePaths.slice(0,8)),ad:{...row.ad,mediaId:media?.id||null}}),onProgress:(done,total)=>{el('progress').value=done;report('Importation : '+done+' / '+total);}});
- rows=result.map(x=>x.label);fileName=pendingFileName;persist();doc=null;plan=[];qualitySession=null;qualityView?.destroy();qualityView=null;photosView?.destroy();photosView=null;photosHost.replaceChildren();qualityHost.replaceChildren();textHost.replaceChildren();el('create').hidden=true;await load();renderRows();report(rows.length+' promotions créées · '+result.filter(x=>x.media).length+' visuels importés. Vérifiez les aperçus puis enregistrez-les dans Mes créations.');
- const title=document.getElementById('ote-batch-results-title');title?.scrollIntoView?.({behavior:'smooth',block:'start'});title?.focus?.({preventScroll:true});}
- catch(e){report(e.message);}finally{el('progress').hidden=true;setBusy(false);}
-};
-async function action(fn){if(busy||!rows.length)return;setBusy(true);try{const records=validatedRows(rows,state.media);await fn(records);}catch(e){report(e.message);notify(e.message,true);}finally{setBusy(false);}}
-el('save').onclick=()=>action(async records=>{if(await PrintStudio.saveRecords(records))report(records.length+' créations enregistrées dans Mes créations, avec leurs thèmes et réglages.');else report('Enregistrement non effectué. Vérifiez le message du Studio.');});
-el('pdf').onclick=()=>action(async records=>{report('Génération des '+pages(records).length+' feuilles A4…');await PrintStudio.exportCreations(records,el('layout').value,'promotions-ote');report('PDF prêt : '+pages(records).length+' feuilles A4 paysage.');});
-el('playlist').onclick=()=>action(async records=>{const next=campaigns(state.campaigns,records,{start:el('start').value,end:el('end').value,duration:Number(el('duration').value)});if(await saveCampaigns(next,records.at(-1)?.id))report(records.length+' publicités enregistrées dans le brouillon de la playlist. Rien n’a été publié.');else report('Playlist non modifiée. Vérifiez le message du Studio.');});
-function openImport(event){event?.preventDefault();if(typeof show==='function')show('ads');root.open=true;root.scrollIntoView?.({behavior:'smooth',block:'start'});el('file').focus?.();}
-for(const id of ['ad-ote-import-shortcut','mix-ote-import-shortcut','campaign-ote-import-shortcut']){const shortcut=document.getElementById(id);if(shortcut)shortcut.onclick=openImport;}
-globalThis.SableOteBatch.refreshMedia=()=>{for(const editor of rowEditors)optionalControl(()=>editor.refresh());};
-report('Choisissez votre PowerPoint mensuel.');renderRows();
+resume.onclick=()=>{if(workspace?.busy||workspace?.dirty&&!confirm('Remplacer le lot en cours ? Les modifications non enregistrées seront perdues.'))return;const saved=previous();if(saved)mount(null,saved.rows,saved.fileName||'Dernier lot');};
+function openImport(event){event?.preventDefault();if(typeof show==='function')show('ads');root.open=true;root.scrollIntoView?.({behavior:'smooth',block:'start'});file.focus?.();}
+for(const id of ['ad-ote-import-shortcut','mix-ote-import-shortcut','campaign-ote-import-shortcut']){const el=document.getElementById(id);if(el)el.onclick=openImport;}
+globalThis.SableOteBatch.refreshMedia=()=>{};
+resumeButton();
 })();
-
-
-
