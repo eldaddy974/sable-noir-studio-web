@@ -157,11 +157,15 @@ function mergeLabelDrafts(existing,imported,limit=120){
  return {items:[...kept,...imported],start:kept.length};
 }
 // Ordered batch processing; uploads are independent, and partial failures never discard the text.
-async function processLabelBatch(doc,plan,{upload,compose,makeLabel,visualOverride=()=>null,onProgress=()=>{},concurrency=2}){
+async function processLabelBatch(doc,plan,{upload,compose,makeLabel,visualOverride=()=>null,zipOnly=false,onProgress=()=>{},concurrency=2}){
  const assets=new Map(doc.images.map(a=>[a.path,a])),cache=new Map(),variants=new Map(),output=new Array(plan.length);
+ // Validate the entire batch before any upload. Never fall back to PowerPoint images in ZIP mode.
+ if(zipOnly){const missing=plan.filter(row=>!visualOverride(row,row.imagePaths.slice(0,8)));if(missing.length)throw Error('Photos du ZIP manquantes : diapos '+missing.map(r=>r.number).join(', ')+'.');}
  let cursor=0,done=0;
  const visual=async row=>{
-  const paths=row.imagePaths.slice(0,8),override=visualOverride(row,paths);if(override&&!variants.has(override))variants.set(override,variants.size+1);const key=JSON.stringify([paths,override?variants.get(override):0]);
+  const paths=row.imagePaths.slice(0,8),override=visualOverride(row,paths);
+  if(zipOnly&&!override)throw Error('Photo du ZIP non validée.');
+  if(override&&!variants.has(override))variants.set(override,variants.size+1);const key=JSON.stringify([paths,override?variants.get(override):0]);
   if(!paths.length&&!override)return null;
   if(!cache.has(key))cache.set(key,(async()=>{
    const blobs=override?[]:await Promise.all(paths.map(async path=>({blob:await assets.get(path).blob(),name:assets.get(path).name})));
@@ -171,10 +175,10 @@ async function processLabelBatch(doc,plan,{upload,compose,makeLabel,visualOverri
   try{return await cache.get(key);}catch(e){cache.delete(key);throw e;}
  };
  const worker=async()=>{while(cursor<plan.length){const i=cursor++,row=plan[i],warnings=[...row.warnings];let media=null;
-  try{media=await visual(row);}catch(e){warnings.push('Visuel non importé : '+String(e?.message||e).slice(0,170));}
+  try{media=await visual(row);}catch(e){if(zipOnly)throw e;warnings.push('Visuel non importé : '+String(e?.message||e).slice(0,170));}
   output[i]={label:{...makeLabel(row,media),pptxWarnings:warnings},row,warnings,media};onProgress(++done,plan.length);
  }};
- await Promise.all(Array.from({length:Math.min(Math.max(1,concurrency),Math.max(1,plan.length))},worker));return output;
+ await Promise.all(Array.from({length:Math.min(zipOnly?1:Math.max(1,concurrency),Math.max(1,plan.length))},worker));return output;
 }
 function chosenValue(text,field,label){if(['price','old','oldPrice','unitPrice'].includes(field))return priceFrom(text)||text;if(label&&field==='quantity'){const m=String(text).match(/^\s*(\d+(?:[,.]\d+)?)\s*(ml|l|g|kg)\s*$/i);return m?m[1]:text;}return text;}
 globalThis.SablePptxDraft={suggest,priceTokens,priceFrom,chosenValue,monthlySuggestions,totalQuantity,batchPlan,mergeLabelDrafts,processLabelBatch,splitSourceTitle};
@@ -205,9 +209,10 @@ function selectedPaths(w){return w.media.value==='all'?w.assets.slice(0,8).map(a
 function preview(w){resetMediaPreview(w);const paths=selectedPaths(w);if(!paths.length||!w.qualitySession)return;w.qualityView=SablePptxQuality.mount(w.qualityHost,w.qualitySession,w.doc.slides[Number(w.slide.value)].number,paths);}
 function sync(prefix){const w=controls[prefix];if(!w||!w.doc||w.busy)return;const t=target(prefix),key=prefix==='label'?t.type:t.theme+'-'+t.template;if(t!==w.target||key!==w.schema)render(w);}
 async function apply(w){if(w.busy)return;if(w.qualitySession?.busy){w.message.textContent='Attendez la fin de l’amélioration du visuel.';return;}const t=target(w.prefix);if(t!==w.target){render(w);w.message.textContent='Le brouillon a changé. Vérifiez la sélection.';return;}const originalDoc=w.doc,originalSlide=w.slide.value,originalSchema=w.schema,selected=w.doc?.slides[Number(w.slide.value)];if(!selected)return;
+ if(w.qualitySession?.zipOnly&&!w.qualitySession.zipReady(selected.number,selected.imagePaths||[])){w.message.textContent='Validez une photo du ZIP pour cette diapositive.';return;}
  const values=Object.fromEntries(Object.entries(w.inputs).map(([id,input])=>[id,input.value.trim()]));if(w.prefix==='label'&&values.quantity&&(!labelUnits.includes(values.unit)||!globalThis.SableAd.validQuantity(values.quantity,values.unit))){w.message.textContent='Vérifiez la contenance ou choisissez « Texte libre ».';return;}
  // Do not guess missing price or publish. Standard Studio validation applies at export/save time.
- w.busy=true;w.apply.disabled=w.media.disabled=w.slide.disabled=w.file.disabled=true;w.qualityHost.inert=true;w.message.textContent='Préparation du brouillon…';try{let media=null;const paths=w.mediaBlock.hidden?[]:selectedPaths(w);if(paths.length){const blob=w.qualitySession.override(selected.number,paths)||await w.qualitySession.original(selected.number,paths);const name='PPTX · diapo '+selected.number+' · '+(paths.length===1?w.assets[Number(w.media.value)].name:'Montage');const params=new URLSearchParams({name}),source=w.qualitySession.sourceInfo(selected.number,paths);if(source?.sourcePage)params.set('visualSources',JSON.stringify([{name:source.title,source:source.sourcePage}]));media=await api('/api/media?'+params,{method:'POST',headers:{'Content-Type':blob.type},body:blob});await load();}
+ w.busy=true;w.apply.disabled=w.media.disabled=w.slide.disabled=w.file.disabled=true;w.qualityHost.inert=true;w.message.textContent='Préparation du brouillon…';try{let media=null;const paths=w.qualitySession.zipOnly?(selected.imagePaths||[]):w.mediaBlock.hidden?[]:selectedPaths(w);if(paths.length||w.qualitySession.zipOnly){const blob=w.qualitySession.zipOnly?w.qualitySession.zipOverride(selected.number,paths):w.qualitySession.override(selected.number,paths)||await w.qualitySession.original(selected.number,paths);const name='PPTX · diapo '+selected.number+' · '+(w.qualitySession.zipOnly?(w.qualitySession.sourceInfo(selected.number,paths)?.title||'ZIP'):paths.length===1?w.assets[Number(w.media.value)]?.name||'Visuel':'Montage');const params=new URLSearchParams({name}),source=w.qualitySession.sourceInfo(selected.number,paths);if(source?.sourcePage)params.set('visualSources',JSON.stringify([{name:source.title,source:source.sourcePage}]));media=await api('/api/media?'+params,{method:'POST',headers:{'Content-Type':blob.type},body:blob});await load();}
   const latest=target(w.prefix),schema=w.prefix==='label'?latest.type:latest.theme+'-'+latest.template;if(latest!==t||schema!==originalSchema||w.doc!==originalDoc||w.slide.value!==originalSlide){w.message.textContent='Le brouillon actif a changé. Le visuel éventuellement importé reste dans la médiathèque.';return;}
   if(w.prefix==='label'){if(t.type==='banner'){t.brand='';t.price='';t.old='';t.quantity='';t.unit='ml';}for(const f of specs(w.prefix,t))t[f.id]=values[f.id]||'';if(!t.unit)t.unit='ml';t.mediaId=media?.id||null;t.productCode='';t.photoCredit='';persistLabels();readSelected();}
   else globalThis.AdEditor.applyImported(t,values,media);
@@ -246,13 +251,14 @@ function displayBatchPlan(w){
 }
 async function applyBatch(w){
  if(w.busy||w.batchImported||!w.doc||!w.batchPlan?.length)return;if(w.qualitySession?.busy){w.batchStatus.textContent='Attendez la fin de l’amélioration du visuel.';return;}
+ if(w.qualitySession?.zipOnly&&w.qualitySession.zipMissing(w.batchPlan).length){w.batchStatus.textContent='Validez une photo du ZIP pour chaque diapositive.';return;}
  const doc=w.doc,plan=w.batchPlan,fileName=w.fileName||'PowerPoint';
  try{mergeLabelDrafts(labels,plan);}catch(e){w.batchStatus.textContent=e.message;return;}
  w.busy=true;w.batchApply.disabled=w.apply.disabled=w.file.disabled=w.slide.disabled=true;w.batchQualityHost.inert=true;w.batchPhotosHost.inert=true;
  w.batchProgress.hidden=false;w.batchProgress.max=plan.length;w.batchProgress.value=0;w.batchStatus.textContent='Importation de '+plan.length+' diapositives…';
  try{
   const result=await processLabelBatch(doc,plan,{
-   visualOverride:(row,paths)=>w.qualitySession.override(row.number,paths),
+   zipOnly:w.qualitySession.zipOnly,visualOverride:(row,paths)=>w.qualitySession.zipOnly?w.qualitySession.zipOverride(row.number,paths):w.qualitySession.override(row.number,paths),
    async upload(row,blob){const name=(fileName.replace(/\.(?:ppt[xm]?|pps[xm]?|pot[xm]?)$/i,'')+' · diapo '+row.number).slice(0,165),params=new URLSearchParams({name}),source=w.qualitySession.sourceInfo(row.number,row.imagePaths);if(source?.sourcePage)params.set('visualSources',JSON.stringify([{name:source.title,source:source.sourcePage}]));return api('/api/media?'+params,{method:'POST',headers:{'Content-Type':blob.type},body:blob});},
    compose:items=>SableVisualGroup.compose('mixed',items,items.length),
    makeLabel:(row,media)=>({...emptyLabel(),...row.fields,type:'price',mediaId:media?.id||null,productCode:'',photoCredit:'',pptxSource:{file:fileName.slice(0,160),slide:row.number}}),

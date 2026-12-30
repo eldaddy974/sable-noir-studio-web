@@ -4,9 +4,32 @@
 let nextId=0;
 const pathsOf=paths=>paths.slice(0,8);
 const keyOf=(slide,paths)=>JSON.stringify([slide,pathsOf(paths)]);
-function createSession(doc){
+function createSession(doc,{requireZip=false}={}){
  const assets=new Map(doc.images.map(a=>[a.path,a])),records=new Map();
- let pending=0;
+ let pending=0,zipOnly=requireZip,zipGeneration=0;
+ const listeners=new Set();
+ const notify=()=>{for(const fn of listeners)fn();};
+ function onChange(fn){listeners.add(fn);return ()=>listeners.delete(fn);}
+ function setZipOnly(value){zipOnly=!!value;notify();}
+ function beginZip(){
+  zipOnly=true;zipGeneration++;
+  for(const r of records.values())if(r.zipGeneration!==undefined){delete r.zipGeneration;if(r.chosen==='source')r.chosen='original';}
+  notify();
+ }
+ function zipReady(slide,paths){
+  const r=records.get(keyOf(slide,paths));
+  return !!(r&&r.chosen==='source'&&r.source?.blob&&r.zipGeneration===zipGeneration&&zipGeneration>0);
+ }
+ function zipMissing(plan){return plan.filter(r=>!zipReady(r.number,r.imagePaths||[])).map(r=>r.number);}
+ function zipOverride(slide,paths){return zipReady(slide,paths)?records.get(keyOf(slide,paths)).source.blob:null;}
+ function clearZip(slide,paths){
+  const r=records.get(keyOf(slide,paths));if(!r||r.zipGeneration===undefined)return;
+  delete r.zipGeneration;if(r.chosen==='source')r.chosen='original';notify();
+ }
+ function selectZip(slide,paths,source){
+  if(!zipGeneration||!source?.blob)throw Error('Choisissez une photo dans le ZIP.');
+  const r=record(slide,paths);r.source=source;r.chosen='source';r.zipGeneration=zipGeneration;notify();
+ }
  function hold(){pending++;let released=false;return ()=>{if(!released){released=true;pending--;}};}
  function record(slide,paths){
   const key=keyOf(slide,paths);
@@ -41,15 +64,15 @@ function createSession(doc){
   const r=record(slide,paths);
   if(choice==='enhanced'&&!r.result)throw Error('Le visuel amélioré est indisponible.');
   if(choice==='source'&&!r.source)throw Error('Le visuel source est indisponible.');
-  r.chosen=['enhanced','source'].includes(choice)?choice:'original';
+  r.chosen=['enhanced','source'].includes(choice)?choice:'original';delete r.zipGeneration;notify();
  }
- function selectSource(slide,paths,source){const r=record(slide,paths);r.source=source;r.chosen='source';}
+ function selectSource(slide,paths,source){const r=record(slide,paths);r.source=source;r.chosen='source';delete r.zipGeneration;notify();}
  function sourceInfo(slide,paths){const r=records.get(keyOf(slide,paths));return r?.chosen==='source'?r.source:null;}
  function override(slide,paths){
   const r=records.get(keyOf(slide,paths));
   return r?.chosen==='enhanced'?r.result?.blob||null:r?.chosen==='source'?r.source?.blob||null:null;
  }
- return {original,enhance,choose,selectSource,sourceInfo,override,record,hold,get busy(){return pending>0;}};
+ return {original,enhance,choose,selectSource,selectZip,clearZip,sourceInfo,override,record,hold,onChange,setZipOnly,beginZip,zipReady,zipMissing,zipOverride,get zipOnly(){return zipOnly;},get busy(){return pending>0;}};
 }
 function node(tag,cls,text){
  const el=document.createElement(tag);if(cls)el.className=cls;if(text)el.textContent=text;return el;
