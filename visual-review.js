@@ -86,7 +86,7 @@ function open(blob,options={}){
     if(!alive||run!==generation)return;
     if(out.kind==='original'){status.textContent=out.reason+' Choisissez le fond ou tracez le contour pour réessayer.';return;}
     result=out;resultURL=URL.createObjectURL(out.blob);apply.disabled=false;
-    apply.textContent=options.preview?'Afficher le détourage dans le comparatif':out.shadowAdded?'Utiliser le PNG détouré avec ombre':'Utiliser le PNG détouré';
+    apply.textContent=options.acceptLabel||(options.preview?'Afficher le détourage dans le comparatif':out.shadowAdded?'Utiliser le PNG détouré avec ombre':'Utiliser le PNG détouré');
     status.textContent=out.reason;show('cutout');
    }catch(e){if(alive&&run===generation)status.textContent=e.message||'Détourage impossible. L’original reste disponible.';}
   }
@@ -139,5 +139,6 @@ function open(blob,options={}){
 }
 root.SableVisualReview={open};
 })(globalThis);
+
 
 

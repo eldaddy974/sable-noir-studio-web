@@ -224,6 +224,28 @@ function initial(ref,items){
  const n=items.length;
  return items.map((item,i)=>{const s=Math.min(ref.width*.48/item.pixels.width,ref.height*.82/item.pixels.height),x=ref.width*(.5+(i-(n-1)/2)*.22)-item.pixels.width*s/2,y=ref.height*(.5+(i-(n-1)/2)*.045)-item.pixels.height*s/2;return {...item,matrix:[s,0,0,s,x,y],confidence:0};});
 }
+// Build an editable layout even when image registration cannot identify positions.
+// Only the supplied product blobs are drawn in the exported montage.
+async function manualScene(reference,items,layout='overlap'){
+ if(!items.length||items.length>8)throw Error('Choisissez de 1 à 8 photos.');
+ const ref=reference?await pixels(reference):{width:720,height:540,nativeWidth:720,nativeHeight:540};
+ const layers=[];
+ for(const item of items){const im=await pixels(item.blob);layers.push({...item,pixels:im,confidence:0});}
+ let placed=initial(ref,layers);
+ if(layers.length===3&&layout!=='side'){
+  const positions=[[.34,.44],[.66,.40],[.50,.64]];
+  placed=layers.map((l,i)=>{
+   const s=Math.min(ref.width*.36/l.pixels.width,ref.height*.65/l.pixels.height),[x,y]=positions[i];
+   return {...l,matrix:[s,0,0,s,ref.width*x-l.pixels.width*s/2,ref.height*y-l.pixels.height*s/2]};
+  });
+ }else if(layout==='side'){
+  placed=layers.map((l,i)=>{
+   const s=Math.min(ref.width*.88/layers.length/l.pixels.width,ref.height*.80/l.pixels.height);
+   return {...l,matrix:[s,0,0,s,ref.width*(i+.5)/layers.length-l.pixels.width*s/2,(ref.height-l.pixels.height*s)/2]};
+  });
+ }
+ return {width:ref.width,height:ref.height,nativeWidth:ref.nativeWidth,nativeHeight:ref.nativeHeight,layers:placed,matched:0};
+}
 async function analyze(reference,items,onProgress=()=>{}){
  if(!reference||!items.length||items.length>8)throw Error('Choisissez de 1 à 8 photos et un visuel PowerPoint.');
  const ref=await pixels(reference),rf=features(ref),layers=[];
@@ -355,10 +377,12 @@ function open(reference,scene){
   dialog.addEventListener('cancel',e=>{e.preventDefault();finish(null);});
   apply.disabled=true;
   try{dialog.showModal();}catch(e){finish(null,e);return;}
-  (async()=>{const r=await bitmap(reference);if(done){r.close();return;}refImage=r;
+  (async()=>{const r=reference?await bitmap(reference):null;if(done){r?.close();return;}refImage=r;
+   if(!reference)note.textContent='Ajustez les produits sur le montage. Faites-les glisser pour les placer.';
    for(const l of scene.layers){if(done)return;const c=canvas(l.pixels.width,l.pixels.height),ctx=c.getContext('2d'),data=ctx.createImageData(c.width,c.height);data.data.set(l.pixels.data);ctx.putImageData(data,0,0);images.set(l.id,c);}
    refreshSelect();resetControls();paint();apply.disabled=false;})().catch(e=>finish(null,e));
  });
 }
-root.SablePptxLayout={mul,point,inverse,unitTransform,bounds,features,matches,fit,register,visualEvidence,samePlacement,choosePlacements,layerOrder,initial,cutout,referenceFor,hasReference,analyze,discover,draw,render,moveLayer,transformLayer,open};
+root.SablePptxLayout={mul,point,inverse,unitTransform,bounds,features,matches,fit,register,visualEvidence,samePlacement,choosePlacements,layerOrder,initial,manualScene,cutout,referenceFor,hasReference,analyze,discover,draw,render,moveLayer,transformLayer,open};
 })(globalThis);
+
