@@ -108,7 +108,7 @@ function mount(host,doc,plan,session){
  const el=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt)n.textContent=txt;if(cls)n.className=cls;return n;};
  const button=(txt)=>{const b=el('button',txt,'btn secondary');b.type='button';return b;};
  const box=el('details',null,'pptx-photos'),summary=el('summary','Ajouter les photos originales (ZIP) · facultatif');
- const help=el('p','Les photos sont lues dans ce navigateur. Associez-les aux diapositives et vérifiez le résultat avant la création. Le visuel PowerPoint reste disponible.','helper');
+ const help=el('p','Seules les photos retenues pour une diapositive seront utilisées. Le Studio compare les candidates au visuel PowerPoint. Les autres fichiers du ZIP restent de côté. Vérifiez le résultat avant la création.','helper');
  const label=el('label','Choisir le ZIP des photos'),file=el('input');file.type='file';file.accept='.zip,application/zip';label.append(file);
  const status=el('p',null,'helper');status.setAttribute('role','status');
  const body=el('div'),select=el('select'),slideLabel=el('label','Diapositive à associer ');slideLabel.append(select);
@@ -116,7 +116,8 @@ function mount(host,doc,plan,session){
  const choices=el('select'),photoLabel=el('label','Photo du ZIP ');photoLabel.append(choices);
  const add=button('Ajouter cette photo'),clear=button('Retirer les photos de cette sélection'),prepare=button('Préparer / détourer la photo sélectionnée');
  const list=el('div'),layout=el('select'),layoutLabel=el('label','Disposition du lot ');
- const scan=button('Retrouver les produits du montage PowerPoint'),adjust=button('Reconstruire et ajuster les chevauchements');
+ const scan=button('Retrouver les produits du montage PowerPoint'),scanAll=button('Chercher visuellement dans tout le ZIP'),stopScan=button('Interrompre la recherche'),adjust=button('Reconstruire et ajuster les chevauchements');
+ stopScan.hidden=true;
  const batchScan=button('Proposer les montages des offres groupées'),batchUse=button('Utiliser les montages proposés'),batchList=el('div',null,'helper');batchUse.disabled=true;
  layout.append(new Option('Reproduire le montage PowerPoint','reference'),new Option('Côte à côte','side'),new Option('Chevauchement léger','overlap'));layoutLabel.append(layout);layoutLabel.hidden=true;
  const compare=el('div',null,'pptx-photos-compare');
@@ -124,9 +125,9 @@ function mount(host,doc,plan,session){
  const original=panel('PowerPoint'),candidate=panel('Photos sélectionnées');
  const zoom=button('Voir les photos en grand'),apply=button('Utiliser ces photos pour cette diapositive'),keep=button('Garder le visuel PowerPoint'),bulk=button('Associer les correspondances fiables'),actions=el('div',null,'pptx-photos-actions');
  actions.append(zoom,apply,keep,bulk);
- body.append(batchScan,batchUse,batchList,slideLabel,search,photoLabel,add,list,layoutLabel,scan,adjust,clear,prepare,compare,actions);body.hidden=true;box.append(summary,help,label,status,body);host.replaceChildren(box);
+ body.append(batchScan,batchUse,batchList,slideLabel,search,photoLabel,add,list,layoutLabel,scan,scanAll,stopScan,adjust,clear,prepare,compare,actions);body.hidden=true;box.append(summary,help,label,status,body);host.replaceChildren(box);
  const rows=plan.filter(r=>Number.isInteger(r.number)),byNumber=new Map(rows.map(r=>[r.number,r])),selections=new Map(),layouts=new Map(),prepared=new Map(),scenes=new Map(),proposals=new Map(),references=new Map(),urls=new Set();
- let archive=null,current=null,alive=true,revision=0,loadRevision=0,working=false;
+ let archive=null,current=null,alive=true,revision=0,loadRevision=0,working=false,stopRequested=false;
  const selected=()=>selections.get(current?.number)||[];
  const setSelected=items=>{selections.set(current.number,items);scenes.delete(current.number);proposals.delete(current.number);showProposals();};
  function showProposals(){
@@ -144,7 +145,7 @@ function mount(host,doc,plan,session){
  }
  function buttons(){
   const multi=selected().length>1,ref=hasRef(current),ready=scenes.has(current?.number);
-  layoutLabel.hidden=!multi;scan.hidden=!ref;adjust.hidden=!multi||mode()!=='reference';
+  layoutLabel.hidden=!multi;scan.hidden=scanAll.hidden=!ref;adjust.hidden=!multi||mode()!=='reference';
   apply.disabled=!selected().length||(mode()==='reference'&&!ready);
   zoom.disabled=!selected().length||(mode()==='reference'&&!ready);
  }
@@ -182,12 +183,18 @@ function mount(host,doc,plan,session){
   try{const blob=await selectedBlob();if(blob&&alive&&run===revision){candidate.src=url(blob);candidate.hidden=false;}}catch(e){if(run===revision)message(e.message);}
  }
  function switchRow(){current=byNumber.get(Number(select.value));search.value='';options();renderList();preview();}
- function lock(on){working=on;file.disabled=select.disabled=search.disabled=choices.disabled=layout.disabled=add.disabled=clear.disabled=prepare.disabled=apply.disabled=keep.disabled=bulk.disabled=zoom.disabled=scan.disabled=adjust.disabled=batchScan.disabled=on;batchUse.disabled=on||!proposals.size;}
+ function lock(on){working=on;file.disabled=select.disabled=search.disabled=choices.disabled=layout.disabled=add.disabled=clear.disabled=prepare.disabled=apply.disabled=keep.disabled=bulk.disabled=zoom.disabled=scan.disabled=scanAll.disabled=adjust.disabled=batchScan.disabled=on;batchUse.disabled=on||!proposals.size;}
  async function task(fn){
   if(working||!alive)return;
   const release=session.hold?.()||(()=>{});lock(true);
   try{await fn();}catch(e){message(e.message||'Traitement impossible.');}
   finally{release();if(alive){lock(false);buttons();}}
+ }
+ function stoppable(fn){
+  return task(async()=>{
+   stopRequested=false;stopScan.hidden=false;
+   try{await fn();}finally{stopScan.hidden=true;stopRequested=false;}
+  });
  }
  async function commit(row,items){
   let blob;
@@ -214,39 +221,44 @@ function mount(host,doc,plan,session){
  });
  apply.onclick=()=>task(async()=>{if(!current||!selected().length)return;await commit(current,selected());proposals.delete(current.number);showProposals();message('Photos retenues pour la diapositive '+current.number+'.');});
  keep.onclick=()=>{if(!current||working)return;session.choose(current.number,current.imagePaths||[],'original');message('Visuel PowerPoint conservé pour la diapositive '+current.number+'.');};
- bulk.onclick=()=>task(async()=>{
+ bulk.onclick=()=>stoppable(async()=>{
   let count=0,skipped=0;
   for(const row of rows){
-   if(!alive)break;
+   if(!alive||stopRequested)break;
    if(session.record(row.number,row.imagePaths||[]).chosen!=='original'||(selections.get(row.number)||[]).length){skipped++;continue;}
    const ranked=rank(titleOf(row),archive.entries);
    if(/\b(?:lot\s+de\s+[2-9]|duo|trio|assortiment|[2-9]\s*[x×]\s*\d|ou|et)\b/i.test(titleOf(row))){skipped++;continue;}
-   if(!confident(ranked)){skipped++;continue;}
-   try{await commit(row,[ranked[0].entry]);selections.set(row.number,[ranked[0].entry]);count++;}
-   catch(e){skipped++;message(e.message);}
+   if(!confident(ranked)||!hasRef(row)){skipped++;continue;}
+   try{
+    // Names only shortlist candidates. Confirm the photograph against the slide.
+    const candidates=ranked.slice(0,5).map(x=>x.entry).map(entry=>({id:entry.id,name:entry.name,entry,load:()=>blobFor(entry)}));
+    const found=await L().discover(await reference(row),candidates,()=>{},()=>stopRequested||!alive);
+    if(found.ambiguous||found.length!==1){skipped++;continue;}
+    const entry=found[0].entry;await commit(row,[entry]);selections.set(row.number,[entry]);count++;
+   }catch(e){skipped++;message(e.message);}
    message('Association : '+count+' retenue(s), '+skipped+' à vérifier…');
   }
-  renderList();preview();message(count+' association(s) appliquée(s), '+skipped+' laissée(s) à vérifier ou déjà choisie(s). Contrôlez les produits avant création.');
+  renderList();preview();message((stopRequested?'Recherche interrompue. ':'')+count+' association(s) confirmée(s) visuellement, '+skipped+' laissée(s) à vérifier ou déjà choisie(s). Contrôlez les produits avant création.');
  });
  // The monthly PowerPoint often contains one flattened picture for a whole lot.
  // Search likely files, then use the picture itself to estimate placement and stacking.
  const groupTitle=row=>/\b(?:lot\s+de\s+[2-9]|duo|trio|assortiment|[2-9]\s*[x×]\s*\d|ou|et)\b/i.test(titleOf(row));
  const expectedCount=row=>Number(titleOf(row).match(/\blot\s+de\s+([2-8])\b/i)?.[1]||0);
- async function findGroup(row,extras=[]){
-  const ranked=rank(titleOf(row),archive.entries).slice(0,16).map(x=>x.entry);
-  const candidates=[...new Map([...extras,...ranked].map(e=>[e.id,e])).values()].slice(0,16);
+ async function findGroup(row,extras=[],all=false){
+  const ranked=rank(titleOf(row),archive.entries).map(x=>x.entry);
+  const candidates=[...new Map([...extras,...ranked,...(all?archive.entries:[])].map(e=>[e.id,e])).values()].slice(0,all?archive.entries.length:16);
   if(candidates.length<2)return [];
   const items=candidates.map(entry=>({id:entry.id,name:entry.name,entry,load:()=>blobFor(entry)}));
-  return L().discover(await reference(row),items,(n,total)=>message('Comparaison des photos '+n+' / '+total+' · diapo '+row.number+'…'));
+  return L().discover(await reference(row),items,(n,total)=>message('Comparaison des photos '+n+' / '+total+' · diapo '+row.number+'…'),()=>stopRequested||!alive);
  }
- batchScan.onclick=()=>task(async()=>{
+ batchScan.onclick=()=>stoppable(async()=>{
   let count=0,skipped=0;
   for(const row of rows){
-   if(!alive||count>=8)break;
+   if(!alive||stopRequested||count>=8)break;
    if(!groupTitle(row)||!hasRef(row)||session.record(row.number,row.imagePaths||[]).chosen!=='original'||(selections.get(row.number)||[]).length)continue;
    try{
     const found=await findGroup(row);
-    if(found.length<Math.max(2,expectedCount(row))){skipped++;continue;}
+    if(found.ambiguous||found.length<2){skipped++;continue;}
     const entries=found.map(v=>v.entry),items=[];
     for(const entry of entries)items.push({id:entry.id+':'+items.length,name:entry.name,blob:await L().cutout(await blobFor(entry))});
     const scene=await L().analyze(await reference(row),items);
@@ -256,7 +268,7 @@ function mount(host,doc,plan,session){
    }catch(e){skipped++;message(e.message);}
   }
   showProposals();renderList();preview();
-  message(count+' montage(s) proposé(s) · '+skipped+' offre(s) à vérifier manuellement. Examinez les propositions avant de les utiliser. Jusqu’à 8 nouveaux montages par passage.');
+  message((stopRequested?'Recherche interrompue. ':'')+count+' montage(s) proposé(s) · '+skipped+' offre(s) à vérifier manuellement. Examinez les propositions avant de les utiliser. Jusqu’à 8 nouveaux montages par passage.');
  });
  batchUse.onclick=()=>task(async()=>{
   let count=0;
@@ -267,15 +279,21 @@ function mount(host,doc,plan,session){
   }
   showProposals();message(count+' montage(s) retenu(s). Vérifiez les diapositives avant création.');
  });
- scan.onclick=()=>task(async()=>{
+ async function scanCurrent(all){
   if(!current||!hasRef(current))return;
-  const row=current;
-  const found=await findGroup(row,selected());
-  if(!alive)return;
-  if(found.length<2){message('Le montage n’a pas été reconnu avec assez de certitude. Ajoutez les photos une par une puis ajustez le montage.');return;}
-  setSelected(found.map(v=>v.entry));layouts.set(row.number,'reference');renderList();preview();
-  message(found.length+' photo(s) probable(s). '+(expectedCount(row)>found.length?'Le lot mentionne davantage de produits. Ajoutez les photos manquantes si nécessaire. ':'')+'Vérifiez la sélection puis reconstruisez le montage.');
- });
+  const row=current;stopRequested=false;stopScan.hidden=false;
+  try{
+   const found=await findGroup(row,selected(),all);
+   if(!alive)return;
+   const warning=found.ambiguous?' Des variantes restent ambiguës. Choisissez-les manuellement.':'';
+   if(found.length<2){message('Aucun groupe suffisamment certain. Choisissez les photos une par une puis ajustez le montage.'+warning);return;}
+   setSelected(found.map(v=>v.entry));layouts.set(row.number,'reference');renderList();preview();
+   message(found.length+' photo(s) probable(s). '+(expectedCount(row)>found.length?'Le nombre de photos diffère du nombre d’unités indiqué. Vérifiez la référence. ':'')+'Vérifiez la sélection puis reconstruisez le montage.'+warning);
+  }finally{stopScan.hidden=true;stopRequested=false;}
+ }
+ scan.onclick=()=>task(()=>scanCurrent(false));
+ scanAll.onclick=()=>task(()=>scanCurrent(true));
+ stopScan.onclick=()=>{stopRequested=true;message('Arrêt demandé…');};
  adjust.onclick=()=>task(async()=>{
   if(!current||selected().length<2||!hasRef(current))return;
   const row=current,ref=await reference(row),old=scenes.get(row.number);

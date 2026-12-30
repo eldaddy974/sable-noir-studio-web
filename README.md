@@ -46,9 +46,10 @@ convertis en PNG lorsque le navigateur sait les décoder. Aucun ZIP n’est envo
 au serveur. Seuls les visuels retenus sont importés dans la médiathèque lors
 de la création des promotions.
 
-Les suggestions utilisent les noms de fichiers et les noms de produits du
-PowerPoint. Le bouton d’association des correspondances fiables prépare les
-associations non ambiguës. Vérifiez les produits, les variantes et les
+Les noms de fichiers et les noms de produits du PowerPoint servent à
+présélectionner des candidats. L’association automatique vérifie aussi leurs
+détails visuels contre le PowerPoint. Les photos inutilisées restent dans le
+ZIP. Les variantes trop proches restent à choisir manuellement. Vérifiez les produits, les variantes et les
 contenances avant la création. Pour un lot, ajoutez plusieurs photos, choisissez
 la disposition et préparez chaque détourage si nécessaire. Vous pouvez conserver
 le visuel PowerPoint pour chaque diapositive. La création reste manuelle et la
@@ -83,3 +84,8 @@ finale conserve le modèle Studio choisi pour la promotion.
 Tests locaux des transformations et de la reconnaissance sur des images
 synthétiques, avec Node 20 ou plus récent
 `node --test tests/pptx-layout.test.cjs`.
+
+Pour une diapositive dont les fichiers sont mal nommés, **Chercher visuellement
+dans tout le ZIP** compare les photos une par une à la référence. Cette recherche
+peut être longue sur un téléphone. Elle peut être interrompue. Les résultats
+restent à vérifier avant de les utiliser.
