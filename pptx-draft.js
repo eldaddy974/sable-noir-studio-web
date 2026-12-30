@@ -137,6 +137,8 @@ function batchPlan(doc){
   if(fields.old&&!priceFrom(fields.old))fields.old='';
   const imgs=[...new Set((slide.imagePaths||[]).filter(p=>paths.has(p)))];
   const warnings=[...monthly.warnings.filter(w=>!w.startsWith('Un ancien contenu masqué')),...fallback.warnings];
+  if(slide.recoveredText)warnings.push('Textes récupérés sous un fond opaque : vérifiez qu’ils correspondent au visuel.');
+  if(!slide.blocks?.length)warnings.push('Aucun texte modifiable trouvé. Si la diapositive est une image, saisissez les champs manuellement.');
   if(!fields.name)warnings.push('Nom du produit non reconnu : à compléter.');
   if(!fields.price)warnings.push('Prix de vente non reconnu : à compléter.');
   if(fields.price&&fields.old&&currencyNumber(fields.old)<=currencyNumber(fields.price)&&!warnings.some(w=>w.includes('inférieur ou égal')))warnings.push('Le prix barré est inférieur ou égal au prix de vente : vérifiez les montants.');
@@ -147,6 +149,35 @@ function batchPlan(doc){
   if((String(values.name||'').length>100)&&!warnings.some(w=>w.includes('longueur')))warnings.push('Nom long : relisez le texte de la diapositive.');
   return {number:slide.number,fields,imagePaths:imgs,warnings:[...new Set(warnings)],recognized:monthly.recognized,hiddenLayers:!!slide.hiddenLayers};
  });
+}
+// Review and edit every slide before creating the batch.
+function mountBatchText(host,doc,plan,{ote=false,adSpecs=[]}={}){
+ host.replaceChildren();
+ const section=document.createElement('details');section.className='pptx-batch-text';
+ const heading=document.createElement('summary');heading.textContent='Vérifier et modifier les textes des '+plan.length+' diapositives';section.append(heading);
+ const help=document.createElement('p');help.className='helper';help.textContent='Chaque diapositive conserve ses propres champs. Ouvrez une ligne pour corriger les textes avant la création.';section.append(help);
+ for(const [i,row] of plan.entries()){
+  const slide=doc.slides[i],card=document.createElement('details'),summary=document.createElement('summary'),body=document.createElement('div');
+  card.className='pptx-batch-text-row';body.className='pptx-batch-text-fields';card.append(summary,body);section.append(card);
+  const values=ote?row.ad.fields:row.fields,specs=ote?adSpecs:yellowFields;
+  function title(){summary.textContent='Diapo '+row.number+' · '+[ote?values.product:[values.brand,values.name].filter(Boolean).join(' — '),values.price].filter(Boolean).join(' · ')+(slide.blocks.length?'':' · Aucun texte détecté');}
+  title();let built=false;
+  card.ontoggle=()=>{
+   if(!card.open||built)return;built=true;
+   for(const spec of specs){
+    const label=document.createElement('label'),input=document.createElement(spec.max>90?'textarea':'input');
+    label.textContent=spec.label||spec.id;input.maxLength=spec.max||600;input.value=values[spec.id]||'';
+    if(spec.id==='unit'&&!ote){const select=document.createElement('select');for(const u of labelUnits)select.append(new Option(u==='free'?'Texte libre':u,u));select.value=values.unit||'L';label.append(select);select.onchange=()=>{values.unit=select.value;title();};body.append(label);continue;}
+    input.oninput=()=>{values[spec.id]=input.value;if(ote){if(spec.id==='notes')row.ad.notesAuto=false;if(spec.id==='oldPrice')row.ad.template=input.value?'crossed':'price';if(spec.id==='capacity'){const q=globalThis.SableAd.quantityParts(input.value);row.ad.capacityUnit=q.unit;}}title();};
+    label.append(input);body.append(label);
+   }
+   const source=document.createElement('details'),st=document.createElement('summary'),list=document.createElement('ul');st.textContent='Textes d’origine ('+slide.blocks.length+')';list.className='pptx-sources';source.append(st,list);
+   for(const block of slide.blocks){const li=document.createElement('li');li.textContent=block.text;list.append(li);}body.append(source);
+   if(slide.underlay?.length){const extra=document.createElement('details'),s=document.createElement('summary'),ul=document.createElement('ul');s.textContent='Textes sous le fond opaque · à vérifier';ul.className='pptx-sources';extra.append(s,ul);for(const b of slide.underlay){const li=document.createElement('li');li.textContent=b.text;ul.append(li);}body.append(extra);}
+   if(row.warnings?.length){const warning=document.createElement('p');warning.className='helper';warning.textContent=row.warnings.join(' ');body.append(warning);}
+  };
+ }
+ host.append(section);
 }
 function existingDrafts(items){
  const populated=l=>!!(l&&(l.type==='banner'||l.mediaId||l.productCode||l.pptxSource||['name','brand','price','old','quantity','note'].some(k=>String(l[k]||'').trim())));
@@ -181,7 +212,7 @@ async function processLabelBatch(doc,plan,{upload,compose,makeLabel,visualOverri
  await Promise.all(Array.from({length:Math.min(zipOnly?1:Math.max(1,concurrency),Math.max(1,plan.length))},worker));return output;
 }
 function chosenValue(text,field,label){if(['price','old','oldPrice','unitPrice'].includes(field))return priceFrom(text)||text;if(label&&field==='quantity'){const m=String(text).match(/^\s*(\d+(?:[,.]\d+)?)\s*(ml|l|g|kg)\s*$/i);return m?m[1]:text;}return text;}
-globalThis.SablePptxDraft={suggest,priceTokens,priceFrom,chosenValue,monthlySuggestions,totalQuantity,batchPlan,mergeLabelDrafts,processLabelBatch,splitSourceTitle};
+globalThis.SablePptxDraft={mountBatchText,suggest,priceTokens,priceFrom,chosenValue,monthlySuggestions,totalQuantity,batchPlan,mergeLabelDrafts,processLabelBatch,splitSourceTitle};
 if(typeof document==='undefined')return;
 const controls={};
 function target(prefix){return prefix==='label'?labels[active]:globalThis.AdEditor.productContext();}
@@ -195,7 +226,7 @@ function render(w){
   if(brand)values.product=globalThis.SableAd.productWithBrand(values.product,brand).slice(0,110);
  }
  if(opts.label){values.unit=labelUnit(values.unit)||(values.quantity?'free':'L');}
- w.sourceDetails.hidden=!blocks.length;w.sourceSummary.textContent='Textes d’origine ('+blocks.length+')';for(const b of blocks){const li=document.createElement('li');li.textContent=(b.name?b.name+' : ':'')+b.text;w.sources.append(li);}
+ w.sourceDetails.hidden=!blocks.length;w.sourceSummary.textContent='Textes d’origine ('+blocks.length+')';for(const b of blocks){const li=document.createElement('li');li.textContent=(b.name?b.name+' : ':'')+b.text;w.sources.append(li);}for(const b of slide.underlay||[]){const li=document.createElement('li');li.textContent='Sous le fond opaque · '+b.text;w.sources.append(li);}
  if(!blocks.length)w.message.textContent='Cette diapositive ne contient pas de texte éditable détecté. Saisissez les champs manuellement.';else w.message.textContent=(monthly.recognized?'Structure de promotion mensuelle reconnue. ':'')+'Corrigez les propositions et choisissez les textes à utiliser. Les champs non reconnus restent vides.';if(monthly.warnings.length)w.message.textContent+=' '+monthly.warnings.join(' ');
  for(const field of fields){const div=document.createElement('div');div.className='pptx-field';const id=w.prefix+'-pptx-field-'+field.id;const label=document.createElement('label');label.htmlFor=id;label.textContent=field.label+(['price','old','oldPrice','unitPrice'].includes(field.id)?' (ex. 8,99 ou 8.99)':'');div.append(label);
   const source=document.createElement('select');source.setAttribute('aria-label','Texte source : '+field.label);source.append(new Option('Choisir un texte de la diapositive',''));blocks.forEach((b,index)=>{source.append(new Option(b.text.replace(/\s+/g,' ').slice(0,100),String(index)));});div.append(source);
@@ -241,7 +272,7 @@ function showBatchResult(w,result){
 }
 function displayBatchPlan(w){
  if(!w.batchPanel)return;
- w.batchPlan=batchPlan(w.doc);w.batchImported=false;w.batchQualityView?.destroy();w.batchPhotosView?.destroy();w.batchPhotosView=globalThis.SablePptxPhotos?.mount(w.batchPhotosHost,w.doc,w.batchPlan,w.qualitySession);w.batchQualityView=SablePptxQuality.mountBatch(w.batchQualityHost,w.qualitySession,w.batchPlan);w.batchResults.replaceChildren();w.batchProgress.hidden=true;w.batchProgress.value=0;
+ w.batchPlan=batchPlan(w.doc);w.batchImported=false;mountBatchText(w.batchTextHost,w.doc,w.batchPlan);w.batchQualityView?.destroy();w.batchPhotosView?.destroy();w.batchPhotosView=globalThis.SablePptxPhotos?.mount(w.batchPhotosHost,w.doc,w.batchPlan,w.qualitySession);w.batchQualityView=SablePptxQuality.mountBatch(w.batchQualityHost,w.qualitySession,w.batchPlan);w.batchResults.replaceChildren();w.batchProgress.hidden=true;w.batchProgress.value=0;
  const total=w.batchPlan.length,withImage=w.batchPlan.filter(x=>x.imagePaths.length).length,flagged=w.batchPlan.filter(x=>x.warnings.length).length;
  w.batchSummary.textContent=total+' diapositive(s) · '+Math.ceil(total/6)+' feuille(s) A4 de 6 · '+withImage+' visuel(s) détecté(s).'+(flagged?' '+flagged+' diapositive(s) à vérifier.':'');
  w.message.textContent='';
@@ -254,7 +285,7 @@ async function applyBatch(w){
  if(w.qualitySession?.zipOnly&&w.qualitySession.zipMissing(w.batchPlan).length){w.batchStatus.textContent='Validez une photo du ZIP pour chaque diapositive.';return;}
  const doc=w.doc,plan=w.batchPlan,fileName=w.fileName||'PowerPoint';
  try{mergeLabelDrafts(labels,plan);}catch(e){w.batchStatus.textContent=e.message;return;}
- w.busy=true;w.batchApply.disabled=w.apply.disabled=w.file.disabled=w.slide.disabled=true;w.batchQualityHost.inert=true;w.batchPhotosHost.inert=true;
+ w.busy=true;w.batchApply.disabled=w.apply.disabled=w.file.disabled=w.slide.disabled=true;w.batchQualityHost.inert=true;w.batchPhotosHost.inert=true;w.batchTextHost.inert=true;
  w.batchProgress.hidden=false;w.batchProgress.max=plan.length;w.batchProgress.value=0;w.batchStatus.textContent='Importation de '+plan.length+' diapositives…';
  try{
   const result=await processLabelBatch(doc,plan,{
@@ -270,7 +301,7 @@ async function applyBatch(w){
   await load();readSelected();showBatchResult(w,result);
   w.batchApply.textContent='PowerPoint importé';notify(result.length+' étiquettes créées. Vérifiez la planche puis enregistrez ou imprimez.');
  }catch(e){w.batchStatus.textContent='Import interrompu : '+e.message+' Les visuels déjà envoyés restent dans la médiathèque.';}
- finally{w.busy=false;w.batchQualityHost.inert=false;w.batchPhotosHost.inert=false;w.batchApply.disabled=w.batchImported;w.apply.disabled=false;w.file.disabled=false;w.slide.disabled=false;w.batchProgress.hidden=true;}
+ finally{w.busy=false;w.batchQualityHost.inert=false;w.batchPhotosHost.inert=false;w.batchTextHost.inert=false;w.batchApply.disabled=w.batchImported;w.apply.disabled=false;w.file.disabled=false;w.slide.disabled=false;w.batchProgress.hidden=true;}
 }
 function setup(prefix){
  const root=$(prefix+'-pptx-draft');if(!root)return;
@@ -279,9 +310,9 @@ function setup(prefix){
  const w=controls[prefix]={prefix,root,doc:null,mediaSequence:0,busy:false,inputs:{},importSequence:0};
  for(const [key,id]of Object.entries({file:'document',message:'message',body:'body',slide:'slide',sourceDetails:'source-details',sourceSummary:'source-summary',sources:'sources',fields:'fields',mediaBlock:'media-block',media:'media',image:'image',apply:'apply',batchPanel:'batch-panel',batchSummary:'batch-summary',batchApply:'batch-apply',batchProgress:'batch-progress',batchStatus:'batch-status',batchResults:'batch-results'}))w[key]=$(prefix+'-pptx-'+id);
  w.qualityHost=$(prefix+'-pptx-quality');w.batchQualityHost=prefix==='label'?$('label-pptx-batch-quality'):null;
- if(w.batchQualityHost){w.batchPhotosHost=document.createElement('div');w.batchQualityHost.before(w.batchPhotosHost);}
+ if(w.batchQualityHost){w.batchTextHost=document.createElement('div');w.batchPhotosHost=document.createElement('div');w.batchQualityHost.before(w.batchTextHost,w.batchPhotosHost);}
  if(w.batchApply)w.batchApply.onclick=()=>applyBatch(w);
- w.file.onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file||w.busy)return;const i=++w.importSequence;resetMediaPreview(w);w.qualitySession=null;w.batchQualityView?.destroy();w.batchQualityView=null;w.batchPhotosView?.destroy();w.batchPhotosView=null;w.batchQualityHost?.replaceChildren();w.batchPhotosHost?.replaceChildren();w.doc=null;w.body.hidden=true;w.message.textContent='Lecture locale des diapositives…';try{
+ w.file.onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file||w.busy)return;const i=++w.importSequence;resetMediaPreview(w);w.qualitySession=null;w.batchQualityView?.destroy();w.batchQualityView=null;w.batchPhotosView?.destroy();w.batchPhotosView=null;w.batchQualityHost?.replaceChildren();w.batchPhotosHost?.replaceChildren();w.batchTextHost?.replaceChildren();w.doc=null;w.body.hidden=true;w.message.textContent='Lecture locale des diapositives…';try{
   const doc=await SableVisualGroup.readPptxDocument(file);if(i!==w.importSequence)return;w.doc=doc;w.qualitySession=SablePptxQuality.createSession(doc);w.fileName=file.name;w.slide.replaceChildren(...doc.slides.map(s=>{const found=monthlySuggestions(s,[{id:'name',max:100}],{label:true});return new Option('Diapositive '+s.number+(found.recognized?' — '+found.title.slice(0,65):s.blocks[0]?' — '+s.blocks[0].text.slice(0,65):''),String(s.number-1));}));w.slide.value='0';render(w);displayBatchPlan(w);
  }catch(err){if(i===w.importSequence)w.message.textContent=err.message;}};
  w.slide.onchange=()=>render(w);w.media.onchange=()=>preview(w);w.apply.onclick=()=>apply(w);

@@ -175,14 +175,14 @@ function read(bytes){
   }}
   gather(children,true);
   let backdrop=-1;for(let j=0;j<shapes.length;j++)if(shapes[j].isBackdrop)backdrop=j;
-  const visible=shapes.slice(backdrop+1),blocks=visible.flatMap(s=>s.blocks).slice(0,160);
+  const visible=shapes.slice(backdrop+1),visibleBlocks=visible.flatMap(s=>s.blocks),underlay=shapes.slice(0,Math.max(0,backdrop)).flatMap(s=>s.blocks),recoveredText=!visibleBlocks.length&&underlay.length>0,blocks=(recoveredText?underlay:visibleBlocks).slice(0,160);
   // The graphist may have placed an older packshot under a later full-slide
   // image. Even when that image is PNG or translucent, never propose the
   // earlier packshot as a product.
   let lastFrame=-1;for(let j=0;j<shapes.length;j++)if(shapes[j].isFrame)lastFrame=j;
   const images=[...new Set(shapes.slice(Math.max(backdrop,lastFrame)+1).filter(s=>s.known).map(s=>s.asset).filter(Boolean))],number=i+1;
   
-  result.push({number,blocks,imagePaths:images.map(a=>a.path),hiddenLayers:backdrop>0,hasBackdrop:backdrop>=0||shapes.some(s=>s.isFrame)});
+  result.push({number,blocks,recoveredText,underlay:recoveredText?[]:underlay.slice(0,160),imagePaths:images.map(a=>a.path),hiddenLayers:backdrop>0,hasBackdrop:backdrop>=0||shapes.some(s=>s.isFrame)});
  }
  // Never expose background files (including duplicate blips or a background
  // reused at a smaller size) as product candidates.

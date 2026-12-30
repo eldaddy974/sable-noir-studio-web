@@ -138,9 +138,17 @@ function mount(host,doc,plan,session){
  const compareGuide=el('div',null,'guide-compare');
  function guidePanel(title){const f=el('figure'),cap=el('figcaption',title),img=el('img');img.alt=title;img.hidden=true;f.append(cap,img);compareGuide.append(f);return img;}
  const guideRef=guidePanel('Référence du PowerPoint'),guideOut=guidePanel('Aperçu des photos choisies');
+ function zoomButton(img,label){
+  const b=button('Voir en grand · '+label);b.disabled=true;
+  img.addEventListener('load',()=>{b.disabled=false;});b.onclick=()=>{if(img.getAttribute('src')&&root.SableVisualCompare)root.SableVisualCompare.openZoom([{url:img.src,label}]);};
+  img.parentElement.append(b);return b;
+ }
+ const guideRefZoom=zoomButton(guideRef,'PowerPoint'),guideOutZoom=zoomButton(guideOut,'photos choisies');
+ const guideKeep=button('Choisir le visuel PowerPoint');guideKeep.className='btn primary';guideKeep.disabled=true;guideRef.parentElement.append(guideKeep);
  const guideHint=el('p',null,'helper');guideHint.setAttribute('role','status');
  const useRaw=button('Utiliser les fichiers du ZIP sans détourage');useRaw.hidden=true;
  const validateTop=button('Valider la sélection');validateTop.className='btn primary';validateTop.disabled=true;
+ guideOut.parentElement.append(validateTop);
  const adjustGuide=button('Ajuster le montage');adjustGuide.hidden=true;
  const alignGuide=button('Aligner sur le PowerPoint');alignGuide.hidden=true;
  const guidePicked=el('div',null,'guide-picked'),guideLayout=el('select'),guideLayoutLabel=el('label','Disposition du lot ');
@@ -151,7 +159,7 @@ function mount(host,doc,plan,session){
  const guideFind=button('Suggérer des photos par comparaison'),grid=el('div',null,'guide-grid'),pageText=el('p',null,'helper');
  const showPreview=button('Voir l’aperçu'),validate=button('Valider la sélection et passer à la suivante'),finish=button('Voir le récapitulatif');validate.className=finish.className='btn primary';finish.hidden=true;
  const guideActions=el('div',null,'guide-nav guide-actions');guideActions.append(showPreview,validate,finish);
- guide.append(heading,progress,nav,compareGuide,guideHint,useRaw,adjustGuide,alignGuide,validateTop,guidePicked,guideLayoutLabel,guideFind,el('h4','3 · Choisir les photos du ZIP'),el('p','Appuyez sur « Choisir cette photo » sous la bonne image. Pour une offre groupée, cochez l’option ci-dessous.','helper'),multiLabel,guideSearch,pageText,grid,guideActions);
+ guide.append(heading,progress,nav,compareGuide,guideHint,useRaw,adjustGuide,alignGuide,guidePicked,guideLayoutLabel,guideFind,el('h4','3 · Choisir les photos du ZIP'),el('p','Appuyez sur « Choisir cette photo » sous la bonne image. Pour une offre groupée, cochez l’option ci-dessous.','helper'),multiLabel,guideSearch,pageText,grid,guideActions);
  const advanced=el('details',null,'guide-advanced');advanced.append(el('summary','Réglages avancés'));
  const body=el('div'),select=el('select'),slideLabel=el('label','Diapositive à associer ');slideLabel.append(select);
  const search=el('input');search.type='search';search.placeholder='Filtrer les noms de photos';search.setAttribute('aria-label','Filtrer les photos du ZIP');
@@ -163,13 +171,15 @@ function mount(host,doc,plan,session){
  const auto=button('Associer les photos du ZIP aux diapositives'),batchScan=button('Proposer les montages des offres groupées'),batchUse=button('Utiliser les montages proposés'),batchList=el('div',null,'helper');batchUse.disabled=true;
  layout.append(new Option('Reproduire le montage PowerPoint','reference'),new Option('Côte à côte','side'),new Option('Chevauchement léger','overlap'));layoutLabel.append(layout);layoutLabel.hidden=true;
  const compare=el('div',null,'pptx-photos-compare');
- function panel(caption){const fig=el('figure'),cap=el('figcaption',caption),img=el('img');img.alt=caption;img.hidden=true;fig.append(cap,img);compare.append(fig);return img;}
+ function panel(caption){const fig=el('figure'),cap=el('figcaption',caption),img=el('img');img.alt=caption;img.hidden=true;fig.append(cap,img);compare.append(fig);zoomButton(img,caption);return img;}
  const original=panel('PowerPoint'),candidate=panel('Photos sélectionnées');
  const zoom=button('Voir les photos en grand'),apply=button('Utiliser ces photos pour cette diapositive'),keep=button('Garder le visuel PowerPoint'),bulk=button('Associer les correspondances fiables'),actions=el('div',null,'pptx-photos-actions');
  actions.append(zoom,apply,keep);
  body.append(slideLabel,search,photoLabel,add,list,layoutLabel,scan,scanAll,stopScan,adjust,clear,prepare,compare,actions);body.hidden=true;
  advanced.append(legacyLabel,missingList,body);
- box.append(el('h3','Photos du ZIP'),label,zipStatus,status,review,guide,advanced);host.replaceChildren(box);
+ const originalsPanel=el('details',null,'guide-originals'),originalsTitle=el('summary','Choisir les visuels PowerPoint sans ZIP'),originalsList=el('div'),allOriginals=button('Conserver tous les visuels PowerPoint');
+ originalsPanel.append(originalsTitle,el('p','Ouvrez une diapositive pour agrandir son visuel ou le conserver.', 'helper'),allOriginals,originalsList);
+ box.append(el('h3','Photos du ZIP'),label,zipStatus,status,originalsPanel,review,guide,advanced);host.replaceChildren(box);
  const rows=plan.filter(r=>Number.isInteger(r.number)),byNumber=new Map(rows.map(r=>[r.number,r])),selections=new Map(),layouts=new Map(),prepared=new Map(),scenes=new Map(),proposals=new Map(),references=new Map(),urls=new Set();
  const targetButton=createTarget(),targetWasHidden=targetButton?.hidden;
  let archive=null,current=null,alive=true,revision=0,loadRevision=0,working=false,stopRequested=false;
@@ -178,13 +188,13 @@ function mount(host,doc,plan,session){
  let reviewEpoch=0;
  let editing=false,sequential=false,reviewUpdating=false,reviewWorking=false;
  function refreshZip(){
-  if(targetButton)targetButton.hidden=!!archive||session.zipOnly;
+  if(targetButton)targetButton.hidden=!!archive||(session.zipOnly&&session.zipMissing(rows).length>0);
   const missing=session.zipMissing(rows);
   zipStatus.textContent=!archive&&session.zipOnly
-   ?'Choisissez le ZIP pour préparer puis valider les visuels de toutes les diapositives.'
-   :session.zipOnly?(rows.length-missing.length)+' / '+rows.length+' visuel(s) du ZIP validé(s). '+(missing.length?'Les diapositives sans photo validée ne seront pas créées.':'Toutes les diapositives sont prêtes.')
-   :'Les visuels PowerPoint sont autorisés tant qu’aucun ZIP n’est chargé.';
-  legacyLabel.hidden=!!archive;legacy.checked=!session.zipOnly;guide.hidden=!archive||!editing;review.hidden=!archive||editing;
+   ?'Choisissez les visuels PowerPoint ou ajoutez le ZIP des photos originales.'
+   :session.zipOnly?(rows.length-missing.length)+' / '+rows.length+' visuel(s) du ZIP validé(s). '+(missing.length?'Les diapositives sans visuel validé ne seront pas créées.':'Toutes les diapositives sont prêtes.')
+   :'Les visuels PowerPoint peuvent être conservés pour chaque diapositive.';
+  originalsPanel.hidden=!!archive||!rows.some(r=>r.imagePaths?.length);legacyLabel.hidden=!!archive;legacy.checked=!session.zipOnly;guide.hidden=!archive||!editing;review.hidden=!archive||editing;
   if(archive&&!reviewUpdating)renderReview();
   missingList.replaceChildren();
   if(session.zipOnly&&archive)for(const number of missing){
@@ -192,11 +202,29 @@ function mount(host,doc,plan,session){
    b.onclick=()=>{if(working)return;select.value=String(number);switchRow();};
    missingList.append(b);
   }
-  keep.disabled=session.zipOnly||working;
+  keep.disabled=!current||!(current.imagePaths||[]).length||working;
  }
- const unsubscribe=session.onChange(refreshZip);
+ function renderOriginals(){
+  originalsPanel.hidden=!!archive||!rows.some(r=>r.imagePaths?.length);
+  originalsList.replaceChildren();
+  allOriginals.disabled=working||!rows.some(r=>r.imagePaths?.length);
+  for(const row of rows){
+   const paths=row.imagePaths||[];if(!paths.length)continue;
+   const line=el('div',null,'guide-original-row'),title=el('span','Diapo '+row.number+' · '+titleOf(row));
+   const view=button('Voir en grand'),choose=button(session.zipReady(row.number,paths)&&session.record(row.number,paths).chosen==='original'?'✓ PowerPoint choisi':'Choisir PowerPoint');
+   view.disabled=choose.disabled=working;
+   view.onclick=()=>task(async()=>{const blob=await powerPointBlob(row);if(alive)root.SableVisualCompare?.zoom(blob,'PowerPoint · diapo '+row.number);});
+   choose.onclick=()=>keepPowerPoint(row);
+   line.append(title,view,choose);originalsList.append(line);
+  }
+ }
+ allOriginals.onclick=()=>task(async()=>{
+  for(const row of rows){if(!(row.imagePaths||[]).length)continue;const blob=await powerPointBlob(row);await session.selectPowerPoint(row.number,row.imagePaths,blob);}
+  message('Visuels PowerPoint sélectionnés. Vérifiez les diapositives sans visuel.');
+ });
+ const unsubscribe=session.onChange(()=>{refreshZip();if(!working)renderOriginals();});
  legacy.onchange=()=>{if(!archive)session.setZipOnly(!legacy.checked);};
- refreshZip();if(session.zipOnly)box.open=true;
+ refreshZip();renderOriginals();if(session.zipOnly)box.open=true;
  const selected=()=>selections.get(current?.number)||[];
  const setSelected=items=>{rawSelections.delete(current.number);autoAligned.delete(current.number);reviewItems.delete(current.number);confirmAll.checked=false;session.clearZip(current.number,current.imagePaths||[]);selections.set(current.number,items);scenes.delete(current.number);proposals.delete(current.number);showProposals();if(archive&&!reviewUpdating)renderReview();};
  function showProposals(){
@@ -317,9 +345,9 @@ function mount(host,doc,plan,session){
   return reviewUrls.get(blob);
  }
  function reviewReference(row){
-  if(!hasRef(row))return Promise.resolve(null);
+  if(!hasRef(row)&&!(row.imagePaths||[]).length)return Promise.resolve(null);
   if(!reviewRefs.has(row.number)){
-   const epoch=reviewEpoch,p=reference(row).then(blob=>epoch===reviewEpoch?URL.createObjectURL(blob):null).catch(()=>null);
+   const epoch=reviewEpoch,p=(hasRef(row)?reference(row):session.original(row.number,row.imagePaths)).then(blob=>epoch===reviewEpoch?URL.createObjectURL(blob):null).catch(()=>null);
    reviewRefs.set(row.number,p);
   }
   return reviewRefs.get(row.number);
@@ -360,18 +388,19 @@ function mount(host,doc,plan,session){
    const card=el('article',null,'guide-review-card'),title=el('strong','Diapo '+row.number+' · '+titleOf(row));
    const state=el('small',validated?'✓ Validé':item?'À valider':'Photo à choisir',validated?'guide-state-ok':'guide-state-wait');
    card.append(title,state);
-   if(blob){
-    used.add(blob);const compare=el('div',null,'guide-review-compare');
+   if(blob||paths.length){
+    if(blob)used.add(blob);const compare=el('div',null,'guide-review-compare');
     const before=el('figure'),after=el('figure'),refImg=el('img'),img=el('img');
-    before.append(el('figcaption','PowerPoint'),refImg);after.append(el('figcaption','ZIP'),img);
-    img.src=reviewUrl(blob);img.alt='Visuel ZIP de la diapo '+row.number;refImg.alt='Référence PowerPoint';
-    compare.append(before,after);card.append(compare);
+    before.append(el('figcaption','PowerPoint'),refImg);after.append(el('figcaption',validated&&session.record(row.number,paths).chosen==='original'?'PowerPoint choisi':'ZIP'),img);
+    if(blob)img.src=reviewUrl(blob);else after.hidden=true;img.alt='Visuel ZIP de la diapo '+row.number;refImg.alt='Référence PowerPoint';
+    compare.append(before,after);card.append(compare);zoomButton(refImg,'PowerPoint · diapo '+row.number);zoomButton(img,'visuel retenu · diapo '+row.number);
     reviewReference(row).then(u=>{if(u&&refImg.isConnected)refImg.src=u;else before.hidden=true;});
    }
    const info=validated?session.sourceInfo(row.number,paths)?.title:item?.entries.map(e=>e.name).join(' + ');
    if(info)card.append(el('span',info));
    if(item?.note&&!validated)card.append(el('small',item.note));
    if(!validated&&!item&&reviewErrors.has(row.number))card.append(el('small',reviewErrors.get(row.number),'guide-state-wait'));
+   const originalChoice=button('Choisir le visuel PowerPoint');originalChoice.disabled=working||reviewWorking||!paths.length;originalChoice.onclick=()=>keepPowerPoint(row);card.append(originalChoice);
    const edit=button(validated||item?'Voir / modifier':'Choisir les photos');edit.disabled=working||reviewWorking;edit.onclick=()=>openEditor(row.number);card.append(edit);reviewGrid.append(card);
   }
   for(const [blob,u] of reviewUrls)if(!used.has(blob)){URL.revokeObjectURL(u);reviewUrls.delete(blob);}
@@ -469,7 +498,7 @@ function mount(host,doc,plan,session){
  function guideKey(){return JSON.stringify([current?.number,selected().map(e=>e.id),layouts.get(current?.number)||'reference',rawSelections.has(current?.number)]);}
  function clearGuideImages(){
   if(guideUrl)URL.revokeObjectURL(guideUrl);if(refUrl)URL.revokeObjectURL(refUrl);
-  guideUrl=refUrl='';guideOut.removeAttribute('src');guideRef.removeAttribute('src');guideOut.hidden=guideRef.hidden=true;
+  guideUrl=refUrl='';guideOut.removeAttribute('src');guideRef.removeAttribute('src');guideOut.hidden=guideRef.hidden=true;guideRefZoom.disabled=guideOutZoom.disabled=true;
  }
  function renderGallery(){
   if(!archive||!current)return;
@@ -511,8 +540,8 @@ function mount(host,doc,plan,session){
   const run=++guideRevision,row=current,items=selected().slice();
   guideBlob=null;guideBlobKey='';validate.disabled=validateTop.disabled=true;useRaw.hidden=adjustGuide.hidden=alignGuide.hidden=true;clearGuideImages();
   const missing=session.zipMissing(rows),ready=missing.length===0;
-  heading.textContent='Diapo '+row.number+' · '+titleOf(row);
-  progress.textContent=(rows.length-missing.length)+' / '+rows.length+' diapositives validées. '+(ready?'Vous pouvez créer les promotions.':'Choisissez les photos du ZIP, puis validez chaque diapositive.');
+  heading.textContent='Diapo '+row.number+' · '+titleOf(row);guideKeep.disabled=!(row.imagePaths||[]).length;
+  progress.textContent=(rows.length-missing.length)+' / '+rows.length+' diapositives validées. '+(ready?'Vous pouvez créer les promotions.':'Choisissez le visuel PowerPoint ou une photo du ZIP pour chaque diapositive.');
   jump.replaceChildren(...rows.map(r=>new Option((session.zipReady(r.number,r.imagePaths||[])?'✓ ':'')+'Diapo '+r.number+' · '+titleOf(r),String(r.number))));
   jump.value=String(row.number);prev.disabled=rows.indexOf(row)===0;next.disabled=rows.indexOf(row)===rows.length-1;
   finish.hidden=!ready;showPreview.hidden=!items.length;validate.hidden=validateTop.hidden=ready&&session.zipReady(row.number,row.imagePaths||[]);
@@ -669,6 +698,21 @@ function mount(host,doc,plan,session){
   if(!current||!selected().length)return;
   rawSelections.add(current.number);autoAligned.add(current.number);scenes.delete(current.number);layouts.set(current.number,selected().length>1?'overlap':'side');renderGuide();
  };
+ async function powerPointBlob(row){
+  if(hasRef(row)){try{return await reference(row);}catch{}}
+  return session.original(row.number,row.imagePaths||[]);
+ }
+ async function keepPowerPoint(row,advance=false){
+  if(!row||(row.imagePaths||[]).length===0)return;
+  let ok=false;
+  await task(async()=>{const blob=await powerPointBlob(row);await session.selectPowerPoint(row.number,row.imagePaths,blob);ok=true;message('Visuel PowerPoint choisi pour la diapositive '+row.number+'.');});
+  if(!ok||!alive)return;
+  if(advance&&current===row){
+   const index=rows.indexOf(row),ordered=[...rows.slice(index+1),...rows.slice(0,index+1)],remaining=ordered.find(r=>!session.zipReady(r.number,r.imagePaths||[]));
+   if(remaining)go(remaining.number);else backToReview.click();
+  }else if(archive)renderReview();
+ }
+ guideKeep.onclick=()=>keepPowerPoint(current,true);
  validateTop.onclick=()=>validate.click();
  function keyOfEntry(e){return key(e);}
  function go(number){if(working||!byNumber.has(number))return;select.value=String(number);switchRow();}
@@ -710,12 +754,12 @@ function mount(host,doc,plan,session){
  finish.onclick=()=>backToReview.click();
  advanced.ontoggle=()=>{if(advanced.open)preview();else if(archive)renderGuide();};
  function switchRow(){current=byNumber.get(Number(select.value));search.value='';guideSearch.value='';options();renderList();preview();renderGuide();}
- function lock(on){working=on;guide.inert=on;file.disabled=select.disabled=search.disabled=choices.disabled=layout.disabled=add.disabled=clear.disabled=prepare.disabled=apply.disabled=bulk.disabled=zoom.disabled=scan.disabled=scanAll.disabled=adjust.disabled=batchScan.disabled=auto.disabled=legacy.disabled=on;keep.disabled=on||session.zipOnly;batchUse.disabled=on||!proposals.size;if(archive)renderReview();}
+ function lock(on){working=on;guide.inert=on;file.disabled=select.disabled=search.disabled=choices.disabled=layout.disabled=add.disabled=clear.disabled=prepare.disabled=apply.disabled=bulk.disabled=zoom.disabled=scan.disabled=scanAll.disabled=adjust.disabled=batchScan.disabled=auto.disabled=legacy.disabled=on;keep.disabled=on||!current||!(current.imagePaths||[]).length;batchUse.disabled=on||!proposals.size;if(archive)renderReview();}
  async function task(fn){
   if(working||!alive)return;
   const release=session.hold?.()||(()=>{});lock(true);
   try{await fn();}catch(e){message(e.message||'Traitement impossible.');}
-  finally{release();if(alive){lock(false);buttons();}}
+  finally{release();if(alive){lock(false);buttons();renderOriginals();}}
  }
  function stoppable(fn){
   return task(async()=>{
@@ -751,7 +795,7 @@ function mount(host,doc,plan,session){
   if(result){if(current)session.clearZip(current.number,current.imagePaths||[]);prepared.set(key(e),result);scenes.clear();buttons();message('Photo préparée. Ajoutez-la ou actualisez la sélection avant validation.');preview();}
  });
  apply.onclick=()=>task(async()=>{if(!current||!selected().length)return;await commit(current,selected());proposals.delete(current.number);showProposals();message('Photos retenues pour la diapositive '+current.number+'.');});
- keep.onclick=()=>{if(!current||working||session.zipOnly)return;session.choose(current.number,current.imagePaths||[],'original');message('Visuel PowerPoint conservé pour la diapositive '+current.number+'.');};
+ keep.onclick=()=>{if(!current||working)return;return keepPowerPoint(current);};
  bulk.onclick=()=>stoppable(async()=>{
   let count=0,skipped=0;
   for(const row of rows){

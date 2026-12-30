@@ -6,7 +6,7 @@ const pathsOf=paths=>paths.slice(0,8);
 const keyOf=(slide,paths)=>JSON.stringify([slide,pathsOf(paths)]);
 function createSession(doc,{requireZip=false}={}){
  const assets=new Map(doc.images.map(a=>[a.path,a])),records=new Map();
- let pending=0,zipOnly=requireZip,zipGeneration=0;
+ let pending=0,zipOnly=requireZip,zipGeneration=requireZip?1:0;
  const listeners=new Set();
  const notify=()=>{for(const fn of listeners)fn();};
  function onChange(fn){listeners.add(fn);return ()=>listeners.delete(fn);}
@@ -18,10 +18,13 @@ function createSession(doc,{requireZip=false}={}){
  }
  function zipReady(slide,paths){
   const r=records.get(keyOf(slide,paths));
-  return !!(r&&r.chosen==='source'&&r.source?.blob&&r.zipGeneration===zipGeneration&&zipGeneration>0);
+  return !!(r&&((r.chosen==='source'&&r.source?.blob)||(r.chosen==='original'&&r.powerPoint))&&r.zipGeneration===zipGeneration&&zipGeneration>0);
  }
  function zipMissing(plan){return plan.filter(r=>!zipReady(r.number,r.imagePaths||[])).map(r=>r.number);}
- function zipOverride(slide,paths){return zipReady(slide,paths)?records.get(keyOf(slide,paths)).source.blob:null;}
+ function zipOverride(slide,paths){if(!zipReady(slide,paths))return null;const r=records.get(keyOf(slide,paths));return r.chosen==='original'?r.powerPoint:r.source.blob;}
+ async function selectPowerPoint(slide,paths,prepared=null){
+  const blob=prepared||await original(slide,paths),r=record(slide,paths);r.powerPoint=blob;r.chosen='original';r.zipGeneration=zipGeneration||1;if(!zipGeneration)zipGeneration=1;notify();return blob;
+ }
  function clearZip(slide,paths){
   const r=records.get(keyOf(slide,paths));if(!r||r.zipGeneration===undefined)return;
   delete r.zipGeneration;if(r.chosen==='source')r.chosen='original';notify();
@@ -70,9 +73,9 @@ function createSession(doc,{requireZip=false}={}){
  function sourceInfo(slide,paths){const r=records.get(keyOf(slide,paths));return r?.chosen==='source'?r.source:null;}
  function override(slide,paths){
   const r=records.get(keyOf(slide,paths));
-  return r?.chosen==='enhanced'?r.result?.blob||null:r?.chosen==='source'?r.source?.blob||null:null;
+  return r?.chosen==='enhanced'?r.result?.blob||null:r?.chosen==='source'?r.source?.blob||null:r?.chosen==='original'&&r.zipGeneration===zipGeneration?r.powerPoint||null:null;
  }
- return {original,enhance,choose,selectSource,selectZip,clearZip,sourceInfo,override,record,hold,onChange,setZipOnly,beginZip,zipReady,zipMissing,zipOverride,get zipOnly(){return zipOnly;},get busy(){return pending>0;}};
+ return {original,enhance,choose,selectSource,selectZip,selectPowerPoint,clearZip,sourceInfo,override,record,hold,onChange,setZipOnly,beginZip,zipReady,zipMissing,zipOverride,get zipOnly(){return zipOnly;},get busy(){return pending>0;}};
 }
 function node(tag,cls,text){
  const el=document.createElement(tag);if(cls)el.className=cls;if(text)el.textContent=text;return el;
@@ -88,7 +91,7 @@ function mount(host,session,slide,paths){
  function report(){if(alive)status.textContent=session.record(slide,paths).chosen==='original'?'Visuel PowerPoint conservé.':'Une autre version est sélectionnée pour cette diapositive.';}
  const search=root.SableVisualSearch.mount(searchHost,()=>session.original(slide,paths),source=>{
   if(!alive)return;session.selectSource(slide,paths,source);report();
- },{originalLabel:'Visuel PowerPoint',onPreview:()=>{if(alive)status.textContent='Aperçu de comparaison. Préparez le visuel pour le sélectionner.';}});
+ },{originalLabel:'Visuel PowerPoint',onUseOriginal:()=>{session.choose(slide,paths,'original');report();},onPreview:()=>{if(alive)status.textContent='Aperçu de comparaison. Préparez le visuel pour le sélectionner.';}});
  keep.onclick=()=>{session.choose(slide,paths,'original');report();};
  async function prepare(method){
   enlarge.disabled=local.disabled=true;use.disabled=true;

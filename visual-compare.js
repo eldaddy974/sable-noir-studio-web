@@ -68,6 +68,8 @@ function mount(host,getOriginal,onUse,options={}){
  }
  const before=card(options.originalLabel||'Visuel original','Chargement du visuel…','gauche'),after=card('Résultat Google Lens','Choisissez un résultat ci-dessous.','droite');
  if(options.allowOriginal===false)before.prepare.hidden=true;
+ const keep=button('Garder le visuel PowerPoint','btn primary wide');keep.hidden=!options.onUseOriginal;keep.disabled=true;before.figure.append(keep);
+ keep.onclick=()=>{if(original&&options.onUseOriginal){options.onUseOriginal();status.textContent='Visuel PowerPoint sélectionné.';}};
  const accept=button('Choisir ce visuel détouré','btn primary wide');accept.hidden=true;after.figure.append(accept);
  const both=button('Voir les deux en grand');both.disabled=true;
  section.append(heading,help,grid,both,status);host.append(section);
@@ -82,7 +84,7 @@ function mount(host,getOriginal,onUse,options={}){
   const id=++load;
   try{
    const blob=await getOriginal();if(!alive||id!==load||!blob||blob===original)return;
-   original=blob;paint(before,blob,'original');both.disabled=!(candidate||preparedCandidate);
+   original=blob;paint(before,blob,'original');keep.disabled=false;both.disabled=!(candidate||preparedCandidate);
   }catch(e){if(alive&&id===load)before.placeholder.textContent=e.message||'Original indisponible.';}
  }
  function clearPrepared(){preparedCandidate=null;preparedSource=null;accept.hidden=true;accept.disabled=false;after.prepare.textContent='Détourer et ajouter une ombre';}
@@ -124,7 +126,7 @@ function mount(host,getOriginal,onUse,options={}){
  after.enlarge.onclick=()=>{const c=preparedCandidate||candidate;return openZoom([{blob:c?.blob,url:c?.previewURL,label:'Visuel de droite · '+(preparedCandidate?'Aperçu du détourage':c?.title||'Résultat Google Lens')}]);};
  before.prepare.onclick=()=>prepare('original');after.prepare.onclick=()=>prepare(preparedSource?'prepared':'candidate');
  function clearCandidate(){clearPrepared();candidate=null;both.disabled=true;paint(after,null,'candidate');after.caption.textContent='Résultat Google Lens';after.placeholder.textContent='Choisissez un résultat ci-dessous.';options.onPreview?.(null);status.textContent='';}
- function reset(){load++;original=null;clearCandidate();paint(before,null,'original');
+ function reset(){load++;original=null;keep.disabled=true;clearCandidate();paint(before,null,'original');
   before.placeholder.textContent='Chargement du visuel…';after.placeholder.textContent='Choisissez un résultat ci-dessous.';
   after.caption.textContent='Résultat Google Lens';status.textContent='';}
  function destroy(){alive=false;load++;revoke('original');revoke('candidate');section.remove();}
@@ -135,5 +137,5 @@ function mount(host,getOriginal,onUse,options={}){
   show(){section.scrollIntoView({block:'nearest',behavior:'smooth'});}
  };
 }
-root.SableVisualCompare={mount,zoom,zoomPair};
+root.SableVisualCompare={mount,zoom,zoomPair,openZoom};
 })(globalThis);

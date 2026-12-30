@@ -167,24 +167,26 @@ function visibleSlide(doc,relationships,map,size){
  let lastFrame=-1;for(let i=0;i<frames.length;i++)if(frames[i].full)lastFrame=i;
  const foreground=frames.slice(lastFrame+1),allowed=new Set(foreground.map(f=>f.node));let backdrop=-1;
  for(let i=0;i<shapes.length;i++)if(shapes[i].localName==='pic'&&opaqueCoversSlide(shapes[i],picturePath(shapes[i],relationships,map),size))backdrop=i;
- const visible=shapes.slice(backdrop+1),blocks=[],paths=[];
- for(const node of visible){
+ const visible=shapes.slice(backdrop+1),blocks=[],underlay=[];let shapeCounter=0;
+ for(const [index,node] of shapes.entries()){
+  const target=index>backdrop?blocks:underlay;
   const nodes=node.localName==='sp'||node.localName==='graphicFrame'?[node]:[...node.getElementsByTagNameNS(PPT,'sp'),...node.getElementsByTagNameNS(PPT,'graphicFrame')];
   for(const shape of nodes){
-   const name=shape.getElementsByTagNameNS(PPT,'cNvPr')[0]?.getAttribute('name')||'',shapeId=shape.getElementsByTagNameNS(PPT,'cNvPr')[0]?.getAttribute('id')||String(blocks.length);
+   const name=shape.getElementsByTagNameNS(PPT,'cNvPr')[0]?.getAttribute('name')||'',shapeId=shape.getElementsByTagNameNS(PPT,'cNvPr')[0]?.getAttribute('id')||'shape-'+(++shapeCounter);
    for(const p of shape.getElementsByTagNameNS(DRAW,'p')){
     const text=shapeParagraph(p);if(!text)continue;
     const fonts=[...p.getElementsByTagNameNS(DRAW,'rPr'),...p.getElementsByTagNameNS(DRAW,'defRPr')].map(r=>Number(r.getAttribute('sz'))).filter(n=>n>0);
     const strike=[...p.getElementsByTagNameNS(DRAW,'rPr')].some(r=>['sngStrike','dblStrike'].includes(r.getAttribute('strike')));
-    blocks.push({name:name.slice(0,120),text:text.slice(0,600),shapeId,fontSize:Math.max(0,...fonts),strike});
+    target.push({name:name.slice(0,120),text:text.slice(0,600),shapeId,fontSize:Math.max(0,...fonts),strike});
    }
   }
-  const pics=node.localName==='pic'?[node]:[...node.getElementsByTagNameNS(PPT,'pic')];
-  for(const pic of pics){const path=picturePath(pic,relationships,map);if(path&&!paths.includes(path))paths.push(path);}
  }
  const productPaths=[...new Set(foreground.map(f=>f.path))];
  const placements=picturePlacements(visible,relationships,map,allowed)?.filter(p=>productPaths.includes(p.path))||null;
- return {blocks:blocks.slice(0,160),paths:productPaths,placements:placements?.length?placements:null,backgrounds,hiddenLayers:backdrop>=0&&shapes.slice(0,backdrop).some(x=>['sp','pic','grpSp','graphicFrame'].includes(x.localName)),hasBackdrop:backdrop>=0||backgrounds.size>0};
+ // Recover editable text when a flattened background is the last layer.
+ // Keep hidden text separate when there is visible text, for manual review.
+ const recovered=!blocks.length&&underlay.length>0;
+ return {blocks:(recovered?underlay:blocks).slice(0,160),recoveredText:!!recovered,underlay:recovered?[]:underlay.slice(0,160),paths:productPaths,placements:placements?.length?placements:null,backgrounds,hiddenLayers:backdrop>=0&&shapes.slice(0,backdrop).some(x=>['sp','pic','grpSp','graphicFrame'].includes(x.localName)),hasBackdrop:backdrop>=0||backgrounds.size>0};
 }
 function relationshipMap(doc){return new Map([...doc.getElementsByTagNameNS('*','Relationship')].filter(x=>x.getAttribute('TargetMode')!=='External').map(x=>[x.getAttribute('Id'),x.getAttribute('Target')||'']));}
 async function readPptxDocument(file){
@@ -206,7 +208,7 @@ async function readPptxDocument(file){
   const e=entries[i],n=i+1,part=slideNumber(e.name),doc=await xml(e),rels=map.get('ppt/slides/_rels/slide'+part+'.xml.rels'),relationships=rels?relationshipMap(await xml(rels)):new Map();
   const extracted=visibleSlide(doc,relationships,map,slideSize),blocks=extracted.blocks,paths=extracted.paths;
   for(const path of extracted.backgrounds||[])backgrounds.add(path);
-  slides.push({number:n,blocks,imagePaths:paths,placements:extracted.placements,hiddenLayers:extracted.hiddenLayers,hasBackdrop:extracted.hasBackdrop});
+  slides.push({number:n,blocks,imagePaths:paths,placements:extracted.placements,hiddenLayers:extracted.hiddenLayers,hasBackdrop:extracted.hasBackdrop,recoveredText:!!extracted.recoveredText,underlay:extracted.underlay||[]});
  }
  // A background reused as a smaller picture elsewhere is still a background.
  // Also exclude byte-identical copies stored under another media name.

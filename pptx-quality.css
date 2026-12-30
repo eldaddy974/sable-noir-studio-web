@@ -258,3 +258,15 @@
 .removebg-shadow-option { display:flex; align-items:center; gap:.4rem; margin-top:.6rem; }
 .visual-search-gallery { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
 .visual-search-gallery input { flex:1 1 160px; min-width:0; }
+
+/* Per-slide text review and independent image actions. */
+.pptx-batch-text, .guide-originals { margin: .8rem 0; border: 1px solid #cbd9ce; border-radius: .6rem; padding: .75rem; }
+.pptx-batch-text > summary, .guide-originals > summary { cursor: pointer; font-weight: 700; }
+.pptx-batch-text-row, .guide-original-row { border-top: 1px solid #d4dfd8; padding: .55rem 0; }
+.pptx-batch-text-row > summary { cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }
+.pptx-batch-text-fields { display: grid; gap: .45rem; margin: .6rem 0; }
+.pptx-batch-text-fields > label { display: grid; gap: .2rem; }
+.guide-original-row { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.guide-original-row > span { flex: 1 1 12rem; }
+.pptx-guide .guide-compare figure, .pptx-guide .guide-review-compare figure, .pptx-photos-compare figure { display: grid; align-content: start; gap: .35rem; }
+.pptx-guide .guide-compare button, .pptx-guide .guide-review-compare button, .pptx-photos-compare button { white-space: normal; }

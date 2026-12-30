@@ -131,3 +131,23 @@ Le détourage affiche les étapes et le temps écoulé. Pendant l’analyse, le 
 
 ### Studio 1.0.79 — galerie ZIP et ombre à l’import
 Toutes les photos du ZIP sont accessibles sur une seule page à faire défiler. Les miniatures proches de l’écran sont chargées à la demande. À la réimportation d’un PNG depuis RemoveBG.net, le Studio ajoute par défaut son ombre portée. Décochez cette option si le fichier contient déjà une ombre.
+
+### Studio 1.0.80 — textes et visuels de toutes les diapositives
+
+Après l’import d’un PowerPoint complet, ouvrez **Vérifier et modifier les
+textes** pour consulter et corriger les champs préremplis de chaque diapositive
+avant de créer les étiquettes ou les promotions Oté. Les textes situés sous un
+fond opaque restent consultables. Si aucun texte visible n’est extrait, le
+Studio tente de récupérer les textes sous ce fond et signale qu’ils doivent
+être vérifiés. Une diapositive composée uniquement d’une image ne contient
+pas de texte modifiable à extraire.
+
+Dans le comparatif, chaque visuel dispose de son propre bouton **Voir en
+grand**. Choisissez **Le visuel PowerPoint** dans le comparatif ou dans la
+section **Choisir les visuels PowerPoint sans ZIP**. Le choix peut être fait
+pour chaque diapositive ou pour tout le lot. Avec un ZIP, vous pouvez également
+garder le visuel PowerPoint pour certaines diapositives et choisir une photo
+du ZIP pour les autres.
+
+Tests de préremplissage et de sélection
+`node --test tests/pptx-import-review.test.cjs` avec Node 20 ou plus récent.
