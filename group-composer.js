@@ -202,12 +202,13 @@ function open(options={}){
   const tools=el('div','','group-composer-actions'),name=el('input'),nameLabel=el('label','Nom du produit sélectionné '),google=el('a','Chercher sur Google Images ↗','btn secondary');
   name.type='text';name.maxLength=100;nameLabel.append(name);google.target='_blank';google.rel='noopener noreferrer';
   const crop=button('Extraire une zone du visuel actuel'),lens=button('Rechercher avec Lens'),tune=button('Régler le détourage'),manual=button('Tracer le contour'),original=button('Utiliser l’original'),saveOne=button('Télécharger ce PNG'),saveSource=button('Télécharger la source');
-  const ai=button('Préparer le détourage IA','btn primary'),isolate=button('Isoler un produit au toucher'),aiHelp=el('small','Mode léger sur mobile · environ 16 Mo. Mode détaillé · environ 188 Mo.','helper');
+  const ai=button('Détourer avec BiRefNet_HR','btn primary'),isolate=button('Isoler un produit au toucher'),aiHelp=el('small','BiRefNet_HR utilise la démo publique Hugging Face après autorisation.','helper');
   tools.append(ai,aiHelp,isolate,crop,lens,tune,manual,original,saveOne,saveSource,google);left.insertBefore(nameLabel,list);left.insertBefore(tools,sourceActions);
+  if(root.SableBirefnet){const hr=el('div');left.insertBefore(hr,tools);root.SableBirefnet.mountControl(hr);}
   const one=el('label','Importer pour le produit sélectionné','btn secondary'),oneFile=el('input');oneFile.type='file';oneFile.accept=file.accept;oneFile.hidden=true;one.append(oneFile);tools.append(one);
   function updateTools(){
    const l=current();if(!l)return;name.value=l.name;google.href='https://www.google.com/search?tbm=isch&q='+encodeURIComponent(l.name+' photo produit');
-   crop.disabled=!reference;lens.disabled=!root.SableVisualSearch||!(l.original||reference);ai.disabled=!l.original||!root.SableAiCutout;isolate.disabled=tune.disabled=manual.disabled=original.disabled=!l.original;saveOne.disabled=!l.blob;saveSource.disabled=!l.original;
+   crop.disabled=!reference;lens.disabled=!root.SableVisualSearch||!(l.original||reference);ai.disabled=!l.original||!root.SableBirefnet;isolate.disabled=tune.disabled=manual.disabled=original.disabled=!l.original;saveOne.disabled=!l.blob;saveSource.disabled=!l.original;
   }
   const oldRenderList=renderList;
   // Refresh selection controls whenever the list changes.
@@ -228,7 +229,7 @@ function open(options={}){
    if(skipped)status.textContent=skipped+' image(s) ignorée(s), limite de 8 produits.';
   };
   crop.onclick=async()=>{const l=current();if(!l||!reference)return;try{const blob=await cropReference(reference);if(blob&&alive)await prepare(l,blob,l.name);}catch(e){if(alive)status.textContent=e.message;}};
-  ai.onclick=()=>adjust(false,true);isolate.onclick=()=>adjust(false,false,true);tune.onclick=()=>adjust(false);manual.onclick=()=>adjust(true);
+  ai.onclick=async()=>{if(await root.SableBirefnet?.ensureEnabled())await adjust(false);};isolate.onclick=()=>adjust(false,false,true);tune.onclick=()=>adjust(false);manual.onclick=()=>adjust(true);
   original.onclick=async()=>{const l=current();if(!l?.original)return;try{await setPrepared(l,l.original,++l.rev,'Original conservé à votre demande.');}catch(e){status.textContent=e.message;}};
   saveOne.onclick=()=>{const l=current();if(l?.blob)download(l.blob,safeName(l.name)+'.png');};
   saveSource.onclick=()=>{const l=current();if(!l?.original)return;const ext=l.original.type==='image/jpeg'?'jpg':l.original.type==='image/webp'?'webp':l.original.type==='image/gif'?'gif':'png';download(l.original,safeName(l.name)+'-source.'+ext);};
@@ -285,4 +286,5 @@ function open(options={}){
 }
 root.SableGroupComposer={open,layeredLayout,layerRect,hitTest,drawLayers,zipPngs,crc32};
 })(globalThis);
+
 

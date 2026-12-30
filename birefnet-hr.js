@@ -2,7 +2,7 @@
 (function(root){
 'use strict';
 const BASE='https://zhengpeng7-birefnet-demo.hf.space';
-let active=false,token='',cache=new WeakMap(),tail=Promise.resolve(),prompt=null,indexPromise=null,generation=0;
+let active=false,asked=false,token='',cache=new WeakMap(),tail=Promise.resolve(),prompt=null,indexPromise=null,generation=0;
 const controllers=new Set();
 function enabled(){return active;}
 function emit(name,detail){root.dispatchEvent?.(new CustomEvent(name,{detail}));}
@@ -21,13 +21,14 @@ function disable(){
 function ensureEnabled(){
  if(active)return Promise.resolve(true);
  if(prompt)return prompt;
+ asked=true;
  prompt=new Promise(resolve=>{
   const d=document.createElement('dialog');d.className='birefnet-dialog';
   const h=document.createElement('h2');h.textContent='Activer BiRefNet_HR';
   const p=document.createElement('p');p.textContent='Les photos à détourer seront envoyées à la démo publique de Hugging Face. Le service tiers peut conserver les fichiers et limiter les traitements. Ce choix s’applique à toutes les opérations de détourage du Studio jusqu’au rechargement de la page.';
   const label=document.createElement('label');label.textContent='Jeton Hugging Face (facultatif)';
   const input=document.createElement('input');input.type='password';input.autocomplete='off';input.placeholder='hf_…';label.append(input);
-  const help=document.createElement('p');help.className='helper';help.textContent='Le quota anonyme peut être épuisé. Un jeton utilise votre quota Hugging Face et reste uniquement en mémoire dans cet onglet.';
+  const help=document.createElement('p');help.className='helper';help.textContent='Le quota anonyme peut être épuisé. Un jeton utilise votre quota Hugging Face et reste uniquement en mémoire dans cet onglet. Certains abonnements peuvent facturer les dépassements selon vos réglages.';
   const link=document.createElement('a');link.href='https://huggingface.co/settings/tokens';link.target='_blank';link.rel='noopener noreferrer';link.textContent='Gérer mes jetons Hugging Face';
   const row=document.createElement('div');row.className='cutout-preview-controls';
   const cancel=document.createElement('button'),accept=document.createElement('button');
@@ -59,7 +60,7 @@ function errorFor(message){
  if(/quota|runs limit|zerogpu|exceeded/i.test(message||''))return Error('Quota Hugging Face épuisé. Réactivez BiRefNet_HR avec votre jeton ou réessayez plus tard.');
  return Error('La démo BiRefNet_HR est indisponible. Réessayez plus tard ou désactivez ce mode.');
 }
-async function execute(makeInput){
+async function execute(originalFile,makeInput){
  if(!active)throw Error('BiRefNet_HR a été désactivé.');
  const controller=new AbortController();controllers.add(controller);
  const timer=setTimeout(()=>controller.abort(),480000);
@@ -84,10 +85,14 @@ async function execute(makeInput){
   }
   const fnIndex=await indexPromise;
   progress('Préparation de la photo…');
-  const blob=await makeInput();
+  // Send the original file when the Space can decode it. Avoid shrinking a
+  // high-resolution source to the preview size before inference.
+  const blob=originalFile && /^image\/(png|jpeg|webp)$/i.test(originalFile.type) && originalFile.size<=30*1024*1024
+   ? originalFile : await makeInput();
   if(!active||controller.signal.aborted)throw Error('Détourage interrompu.');
   if(!blob||blob.size>30*1024*1024)throw Error('La photo préparée dépasse 30 Mo.');
-  const form=new FormData();form.append('files',blob,'produit.png');
+  const ext=blob.type==='image/jpeg'?'jpg':blob.type==='image/webp'?'webp':'png';
+  const form=new FormData();form.append('files',blob,'produit.'+ext);
   progress('Envoi à Hugging Face…');
   const uploaded=await (await request('/gradio_api/upload',{method:'POST',body:form})).json();
   if(!Array.isArray(uploaded)||typeof uploaded[0]!=='string')throw errorFor('');
@@ -134,7 +139,7 @@ function cutout(original,makeInput){
  if(!active)return Promise.reject(Error('BiRefNet_HR est désactivé.'));
  if(cache.has(original))return cache.get(original);
  const version=generation;
- const p=tail.catch(()=>{}).then(()=>{if(version!==generation)throw Error('Détourage interrompu.');return execute(makeInput);});
+ const p=tail.catch(()=>{}).then(()=>{if(version!==generation)throw Error('Détourage interrompu.');return execute(original,makeInput);});
  tail=p.catch(()=>{});cache.set(original,p);p.catch(()=>cache.delete(original));return p;
 }
 // Show the two versions before replacing a visual in any Studio workflow.
@@ -162,9 +167,10 @@ function compare(original,cut){
   document.body.append(d);d.showModal();
  });
 }
-root.SableBirefnet={enabled,ensureEnabled,disable,mountControl,cutout,compare};
+root.SableBirefnet={enabled,shouldOffer:()=>!active&&(!asked||!!prompt),ensureEnabled,disable,mountControl,cutout,compare};
 document.addEventListener('DOMContentLoaded',()=>{
- const header=document.querySelector('main > .topbar');
+ const header=document.querySelector('main .topbar');
  if(header){const host=document.createElement('div');host.className='birefnet-settings';header.after(host);mountControl(host);}
 });
 })(globalThis);
+
