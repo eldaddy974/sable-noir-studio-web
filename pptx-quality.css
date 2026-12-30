@@ -227,3 +227,12 @@
 .pptx-guide .guide-tile.selected .guide-tile-action { background: #176a53; color: white; }
 .pptx-guide .guide-work > .btn.primary { margin: .5rem 0; }
 .pptx-guide .guide-multi { display: flex; align-items: center; gap: .55rem; margin: .6rem 0; cursor: pointer; }
+
+
+/* Adobe Express file handoff */
+.adobe-handoff { margin: .55rem 0; padding: .65rem .8rem; border: 1px solid #cbd9ce; border-radius: .55rem; background: #f7faf7; }
+.adobe-handoff > summary { cursor: pointer; font-weight: 650; color: #15583f; }
+.adobe-handoff-actions { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .55rem; }
+.adobe-handoff-import { display: flex; flex-direction: column; gap: .35rem; font-weight: 600; }
+.adobe-handoff-import input { max-width: 100%; }
+.guide-adobe-slot { margin: 0 0 .4rem; }

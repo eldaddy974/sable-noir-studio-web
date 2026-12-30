@@ -501,6 +501,15 @@ function mount(host,doc,plan,session){
    });
    remove.onclick=()=>{setSelected(selected().filter(e=>e.id!==entry.id));renderGuide();};
    line.append(name,edit,remove);guidePicked.append(line);
+   if(root.SableAdobeHandoff&&archive){
+    const source=archive,slot=el('div',null,'guide-adobe-slot');guidePicked.append(slot);
+    root.SableAdobeHandoff.mount(slot,{title:entry.name,getBlob:()=>source.photo(entry),onImport:result=>{
+     if(!alive||archive!==source||!selections.get(row.number)?.some(e=>e.id===entry.id))throw Error('Cette photo n’est plus sélectionnée.');
+     session.clearZip(row.number,row.imagePaths||[]);prepared.set(keyOfEntry(entry),result);autoCuts.delete(keyOfEntry(entry));
+     rawSelections.delete(row.number);autoAligned.delete(row.number);scenes.delete(row.number);
+     if(current===row)renderGuide();
+    }});
+   }
   }
   renderGallery();
   const paths=row.imagePaths||[];
@@ -827,6 +836,7 @@ function mount(host,doc,plan,session){
 }
 root.SablePptxPhotos={tokens,rank,confident,directory,crc32,zip,compose,mount};
 })(globalThis);
+
 
 
 
