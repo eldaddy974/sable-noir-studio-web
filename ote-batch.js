@@ -71,6 +71,8 @@ function renderRows(){
  el('list').replaceChildren();rowEditors=[];el('results').hidden=!rows.length;
  if(!rows.length)return;
  el('plan').textContent=(fileName?fileName+' · ':'')+rows.length+' promotions · '+pages(rows).length+' feuilles A4 de 6';
+ const resultTitle=document.getElementById('ote-batch-results-title');if(resultTitle)resultTitle.textContent=rows.length+' promotions créées';
+ el('save').textContent='Enregistrer les '+rows.length+' promotions dans Mes créations';
  const all=el('theme-all');
  const batchControls=C?optionalControl(()=>{
   batchStyle=C.styleOf(rows[0].ad);el('style-all').replaceChildren();const mount=C.mountStyle(el('style-all'),{id:'ote-all-style',getStyle:()=>batchStyle,change:s=>{batchStyle=s;},title:'Thème du lot'});
@@ -118,12 +120,13 @@ function renderRows(){
 }
 el('file').onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file||busy)return;const seq=++sequence;doc=null;plan=[];qualitySession=null;qualityView?.destroy();qualityView=null;photosView?.destroy();photosView=null;photosHost.replaceChildren();qualityHost.replaceChildren();el('create').hidden=true;report('Lecture du PowerPoint…');try{
  const parsed=await SableVisualGroup.readPptxDocument(file);if(seq!==sequence)return;const p=planOte(parsed);if(!p.length||p.length>120)throw Error('Choisissez un PowerPoint de 1 à 120 diapositives.');
- doc=parsed;plan=p;qualitySession=SablePptxQuality.createSession(parsed,{requireZip:true});qualityHost.hidden=true;qualitySession.onChange(()=>{qualityHost.hidden=qualitySession?.zipOnly??true;});qualityView=SablePptxQuality.mountBatch(qualityHost,qualitySession,p);photosView=globalThis.SablePptxPhotos?.mount(photosHost,parsed,p,qualitySession);pendingFileName=file.name;el('create').hidden=false;el('create').textContent='Créer les '+p.length+' promotions Oté';el('plan').textContent=p.length+' diapositives · '+pages(p).length+' feuilles A4 · '+p.filter(r=>r.imagePaths.length).length+' diapos avec visuel candidat · '+parsed.slides.filter(s=>s.hasBackdrop).length+' diapos avec fond écarté';report('Le modèle Oté est choisi automatiquement.');
+ doc=parsed;plan=p;qualitySession=SablePptxQuality.createSession(parsed,{requireZip:true});qualityHost.hidden=true;qualitySession.onChange(()=>{qualityHost.hidden=qualitySession?.zipOnly??true;});qualityView=SablePptxQuality.mountBatch(qualityHost,qualitySession,p);photosView=globalThis.SablePptxPhotos?.mount(photosHost,parsed,p,qualitySession);pendingFileName=file.name;el('create').hidden=qualitySession.zipOnly;el('create').textContent='Créer les '+p.length+' promotions Oté';el('plan').textContent=p.length+' diapositives · '+pages(p).length+' feuilles A4 · '+p.filter(r=>r.imagePaths.length).length+' diapos avec visuel candidat · '+parsed.slides.filter(s=>s.hasBackdrop).length+' diapos avec fond écarté';report('Le modèle Oté est choisi automatiquement.');
  }catch(err){report(err.message);}
 };
 el('create').onclick=async()=>{if(busy||!doc||!plan.length)return;if(qualitySession?.busy){report('Attendez la fin de l’amélioration du visuel.');return;}if(qualitySession.zipOnly){const missing=qualitySession.zipMissing(plan);if(missing.length){report('Sélectionnez les photos du ZIP pour les diapos '+missing.join(', ')+'. Aucune promotion créée.');return;}}if(rows.length&&!confirm('Remplacer le lot de promotions Oté de ce navigateur ? Les créations et campagnes déjà enregistrées seront conservées.'))return;setBusy(true);el('progress').hidden=false;el('progress').max=plan.length;el('progress').value=0;
  try{const result=await P.processLabelBatch(doc,plan,{concurrency:1,zipOnly:qualitySession.zipOnly,visualOverride:(row,paths)=>qualitySession.zipOnly?qualitySession.zipOverride(row.number,paths):qualitySession.override(row.number,paths),upload:(row,blob)=>{const params=new URLSearchParams({name:(pendingFileName.replace(/\.(?:ppt[xm]?|pps[xm]?|pot[xm]?)$/i,'')+' · Oté · diapo '+row.number).slice(0,165)}),source=qualitySession.sourceInfo(row.number,row.imagePaths);if(source?.sourcePage)params.set('visualSources',JSON.stringify([{name:source.title,source:source.sourcePage}]));return api('/api/media?'+params,{method:'POST',headers:{'Content-Type':blob.type},body:blob});},compose:items=>SableVisualGroup.compose('mixed',items,items.length),makeLabel:(row,media)=>({id:uid(),number:row.number,source:row.source,needsVisual:!!row.imagePaths.length||!!qualitySession.override(row.number,row.imagePaths.slice(0,8)),ad:{...row.ad,mediaId:media?.id||null}}),onProgress:(done,total)=>{el('progress').value=done;report('Importation : '+done+' / '+total);}});
- rows=result.map(x=>x.label);fileName=pendingFileName;persist();doc=null;plan=[];qualitySession=null;qualityView?.destroy();qualityView=null;photosView?.destroy();photosView=null;photosHost.replaceChildren();qualityHost.replaceChildren();el('create').hidden=true;await load();renderRows();report(rows.length+' promotions prêtes à corriger · '+result.filter(x=>x.media).length+' visuels importés. '+result.filter(x=>x.warnings.length).length+' à vérifier.');}
+ rows=result.map(x=>x.label);fileName=pendingFileName;persist();doc=null;plan=[];qualitySession=null;qualityView?.destroy();qualityView=null;photosView?.destroy();photosView=null;photosHost.replaceChildren();qualityHost.replaceChildren();el('create').hidden=true;await load();renderRows();report(rows.length+' promotions créées · '+result.filter(x=>x.media).length+' visuels importés. Vérifiez les aperçus puis enregistrez-les dans Mes créations.');
+ const title=document.getElementById('ote-batch-results-title');title?.scrollIntoView?.({behavior:'smooth',block:'start'});title?.focus?.({preventScroll:true});}
  catch(e){report(e.message);}finally{el('progress').hidden=true;setBusy(false);}
 };
 async function action(fn){if(busy||!rows.length)return;setBusy(true);try{const records=validatedRows(rows,state.media);await fn(records);}catch(e){report(e.message);notify(e.message,true);}finally{setBusy(false);}}
@@ -135,5 +138,6 @@ for(const id of ['ad-ote-import-shortcut','mix-ote-import-shortcut','campaign-ot
 globalThis.SableOteBatch.refreshMedia=()=>{for(const editor of rowEditors)optionalControl(()=>editor.refresh());};
 report('Choisissez votre PowerPoint mensuel.');renderRows();
 })();
+
 
 
