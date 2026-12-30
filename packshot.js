@@ -248,9 +248,16 @@ async function normalizeImage(input){
 }
 async function processBlob(blob,options={}){
  const url=URL.createObjectURL(blob),im=new Image();im.src=url;
- try{await im.decode();const limit=Math.max(1,Math.min(2400,Number(options.maxDimension)||1600)),scale=Math.min(1,limit/Math.max(im.naturalWidth,im.naturalHeight),Math.sqrt(5760000/(im.naturalWidth*im.naturalHeight))),w=Math.max(1,Math.round(im.naturalWidth*scale)),h=Math.max(1,Math.round(im.naturalHeight*scale)),c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(im,0,0,w,h);const id=ctx.getImageData(0,0,w,h);
+ try{await im.decode();const limit=Math.max(1,Math.min(2400,Number(options.maxDimension)||2400)),scale=Math.min(1,limit/Math.max(im.naturalWidth,im.naturalHeight),Math.sqrt(5760000/(im.naturalWidth*im.naturalHeight))),w=Math.max(1,Math.round(im.naturalWidth*scale)),h=Math.max(1,Math.round(im.naturalHeight*scale)),c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(im,0,0,w,h);const id=ctx.getImageData(0,0,w,h);
  let aiMask=null,aiFailure='',hrResult=null;
- if(!options.polygon&&!options.sample&&options.method!=='classic'&&globalThis.SableBirefnet?.enabled()){
+ let existingTransparency=false;
+ for(let i=3;i<id.data.length;i+=4)if(id.data[i]<20){
+  let clear=0;for(let j=3;j<id.data.length;j+=4)if(id.data[j]<20)clear++;
+  existingTransparency=clear>w*h*.015&&cutoutPixels(id.data,w,h).kind==='transparent';break;
+ }
+ const engine=globalThis.SableBirefnet,automatic=!options.polygon&&!options.sample&&options.method!=='classic';
+ if(automatic&&!existingTransparency&&engine?.shouldOffer())await engine.ensureEnabled();
+ if(automatic&&!existingTransparency&&engine?.enabled()){
   const cut=await globalThis.SableBirefnet.cutout(blob,()=>canvasBlob(c));
   const objectURL=URL.createObjectURL(cut),processed=new Image();
   try{
@@ -262,7 +269,7 @@ async function processBlob(blob,options={}){
    hrResult={kind:'cutout',data:pixels};
   }finally{URL.revokeObjectURL(objectURL);}
  }
- if(!hrResult&&!options.polygon&&!options.sample&&options.method!=='classic'&&globalThis.SableAiCutout?.enabled()){
+ if(!hrResult&&!existingTransparency&&!engine?.enabled()&&automatic&&globalThis.SableAiCutout?.enabled()){
   let clear=0;for(let k=0;k<32;k++){
    const x=Math.round(k*(w-1)/31),y=Math.round(k*(h-1)/31);
    for(const i of [x,(h-1)*w+x,y*w,y*w+w-1])if(id.data[i*4+3]<20)clear++;
@@ -365,6 +372,7 @@ async function enhanceBlob(blob){
 }
 globalThis.SablePackshot={cutoutPixels,closeBoundary,aiMaskPixels,isolateComponent,polygonPixels,processBlob,projectedShadow,detectImageType,normalizeImage,enhanceBlob,enhanceBirefnetBlob,enhancementDimensions,sharpenPixels};
 })();
+
 
 
 
