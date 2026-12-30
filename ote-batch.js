@@ -118,7 +118,7 @@ function renderRows(){
 }
 el('file').onchange=async e=>{const file=e.target.files?.[0];e.target.value='';if(!file||busy)return;const seq=++sequence;doc=null;plan=[];qualitySession=null;qualityView?.destroy();qualityView=null;photosView?.destroy();photosView=null;photosHost.replaceChildren();qualityHost.replaceChildren();el('create').hidden=true;report('Lecture du PowerPoint…');try{
  const parsed=await SableVisualGroup.readPptxDocument(file);if(seq!==sequence)return;const p=planOte(parsed);if(!p.length||p.length>120)throw Error('Choisissez un PowerPoint de 1 à 120 diapositives.');
- doc=parsed;plan=p;qualitySession=SablePptxQuality.createSession(parsed,{requireZip:true});qualityHost.hidden=true;qualitySession.onChange(()=>{qualityHost.hidden=qualitySession?.zipOnly??true;});qualityView=SablePptxQuality.mountBatch(qualityHost,qualitySession,p);photosView=globalThis.SablePptxPhotos?.mount(photosHost,parsed,p,qualitySession);pendingFileName=file.name;el('create').hidden=false;el('create').textContent='Créer les '+p.length+' promotions Oté';el('plan').textContent=p.length+' diapositives · '+pages(p).length+' feuilles A4 · '+p.filter(r=>r.imagePaths.length).length+' visuels détectés';report('Le modèle Oté est choisi automatiquement.');
+ doc=parsed;plan=p;qualitySession=SablePptxQuality.createSession(parsed,{requireZip:true});qualityHost.hidden=true;qualitySession.onChange(()=>{qualityHost.hidden=qualitySession?.zipOnly??true;});qualityView=SablePptxQuality.mountBatch(qualityHost,qualitySession,p);photosView=globalThis.SablePptxPhotos?.mount(photosHost,parsed,p,qualitySession);pendingFileName=file.name;el('create').hidden=false;el('create').textContent='Créer les '+p.length+' promotions Oté';el('plan').textContent=p.length+' diapositives · '+pages(p).length+' feuilles A4 · '+p.filter(r=>r.imagePaths.length).length+' diapos avec visuel candidat · '+parsed.slides.filter(s=>s.hasBackdrop).length+' diapos avec fond écarté';report('Le modèle Oté est choisi automatiquement.');
  }catch(err){report(err.message);}
 };
 el('create').onclick=async()=>{if(busy||!doc||!plan.length)return;if(qualitySession?.busy){report('Attendez la fin de l’amélioration du visuel.');return;}if(qualitySession.zipOnly){const missing=qualitySession.zipMissing(plan);if(missing.length){report('Sélectionnez les photos du ZIP pour les diapos '+missing.join(', ')+'. Aucune promotion créée.');return;}}if(rows.length&&!confirm('Remplacer le lot de promotions Oté de ce navigateur ? Les créations et campagnes déjà enregistrées seront conservées.'))return;setBusy(true);el('progress').hidden=false;el('progress').max=plan.length;el('progress').value=0;
@@ -135,4 +135,5 @@ for(const id of ['ad-ote-import-shortcut','mix-ote-import-shortcut','campaign-ot
 globalThis.SableOteBatch.refreshMedia=()=>{for(const editor of rowEditors)optionalControl(()=>editor.refresh());};
 report('Choisissez votre PowerPoint mensuel.');renderRows();
 })();
+
 
