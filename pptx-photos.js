@@ -494,13 +494,20 @@ function mount(host,doc,plan,session){
   guidePicked.replaceChildren();
   for(const entry of items){
    const line=el('div',null,'guide-picked-row'),name=el('span',entry.name+(prepared.has(key(entry))?(prepared.get(key(entry)).kind==='original'?' · Original retenu':' · Détourage enregistré'):'')),edit=button(prepared.has(key(entry))?'Modifier le détourage':'Détourer'),remove=button('Retirer');
-   edit.onclick=()=>task(async()=>{
+   const prepare=preferAI=>task(async()=>{
     const result=await root.SableVisualReview.open(await blobFor(entry),{title:entry.name,
-     shadow:items.length===1,acceptLabel:items.length>1?'Ajouter ce détourage au montage':undefined});
+     preferAI,shadow:items.length===1,acceptLabel:items.length>1?'Ajouter ce détourage au montage':undefined});
     if(result&&alive){session.clearZip(row.number,row.imagePaths||[]);prepared.set(keyOfEntry(entry),result);autoCuts.delete(keyOfEntry(entry));rawSelections.delete(row.number);autoAligned.delete(row.number);scenes.delete(row.number);renderGuide();}
    });
+   edit.onclick=()=>prepare(false);
    remove.onclick=()=>{setSelected(selected().filter(e=>e.id!==entry.id));renderGuide();};
-   line.append(name,edit,remove);guidePicked.append(line);
+   line.append(name,edit);
+   if(root.SableAiCutout){
+    const ai=button('Détourer par IA sans compte Adobe');
+    ai.title='Téléchargement initial du modèle local, environ 16 à 188 Mo selon le mode.';
+    ai.onclick=()=>prepare(true);line.append(ai);
+   }
+   line.append(remove);guidePicked.append(line);
    if(root.SableAdobeHandoff&&archive){
     const source=archive,slot=el('div',null,'guide-adobe-slot');guidePicked.append(slot);
     root.SableAdobeHandoff.mount(slot,{title:entry.name,getBlob:()=>source.photo(entry),onImport:result=>{
@@ -836,6 +843,7 @@ function mount(host,doc,plan,session){
 }
 root.SablePptxPhotos={tokens,rank,confident,directory,crc32,zip,compose,mount};
 })(globalThis);
+
 
 
 
