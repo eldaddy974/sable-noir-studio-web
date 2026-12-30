@@ -182,7 +182,21 @@ function mount(host,getBlob,onSelect,options={}){
  const manualHelp=element('p','Vous pouvez aussi rechercher manuellement dans Google Lens, enregistrer le fichier source puis l’importer ici sans utiliser de crédit SerpApi.','helper');
  const compareHost=element('div');
  const manualDetails=element('details'),manualSummary=element('summary','Importer une source manuellement');manualDetails.append(manualSummary,manualLens,manualHelp,manual);
- panel.append(title,note,start,status,compareHost);
+ panel.append(title,note,start,status);
+ const galleryRow=element('div','','visual-search-gallery'),galleryQuery=element('input'),gallery=element('button','Galerie Google Images','btn secondary');
+ galleryQuery.type='search';galleryQuery.placeholder='Nom du produit ou mots-clés';galleryQuery.setAttribute('aria-label','Rechercher dans Google Images');
+ const initialQuery=()=>typeof options.galleryQuery==='function'?options.galleryQuery():options.galleryQuery||'';
+ try{galleryQuery.value=initialQuery()||'';}catch{}gallery.type='button';
+ gallery.onclick=()=>{
+  if(!root.SableGoogleGallery)return;
+  let query=galleryQuery.value;try{query=query||initialQuery();}catch{}
+  root.SableGoogleGallery.openForCompare(query,async(blob,meta)=>{
+   const selected=await select(blob,meta);if(!selected)throw Error('Le fichier Google Images n’a pas pu être affiché.');
+   status.textContent='Visuel Google Images affiché dans le comparatif.';
+  });
+ };
+ galleryRow.append(galleryQuery,gallery);panel.append(galleryRow);
+ panel.append(compareHost);
  if(options.actions)panel.append(options.actions);
  panel.append(tools,list,manualDetails);host.append(panel);
  const compare=root.SableVisualCompare?.mount(compareHost,getBlob,source=>{

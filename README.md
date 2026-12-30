@@ -125,3 +125,6 @@ Vérifiez les conditions du site pour un usage professionnel.
 
 ### Studio 1.0.77 — détourage local
 Les calculs locaux sont exécutés un par un. Une annulation ou un arrêt du moteur libère les ressources et permet de relancer le détourage. Le bouton « Relancer le détourage » apparaît en cas d’échec. Le mode léger utilise moins de mémoire. Les images restent dans le navigateur.
+
+### Studio 1.0.78 — suivi et comparaison des détourages
+Le détourage affiche les étapes, le temps écoulé et une barre d’avancement estimée. Le téléchargement des fichiers du moteur local indique aussi le pourcentage d’octets reçus. Pendant l’analyse, le modèle ne fournit pas de pourcentage exact. Chaque côté du comparatif dispose de son propre bouton « Voir en grand ». La recherche Google Lens via SerpApi et la galerie Google Images restent accessibles dans le comparatif.

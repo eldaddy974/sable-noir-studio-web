@@ -11,8 +11,8 @@ const ASSETS={
 const CACHE='sable-noir-isnet-ort122-v1';
 let sessionPromise=null,chain=Promise.resolve();
 const hex=bytes=>Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
-function progress(label,loaded,total){self.postMessage({type:'progress',label,loaded,total});}
-async function asset(a,label,cacheable=false){
+function progress(label,loaded=0,total=0,stage='analysis'){self.postMessage({type:'progress',label,loaded,total,stage});}
+async function asset(a,label,cacheable=false,onBytes=()=>{}){
  let cache=null,response=null;
  if(cacheable)try{cache=await caches.open(CACHE);response=await cache.match(a.url);}catch{}
  const cached=!!response;
@@ -21,11 +21,11 @@ async function asset(a,label,cacheable=false){
  const bytes=new Uint8Array(a.size);let offset=0;
  if(response.body?.getReader){
   const reader=response.body.getReader();
-  try{while(true){const {done,value}=await reader.read();if(done)break;if(offset+value.length>bytes.length)throw Error('Fichier '+label+' trop volumineux.');bytes.set(value,offset);offset+=value.length;if(!cached&&cacheable)progress(label,offset,a.size);}}
+  try{while(true){const {done,value}=await reader.read();if(done)break;if(offset+value.length>bytes.length)throw Error('Fichier '+label+' trop volumineux.');bytes.set(value,offset);offset+=value.length;onBytes(offset);}}
   finally{reader.releaseLock();}
- }else{const b=new Uint8Array(await response.arrayBuffer());if(b.length>bytes.length)throw Error('Fichier invalide.');bytes.set(b);offset=b.length;}
+ }else{const b=new Uint8Array(await response.arrayBuffer());if(b.length>bytes.length)throw Error('Fichier invalide.');bytes.set(b);offset=b.length;onBytes(offset);}
  if(offset!==a.size||hex(await crypto.subtle.digest('SHA-256',bytes))!==a.sha){
-  if(cached&&cache){await cache.delete(a.url);return asset(a,label,cacheable);}
+  if(cached&&cache){await cache.delete(a.url);return asset(a,label,cacheable,onBytes);}
   throw Error('Vérification de '+label+' échouée.');
  }
  if(cache&&!cached)try{await cache.put(a.url,new Response(bytes));}catch{}
@@ -34,16 +34,24 @@ async function asset(a,label,cacheable=false){
 async function initialize(mode){
  if(sessionPromise)return sessionPromise;
  sessionPromise=(async()=>{
-  progress('Chargement du modèle IA',0,(mode==='light'?ASSETS.light:ASSETS.model).size);
+  const selected=mode==='light'?ASSETS.light:ASSETS.model;
+  const assets=[ASSETS.js,ASSETS.module,ASSETS.wasm,selected],loaded=[0,0,0,0],total=assets.reduce((n,a)=>n+a.size,0);
+  let last=0;
+  const report=i=>n=>{
+   loaded[i]=n;const sum=loaded.reduce((a,b)=>a+b,0),now=Date.now();
+   if(now-last>120||sum===total){last=now;progress('Chargement du moteur IA',sum,total,'download');}
+  };
+  progress('Chargement du moteur IA',0,total,'download');
   const [js,mod,wasm,model]=await Promise.all([
-   asset(ASSETS.js,'le moteur'),asset(ASSETS.module,'le module'),asset(ASSETS.wasm,'le moteur WebAssembly',true),asset(mode==='light'?ASSETS.light:ASSETS.model,'le modèle IA',true)
+   asset(assets[0],'le moteur',false,report(0)),asset(assets[1],'le module',false,report(1)),
+   asset(assets[2],'le moteur WebAssembly',true,report(2)),asset(assets[3],'le modèle IA',true,report(3))
   ]);
   const jsURL=URL.createObjectURL(new Blob([js],{type:'text/javascript'})),moduleURL=URL.createObjectURL(new Blob([mod],{type:'text/javascript'})),wasmURL=URL.createObjectURL(new Blob([wasm],{type:'application/wasm'}));
   try{
    importScripts(jsURL);
    ort.env.wasm.numThreads=1;ort.env.wasm.proxy=false;
    ort.env.wasm.wasmPaths={mjs:moduleURL,wasm:wasmURL};
-   progress('Initialisation du modèle IA',0,0);
+   progress('Initialisation du modèle IA',0,0,'initialize');
    return await ort.InferenceSession.create(model,{executionProviders:['wasm'],graphOptimizationLevel:'basic'});
   }finally{URL.revokeObjectURL(jsURL);URL.revokeObjectURL(moduleURL);URL.revokeObjectURL(wasmURL);}
  })().catch(e=>{sessionPromise=null;throw e;});
@@ -52,7 +60,7 @@ async function initialize(mode){
 async function infer(message){
  const mode=message.mode==='light'?'light':'detail',size=mode==='light'?320:1024;
  if(message.input.byteLength!==3*size*size*4)throw Error('Dimensions de l’image invalides.');
- const session=await initialize(mode);progress('Analyse du produit',0,0);
+ const session=await initialize(mode);progress('Analyse du produit',0,0,'analysis');
  const tensor=new ort.Tensor('float32',new Float32Array(message.input),[1,3,size,size]);
  let output;
  try{

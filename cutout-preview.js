@@ -25,8 +25,9 @@ function open(blob,options={}){
   const grid=el('div','','cutout-preview-grid');
   function pane(label){
    const figure=el('figure'),caption=el('figcaption',label),viewport=el('div','','cutout-preview-viewport'),stage=el('div','','cutout-preview-stage'),image=el('img');
+   const enlarge=btn('Voir en grand · '+(label==='Original'?'gauche':'droite'));enlarge.disabled=label!=='Original';
    image.alt=label;viewport.tabIndex=0;viewport.setAttribute('aria-label',label+' · défilement');
-   stage.append(image);viewport.append(stage);figure.append(caption,viewport);grid.append(figure);return {viewport,image};
+   stage.append(image);viewport.append(stage);figure.append(caption,viewport,enlarge);grid.append(figure);return {viewport,image,enlarge};
   }
   const before=pane('Original'),after=pane('Détouré automatiquement');
   const isolate=btn('Isoler un produit au toucher'),resetIsolation=btn('Retirer la sélection'),isolateHelp=el('small','Touchez le produit dans l’original pour le conserver. Si les produits se touchent, utilisez le tracé du contour.','helper'),isolationRow=el('div','','cutout-preview-controls');
@@ -35,6 +36,7 @@ function open(blob,options={}){
   const label=el('label','Tolérance du fond '),value=el('output'),range=el('input');range.type='range';range.min='0';range.max='95';range.step='1';
   const initial=Number(options.tolerance??36);range.value=String(Math.max(0,Math.min(95,Number.isFinite(initial)?initial:36)));value.textContent=range.value;label.append(value,range);
   const status=el('p','','helper');status.setAttribute('role','status');
+  const progressBar=root.SableCutoutProgress?.create();
   const actions=el('div','','cutout-preview-controls'),cancel=btn('Annuler'),retry=btn('Relancer le détourage'),apply=btn('Appliquer ce détourage','btn primary');apply.disabled=true;retry.hidden=true;actions.append(cancel,retry,apply);
   if(root.SableAiCutout)dialog.append(heading,engineRow);else dialog.append(heading);
   if(root.SableBirefnet)root.SableBirefnet.mountControl(dialog,enabled=>{
@@ -45,7 +47,7 @@ function open(blob,options={}){
    const handoff=el('div');dialog.append(handoff);
    root.SableRemoveBgHandoff.mount(handoff,{title:options.title||'photo',getBlob:()=>blob,onImport:result=>finish({result,tolerance:Number(range.value),sample:null})});
   }
-  dialog.append(status,actions);
+  if(progressBar)dialog.append(progressBar.element);dialog.append(status,actions);
   let controller=null,runningRevision=-1,alive=true,sourceURL='',resultURL='',timer=0,revision=0,busy=false,pending=false,result=null,scale=1,fitMode=true,syncing=false;
   const revoke=()=>{if(resultURL)URL.revokeObjectURL(resultURL);resultURL='';};
   let bounds=null,displayWidth=0,displayHeight=0;
@@ -83,28 +85,22 @@ function open(blob,options={}){
    b.viewport.scrollLeft=x*Math.max(0,b.viewport.scrollWidth-b.viewport.clientWidth);b.viewport.scrollTop=y*Math.max(0,b.viewport.scrollHeight-b.viewport.clientHeight);syncing=false;
   });
   async function run(){
-   clearTimeout(timer);timer=0;retry.hidden=true;if(!alive||(busy&&runningRevision===revision))return;
+   clearTimeout(timer);timer=0;progressBar?.reset();retry.hidden=true;if(!alive||(busy&&runningRevision===revision))return;
    controller?.abort();controller=new AbortController();busy=true;pending=false;
    const id=revision,tolerance=Number(range.value);runningRevision=id;
-   status.textContent='Calcul du détourage automatique…';apply.disabled=true;
+   status.textContent='Calcul du détourage automatique…';apply.disabled=true;after.enlarge.disabled=true;result=null;
    try{
     const useAI=method==='local'||(method==='auto'&&!!root.SableAiCutout?.enabled()&&!root.SableBirefnet?.enabled()&&!options.sample);
-    const out=await root.SablePackshot.processBlob(blob,{tolerance,sample:options.sample||null,shadow:options.shadow!==false,maxDimension:2400,preview:true,method,signal:controller.signal,requireAI:useAI,forceAI:method==='local',componentPoint});
+    const out=await root.SablePackshot.processBlob(blob,{tolerance,sample:options.sample||null,shadow:options.shadow!==false,maxDimension:2400,preview:true,method,signal:controller.signal,onProgress:d=>{if(alive&&id===revision)progressBar?.update(d);},requireAI:useAI,forceAI:method==='local',componentPoint});
     if(!alive||id!==revision)return;
     revoke();result=null;
     if(out.kind==='original'||!out.previewBlob){after.image.removeAttribute('src');status.textContent=out.reason||'Détourage automatique indisponible.';retry.hidden=false;return;}
-    result=out;bounds=out.bounds||null;resultURL=URL.createObjectURL(out.previewBlob);after.image.src=resultURL;
+    result=out;after.enlarge.disabled=false;bounds=out.bounds||null;resultURL=URL.createObjectURL(out.previewBlob);after.image.src=resultURL;
     status.textContent=out.reason;apply.disabled=false;
    }catch(e){if(alive&&id===revision){result=null;status.textContent=e.message||'Détourage impossible.';retry.hidden=false;}}
    finally{if(runningRevision===id){busy=false;if(alive&&(pending||id!==revision))run();}}
   }
-  const progress=e=>{
-   if(!alive||!busy||!root.SableAiCutout?.enabled())return;
-   const d=e.detail,percent=d.total?Math.round(d.loaded/d.total*100):0;
-   status.textContent=d.label+(d.total?' · '+percent+' %':'')+'…';
-  };
-  root.addEventListener?.('sable-ai-cutout-progress',progress);
-  const hrProgress=e=>{if(alive&&busy&&root.SableBirefnet?.enabled())status.textContent=e.detail.label;};
+  const hrProgress=e=>{if(alive&&busy&&(method==='birefnet'||method==='auto'&&root.SableBirefnet?.enabled()))status.textContent=e.detail.label;};
   root.addEventListener?.('sable-birefnet-progress',hrProgress);
   function setPicking(value){
    picking=value;isolate.setAttribute('aria-pressed',String(value));isolateHelp.hidden=!value;
@@ -119,8 +115,10 @@ function open(blob,options={}){
   resetIsolation.onclick=()=>{componentPoint=null;setPicking(false);revision++;pending=true;apply.disabled=true;run();};
   range.oninput=()=>{value.textContent=range.value;revision++;pending=true;apply.disabled=true;status.textContent='Mise à jour de l’aperçu…';clearTimeout(timer);timer=setTimeout(run,180);};
   range.onchange=()=>{clearTimeout(timer);if(pending)run();};
+  before.enlarge.onclick=()=>root.SableVisualCompare?.zoom(blob,'Visuel de gauche · original');
+  after.enlarge.onclick=()=>{if(result)root.SableVisualCompare?.zoom(result.blob,'Visuel de droite · détouré');};
   function finish(out){
-   if(!alive)return;alive=false;controller?.abort();clearTimeout(timer);root.removeEventListener?.('sable-ai-cutout-progress',progress);root.removeEventListener?.('sable-birefnet-progress',hrProgress);if(dialog.open)dialog.close();dialog.remove();if(sourceURL)URL.revokeObjectURL(sourceURL);revoke();active=false;previous?.focus?.();resolve(out);
+   if(!alive)return;alive=false;controller?.abort();progressBar?.destroy();clearTimeout(timer);root.removeEventListener?.('sable-birefnet-progress',hrProgress);if(dialog.open)dialog.close();dialog.remove();if(sourceURL)URL.revokeObjectURL(sourceURL);revoke();active=false;previous?.focus?.();resolve(out);
   }
   retry.onclick=()=>{revision++;pending=true;run();};cancel.onclick=()=>finish(null);apply.onclick=()=>{if(result&&!apply.disabled)finish({result,tolerance:Number(range.value),sample:options.sample||null});};
   dialog.addEventListener('cancel',e=>{e.preventDefault();finish(null);});dialog.addEventListener('close',()=>finish(null));

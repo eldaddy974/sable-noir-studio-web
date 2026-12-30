@@ -255,14 +255,14 @@ async function birefnetInput(blob){
   c.getContext('2d').drawImage(im,0,0,c.width,c.height);return await canvasBlob(c);
  }finally{URL.revokeObjectURL(url);if(c)c.width=c.height=1;}
 }
-async function processBlob(blob,options={}){
+async function processBlobInternal(blob,options={}){
  // Run explicit local inference before allocating the full-size preview buffers.
  let earlyMask=null;
  if(options.method==='local'&&!options.polygon&&!options.sample){
   if(options.signal?.aborted)throw Error('Détourage interrompu.');
   if(!globalThis.SableAiCutout)throw Error('IA locale indisponible.');
   globalThis.SableAiCutout.setEnabled(true);
-  earlyMask=await globalThis.SableAiCutout.mask(blob,{signal:options.signal});
+  earlyMask=await globalThis.SableAiCutout.mask(blob,{signal:options.signal,onProgress:options.onProgress});
   if(options.signal?.aborted)throw Error('Détourage interrompu.');
  }
  const url=URL.createObjectURL(blob),im=new Image();im.src=url;let workCanvas,trimCanvas;
@@ -279,6 +279,7 @@ async function processBlob(blob,options={}){
  const useLocal=automatic&&(method==='local'||(method==='auto'&&!useHR&&!existingTransparency&&globalThis.SableAiCutout?.enabled()));
  if(useHR&&(!existingTransparency||method==='birefnet')){
   if(!engine||!await engine.ensureEnabled())throw Error('BiRefNet_HR non activé. Choisissez un autre mode.');
+  options.onProgress?.({stage:'analysis',label:'Traitement BiRefNet_HR'});
   const cut=await engine.cutout(blob,()=>birefnetInput(blob),options.signal);
   const objectURL=URL.createObjectURL(cut),processed=new Image();
   try{
@@ -297,8 +298,11 @@ async function processBlob(blob,options={}){
    const x=Math.round(k*(w-1)/31),y=Math.round(k*(h-1)/31);
    for(const i of [x,(h-1)*w+x,y*w,y*w+w-1])if(id.data[i*4+3]<20)clear++;
   }
-  if(!aiMask&&(clear<64||options.forceAI||method==='local'))try{aiMask=await globalThis.SableAiCutout.mask(blob,{signal:options.signal});}catch(e){if(options.requireAI||method==='local')throw e;aiFailure=e.message||'IA indisponible.';}
+  if(!aiMask&&(clear<64||options.forceAI||method==='local'))try{aiMask=await globalThis.SableAiCutout.mask(blob,{signal:options.signal,onProgress:options.onProgress});}catch(e){if(options.requireAI||method==='local')throw e;aiFailure=e.message||'IA indisponible.';}
  }
+ if(options.signal?.aborted)throw Error('Détourage interrompu.');
+ options.onProgress?.({stage:'finalize',label:'Création du PNG'});
+ await new Promise(resolve=>setTimeout(resolve,0));
  if(options.signal?.aborted)throw Error('Détourage interrompu.');
  let result=hrResult||(options.polygon?polygonPixels(id.data,w,h,options.polygon):aiMask?aiMaskPixels(id.data,w,h,aiMask,options.tolerance):cutoutPixels(id.data,w,h,options));
  if(options.componentPoint&&result.kind!=='original')result=isolateComponent(result.data,w,h,options.componentPoint);
@@ -326,6 +330,15 @@ async function processBlob(blob,options={}){
  }
  return {blob:await canvasBlob(trim),width:trim.width,height:trim.height,previewBlob,bounds:{x:left/w,y:top/h,width:cw/w,height:ch/h},kind:result.kind,shadowAdded,reason:(result.isolated?(result.otherPixels>8?'Produit isolé':'Un seul ensemble détecté, vérifiez les contours'):hrResult?'Détourage BiRefNet_HR':aiMask?'Détourage IA':result.kind==='cutout'?'Fond détouré':'Photo transparente')+(aiFailure?' · IA indisponible, détourage classique utilisé':'')+' · PNG transparent'+(shadowAdded?' avec ombre portée':'')+'. Vérifiez le produit et ses contours.'};
  }finally{URL.revokeObjectURL(url);if(workCanvas)workCanvas.width=workCanvas.height=1;if(trimCanvas)trimCanvas.width=trimCanvas.height=1;}
+}
+async function processBlob(blob,options={}){
+ const report=detail=>{try{options.onProgress?.(detail);}catch{}};
+ report({stage:'prepare',label:'Préparation du détourage'});
+ try{
+  const result=await processBlobInternal(blob,{...options,onProgress:detail=>report(detail)});
+  report(result.kind==='original'?{stage:'error',label:result.reason||'Détourage indisponible'}:{stage:'complete',label:'Détourage terminé'});
+  return result;
+ }catch(error){report({stage:'error',label:error.message||'Détourage interrompu'});throw error;}
 }
 // Resolution enhancement is deliberately non-generative: interpolate and
 // gently sharpen luminance, without creating invented product details.

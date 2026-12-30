@@ -61,9 +61,21 @@ function setupQuality(w){
   w.generation++;w.qualityBusy=false;w.quality={base,source,result:{blob:source.blob,width:source.width,height:source.height}};w.qualityActive=true;
   w.recut.disabled=w.sample.disabled=false;
   (w.prefix?showPreview:showIllustrationPreview)(w);
- },{originalLabel:'Visuel actuel',allowOriginal:false});
+ },{originalLabel:'Visuel actuel',allowOriginal:false,galleryQuery:()=>nameQuery(w)});
+}
+function stopCutoutProgress(w){
+ w.cutoutController?.abort();w.cutoutController=null;
+ w.cutoutProgress?.destroy();w.cutoutProgress?.element.remove();w.cutoutProgress=null;
+}
+function startCutoutProgress(w){
+ stopCutoutProgress(w);
+ const controller=new AbortController(),progress=globalThis.SableCutoutProgress?.create();
+ w.cutoutController=controller;w.cutoutProgress=progress;
+ if(progress&&w.cutoutStatus)w.cutoutStatus.after(progress.element);
+ return {signal:controller.signal,onProgress:detail=>{if(w.cutoutController===controller)progress?.update(detail);}};
 }
 function resetResult(w){
+ stopCutoutProgress(w);
  clearTimeout(w.cutoutTimer);w.cutoutRun=(w.cutoutRun||0)+1;
  resetQuality(w);w.generation++;w.candidates=[];if(w.recut)w.recut.disabled=w.sample.disabled=false;if(w.infoResults)w.infoResults.replaceChildren();w.samplePoint=null;w.sampling=false;w.image.classList.remove('select-background');if(w.tolerance){w.tolerance.value='36';w.toleranceValue.textContent='36';}w.selected=null;w.original=null;w.processed=null;w.results.innerHTML='';w.gallery.hidden=true;w.count.textContent='';w.preview.hidden=true;w.originalToggle.checked=false;
  if(w.objectURL){URL.revokeObjectURL(w.objectURL);w.objectURL='';}w.image.removeAttribute('src');
@@ -198,8 +210,9 @@ async function recut(w,g=w.generation){
  clearTimeout(w.cutoutTimer);w.cutoutTimer=0;const run=w.cutoutRun=(w.cutoutRun||0)+1;
  if(!w.original||!w.selected)return;
  resetQuality(w);w.sampling=false;w.image.classList.remove('select-background');w.use.disabled=w.recut.disabled=w.sample.disabled=true;w.originalToggle.checked=false;message(w,'Détourage de l’image et création de l’ombre portée…');
- let processed;try{processed=w.selected.shadowed&&w.selected.transparent&&!w.samplePoint?{blob:w.original,kind:'transparent',shadowAdded:false,reason:'Visuel déjà détouré avec ombre portée.'}:await S.processBlob(w.original,{tolerance:Number(w.tolerance.value),sample:w.samplePoint,shadow:!w.selected.shadowed});}catch{processed={blob:w.original,kind:'original',reason:'Le détourage a échoué. Vérifiez le format puis réessayez.'};}
- if(g!==w.generation||run!==w.cutoutRun)return;w.processed=processed;w.recut.disabled=w.sample.disabled=false;showPreview(w);message(w,'Vérifiez que le visuel correspond au produit vendu avant de l’utiliser.');
+ const progress=startCutoutProgress(w);
+ let processed;try{processed=w.selected.shadowed&&w.selected.transparent&&!w.samplePoint?{blob:w.original,kind:'transparent',shadowAdded:false,reason:'Visuel déjà détouré avec ombre portée.'}:await S.processBlob(w.original,{tolerance:Number(w.tolerance.value),sample:w.samplePoint,shadow:!w.selected.shadowed,...progress});}catch{processed={blob:w.original,kind:'original',reason:'Le détourage a échoué. Vérifiez le format puis réessayez.'};}
+ if(g!==w.generation||run!==w.cutoutRun)return;if(processed.reason==='Visuel déjà détouré avec ombre portée.')progress.onProgress({stage:'complete',label:'Visuel déjà détouré'});w.processed=processed;w.recut.disabled=w.sample.disabled=false;showPreview(w);message(w,'Vérifiez que le visuel correspond au produit vendu avant de l’utiliser.');
 }
 async function previewBlob(w,c,blob,g){
  w.selected=c;w.original=blob;w.processed=null;w.samplePoint=null;w.tolerance.value='36';w.toleranceValue.textContent='36';w.sourceURL.value='';w.manufacturer.checked=false;w.photoDate.value='';w.originalToggle.checked=false;w.use.disabled=true;
@@ -333,6 +346,7 @@ function setup(prefix){
  if(x<0||x>1||y<0||y>1)return;w.samplePoint={x,y};recut(w,++w.generation);};w.use.onclick=()=>save(w);w.remove.onclick=()=>remove(prefix);sync(prefix);
 }
 function clearIllustrationPreview(w){
+ stopCutoutProgress(w);
  clearTimeout(w.cutoutTimer);w.cutoutRun=(w.cutoutRun||0)+1;
  resetQuality(w);w.selected=null;w.original=null;w.processed=null;w.samplePoint=null;w.sampling=false;w.preview.hidden=true;w.use.disabled=true;
  if(w.objectURL){URL.revokeObjectURL(w.objectURL);w.objectURL='';}w.photo.removeAttribute('src');w.photo.classList.remove('select-background');
@@ -419,7 +433,8 @@ async function recutIllustration(w,g=w.generation){
  clearTimeout(w.cutoutTimer);w.cutoutTimer=0;const run=w.cutoutRun=(w.cutoutRun||0)+1;
  if(!w.original||!w.selected)return;resetQuality(w);w.sampling=false;w.use.disabled=w.recut.disabled=w.sample.disabled=true;w.originalToggle.checked=false;
  w.status.textContent='Détourage de l’image et création de l’ombre portée…';
- let processed;try{processed=await S.processBlob(w.original,{tolerance:Number(w.tolerance.value),sample:w.samplePoint,shadow:true});}catch{processed={blob:w.original,kind:'original',reason:'Détourage impossible. Ajustez le fond ou conservez l’original.'};}
+ const progress=startCutoutProgress(w);
+ let processed;try{processed=await S.processBlob(w.original,{tolerance:Number(w.tolerance.value),sample:w.samplePoint,shadow:true,...progress});}catch{processed={blob:w.original,kind:'original',reason:'Détourage impossible. Ajustez le fond ou conservez l’original.'};}
  if(g!==w.generation||run!==w.cutoutRun)return;w.processed=processed;w.recut.disabled=w.sample.disabled=false;showIllustrationPreview(w);w.status.textContent='Vérifiez le résultat avant de l’utiliser.';
 }
 async function prepareIllustration(w,c,file,g,target){
@@ -544,6 +559,15 @@ function openGoogleGallery(w,kind){
  if(!g.root.open){if(typeof g.root.showModal==='function')g.root.showModal();else g.root.open=true;}
  if(q.length>=2&&kind==='product')return searchGoogleGallery();g.query.focus?.();g.status.textContent=q?'Choisissez le type d’image, puis lancez la recherche.':'Saisissez un mot-clé ou un code produit.';
 }
+function openCompareGallery(query,onSelect){
+ const g=googleGallery;if(!g||typeof onSelect!=='function')return;
+ g.generation++;g.destination={kind:'compare',onSelect};resetGooglePages(g);
+ g.status.textContent='';g.search.disabled=false;g.query.value=String(query||'').slice(0,160);
+ g.type.value='all';g.rights.checked=false;googleExternalLink(g);
+ if(!g.root.open){if(typeof g.root.showModal==='function')g.root.showModal();else g.root.open=true;}
+ if(g.query.value.trim().length>=2)return searchGoogleGallery();
+ g.status.textContent='Saisissez un mot-clé pour rechercher dans Google Images.';g.query.focus?.();
+}
 function googleCursor(value){
  const e=value?.engine,o=value?.offset;if(!['google_images','google_images_light'].includes(e)||!Number.isSafeInteger(o)||o<1||o>(e==='google_images_light'?999:99))return null;
  return {engine:e,offset:o};
@@ -648,7 +672,11 @@ async function chooseGoogleImage(i,imported=null){
  setGoogleBusy(g,true);g.status.textContent='Récupération du visuel…';
  try{
   const measured=imported?await SableVisualSearch.inspect(imported,{minDimension:1}):null;
-  const file=measured?{blob:measured.blob,size:measured}:await downloadGoogleImage(c);if(n!==g.generation||w.target!==target)return;
+  const file=measured?{blob:measured.blob,size:measured}:await downloadGoogleImage(c);if(n!==g.generation||(kind!=='compare'&&w.target!==target))return;
+  if(kind==='compare'){
+   await dest.onSelect(file.blob,{title:String(c.title||'Google Images').slice(0,140),sourcePage:publicImageURL(c.sourcePage),provider:'Google Images'});
+   if(n===g.generation)closeGoogleGallery();return;
+  }
   const sourcePage=publicImageURL(c.sourcePage),size=file.size,quality=(imported?'Fichier importé':'Fichier source récupéré')+' · '+size.width+' × '+size.height+' px.'+
    (googlePixels(c)&&size.width*size.height<googlePixels(c)*.8?' Définition inférieure à celle annoncée par Google.':'');
   if(kind==='illustration'){
@@ -677,7 +705,7 @@ function setupGoogleGallery(){
  for(const prefix of ['label','ad']){const b=$(prefix+'-product-google');if(b&&widgets[prefix])b.onclick=()=>openGoogleGallery(widgets[prefix],'product');}
  const b=$('ad-illustration-google');if(b&&illustration)b.onclick=()=>openGoogleGallery(illustration,'illustration');
 }
-globalThis.ProductFinder={sync};if(!standalone){setup('label');setup('ad');setupIllustration();setupGoogleGallery();}
+globalThis.ProductFinder={sync};if(!standalone){globalThis.SableGoogleGallery={openForCompare:openCompareGallery};setup('label');setup('ad');setupIllustration();setupGoogleGallery();}
 })();
 
 

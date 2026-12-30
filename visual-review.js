@@ -39,6 +39,7 @@ function open(blob,options={}){
   shadowLabel.append(shadow,document.createTextNode(' Ajouter une ombre portée'));
   settings.append(tolLabel,shadowLabel);
   const status=node('p','','helper');status.setAttribute('role','status');
+  const progressBar=root.SableCutoutProgress?.create();
   const actions=node('div','','visual-review-controls'),cancel=button('Annuler'),retry=button('Relancer le détourage'),keep=button('Utiliser l’original'),apply=button(options.preview?'Afficher le détourage dans le comparatif':'Utiliser le PNG détouré','btn primary');
   apply.disabled=true;retry.hidden=true;keep.hidden=!!options.manual;actions.append(cancel,retry,keep,apply);
   dialog.append(title,name,description);
@@ -57,7 +58,7 @@ function open(blob,options={}){
    const handoff=node('div');dialog.append(handoff);
    root.SableRemoveBgHandoff.mount(handoff,{title:options.title||'photo',getBlob:()=>blob,onImport:result=>finish(result)});
   }
-  dialog.append(status,actions);
+  if(progressBar)dialog.append(progressBar.element);dialog.append(status,actions);
   let controller=null,alive=true,finished=false,generation=0,result=null,mode='original',sampling=false,tracing=false,polygon=null,points=[],point=null,scale=1,fitMode=true,originalURL='',resultURL='',w=0,h=0;
   const previous=document.activeElement;
   function revokeResult(){if(resultURL)URL.revokeObjectURL(resultURL);resultURL='';}
@@ -77,7 +78,7 @@ function open(blob,options={}){
   }
   function stopTrace(){tracing=false;drawOutline();}
   function startTrace(){
-   generation++;show('original');point=null;polygon=null;points=[];tracing=true;result=null;revokeResult();apply.disabled=true;drawOutline();updateTabs();
+   generation++;controller?.abort();progressBar?.reset();show('original');point=null;polygon=null;points=[];tracing=true;result=null;revokeResult();apply.disabled=true;drawOutline();updateTabs();
    status.textContent='Touchez successivement le bord du produit. Placez les points autour des écritures, puis terminez le contour.';
   }
   function displayScale(value){
@@ -93,11 +94,11 @@ function open(blob,options={}){
    image.src=which==='cutout'?resultURL:originalURL;
   }
   async function process(){
-   const run=++generation;retry.hidden=true;controller?.abort();controller=new AbortController();result=null;revokeResult();apply.disabled=true;updateTabs();
+   const run=++generation;progressBar?.reset();retry.hidden=true;controller?.abort();controller=new AbortController();result=null;revokeResult();apply.disabled=true;updateTabs();
    if(mode==='cutout')show('original');
    status.textContent='Préparation du détourage…';
    try{
-    const out=await root.SablePackshot.processBlob(blob,{tolerance:Number(tol.value),sample:point,polygon,shadow:shadow.checked,maxDimension:2400,method,signal:controller.signal,requireAI:method==='local'||(method==='auto'&&!!root.SableAiCutout?.enabled()&&!root.SableBirefnet?.enabled())});
+    const out=await root.SablePackshot.processBlob(blob,{tolerance:Number(tol.value),sample:point,polygon,shadow:shadow.checked,maxDimension:2400,method,signal:controller.signal,onProgress:d=>{if(alive&&run===generation)progressBar?.update(d);},requireAI:method==='local'||(method==='auto'&&!!root.SableAiCutout?.enabled()&&!root.SableBirefnet?.enabled())});
     if(!alive||run!==generation)return;
     if(out.kind==='original'){status.textContent=out.reason+' Choisissez le fond ou tracez le contour pour réessayer.';retry.hidden=false;return;}
     result=out;resultURL=URL.createObjectURL(out.blob);apply.disabled=false;
@@ -105,16 +106,11 @@ function open(blob,options={}){
     status.textContent=out.reason;show('cutout');
    }catch(e){if(alive&&run===generation){status.textContent=e.message||'Détourage impossible. L’original reste disponible.';retry.hidden=false;}}
   }
-  const progress=e=>{
-   if(!alive||!root.SableAiCutout?.enabled())return;
-   const d=e.detail;status.textContent=d.label+(d.total?' · '+Math.round(d.loaded/d.total*100)+' %':'')+'…';
-  };
-  root.addEventListener?.('sable-ai-cutout-progress',progress);
-  const hrProgress=e=>{if(alive&&root.SableBirefnet?.enabled())status.textContent=e.detail.label;};
+  const hrProgress=e=>{if(alive&&(method==='birefnet'||method==='auto'&&root.SableBirefnet?.enabled()))status.textContent=e.detail.label;};
   root.addEventListener?.('sable-birefnet-progress',hrProgress);
   function finish(value,error){
-   if(finished)return;finished=true;alive=false;generation++;controller?.abort();root.removeEventListener?.('sable-ai-cutout-progress',progress);root.removeEventListener?.('sable-birefnet-progress',hrProgress);
-   if(dialog.open)dialog.close();dialog.remove();if(originalURL)URL.revokeObjectURL(originalURL);revokeResult();active=null;
+   if(finished)return;finished=true;alive=false;generation++;controller?.abort();root.removeEventListener?.('sable-birefnet-progress',hrProgress);
+   progressBar?.destroy();if(dialog.open)dialog.close();dialog.remove();if(originalURL)URL.revokeObjectURL(originalURL);revokeResult();active=null;
    previous?.focus?.();if(error)reject(error);else resolve(value);
   }
   async function selected(useCutout){

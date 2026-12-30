@@ -59,17 +59,17 @@ function mount(host,getOriginal,onUse,options={}){
  const section=node('section','','visual-compare'),heading=node('h3','2. Comparer les visuels');
  const help=node('p','Choisissez un résultat Lens pour l’afficher à côté de l’original. Zoomez sur chaque image, puis préparez celle qui convient.','helper');
  const grid=node('div','','visual-compare-grid'),status=node('p','','helper');status.setAttribute('role','status');
- function card(label,empty){
+ function card(label,empty,side){
   const figure=node('figure'),caption=node('figcaption',label),area=node('div','','visual-compare-image'),img=node('img'),placeholder=node('span',empty);
   img.alt=label;img.hidden=true;area.append(img,placeholder);
-  const enlarge=button('Zoomer');enlarge.disabled=true;
+  const enlarge=button('Voir en grand · '+side);enlarge.disabled=true;
   const prepare=button('Détourer et ajouter une ombre','btn primary wide');prepare.disabled=true;
   figure.append(caption,area,enlarge,prepare);grid.append(figure);return {figure,caption,img,placeholder,enlarge,prepare};
  }
- const before=card(options.originalLabel||'Visuel original','Chargement du visuel…'),after=card('Résultat Google Lens','Choisissez un résultat ci-dessous.');
+ const before=card(options.originalLabel||'Visuel original','Chargement du visuel…','gauche'),after=card('Résultat Google Lens','Choisissez un résultat ci-dessous.','droite');
  if(options.allowOriginal===false)before.prepare.hidden=true;
  const accept=button('Choisir ce visuel détouré','btn primary wide');accept.hidden=true;after.figure.append(accept);
- const both=button('Zoomer côte à côte');both.disabled=true;
+ const both=button('Voir les deux en grand');both.disabled=true;
  section.append(heading,help,grid,both,status);host.append(section);
  function revoke(which){const u=which==='original'?originalURL:candidateURL;if(u)URL.revokeObjectURL(u);if(which==='original')originalURL='';else candidateURL='';}
  function paint(card,blob,which){
@@ -108,7 +108,7 @@ function mount(host,getOriginal,onUse,options={}){
   if(!source?.blob)return;
   working=true;before.prepare.disabled=after.prepare.disabled=true;
   try{
-   const prepared=await root.SableVisualReview.open(source.blob,{title:source.title||'Visuel choisi',preview:true});
+   const prepared=await root.SableVisualReview.open(source.blob,{title:source.title||'Visuel choisi',preview:true,method:root.SableBirefnet?.enabled()?'birefnet':'local'});
    if(!alive||!prepared)return;
    preparedSource=source;preparedCandidate={...source,...prepared};
    paint(after,prepared.blob,'candidate');after.caption.textContent=prepared.kind==='original'?'Aperçu du visuel original':'Aperçu du détourage';
@@ -120,8 +120,8 @@ function mount(host,getOriginal,onUse,options={}){
  }
  accept.onclick=async()=>{if(!preparedCandidate||working)return;accept.disabled=true;try{await onUse(preparedCandidate);if(alive)status.textContent='Visuel détouré sélectionné · '+preparedCandidate.width+' × '+preparedCandidate.height+' px.';}catch(e){if(alive)status.textContent=e.message||'Sélection impossible.';}finally{accept.disabled=false;}};
  both.onclick=()=>zoomPair(original,preparedCandidate||candidate);
- before.enlarge.onclick=()=>zoom(original,'Visuel original');
- after.enlarge.onclick=()=>{const c=preparedCandidate||candidate;return openZoom([{blob:c?.blob,url:c?.previewURL,label:preparedCandidate?'Aperçu du détourage':c?.title||'Résultat Google Lens'}]);};
+ before.enlarge.onclick=()=>zoom(original,'Visuel de gauche · '+before.caption.textContent);
+ after.enlarge.onclick=()=>{const c=preparedCandidate||candidate;return openZoom([{blob:c?.blob,url:c?.previewURL,label:'Visuel de droite · '+(preparedCandidate?'Aperçu du détourage':c?.title||'Résultat Google Lens')}]);};
  before.prepare.onclick=()=>prepare('original');after.prepare.onclick=()=>prepare(preparedSource?'prepared':'candidate');
  function clearCandidate(){clearPrepared();candidate=null;both.disabled=true;paint(after,null,'candidate');after.caption.textContent='Résultat Google Lens';after.placeholder.textContent='Choisissez un résultat ci-dessous.';options.onPreview?.(null);status.textContent='';}
  function reset(){load++;original=null;clearCandidate();paint(before,null,'original');
