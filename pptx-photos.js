@@ -107,14 +107,30 @@ function titleOf(row){
 function mount(host,doc,plan,session){
  const el=(tag,txt,cls)=>{const n=document.createElement(tag);if(txt)n.textContent=txt;if(cls)n.className=cls;return n;};
  const button=(txt)=>{const b=el('button',txt,'btn secondary');b.type='button';return b;};
- const box=el('details',null,'pptx-photos'),summary=el('summary','Photos originales du ZIP');
- const zipStatus=el('p',null,'helper'),missingList=el('div',null,'pptx-photos-actions');
+ const box=el('section',null,'pptx-photos pptx-guide');
+ const zipStatus=el('p',null,'guide-status'),missingList=el('div',null,'pptx-photos-actions');
  zipStatus.setAttribute('role','status');
  const legacyLabel=el('label'),legacy=el('input');legacy.type='checkbox';
  legacyLabel.append(legacy,document.createTextNode(' Autoriser les visuels PowerPoint sans ZIP'));
- const help=el('p','Seules les photos retenues pour une diapositive seront utilisées. Le Studio compare les candidates au visuel PowerPoint. Les autres fichiers du ZIP restent de côté. Vérifiez le résultat avant la création.','helper');
- const label=el('label','Choisir le ZIP des photos'),file=el('input');file.type='file';file.accept='.zip,application/zip';label.append(file);
+ const label=el('label','2 · Choisir le ZIP des photos originales','guide-file'),file=el('input');file.type='file';file.accept='.zip,application/zip';label.append(file);
  const status=el('p',null,'helper');status.setAttribute('role','status');
+ // The guided controls are the default. Keep the existing tools available
+ // for exceptional cases, out of the way of the normal workflow.
+ const guide=el('div',null,'guide-work');guide.hidden=true;
+ const heading=el('h3'),progress=el('p',null,'helper'),nav=el('div',null,'guide-nav');
+ const prev=button('← Précédente'),next=button('Suivante →'),jump=el('select');jump.setAttribute('aria-label','Choisir une diapositive');nav.append(prev,jump,next);
+ const compareGuide=el('div',null,'guide-compare');
+ function guidePanel(title){const f=el('figure'),cap=el('figcaption',title),img=el('img');img.alt=title;img.hidden=true;f.append(cap,img);compareGuide.append(f);return img;}
+ const guideRef=guidePanel('Référence du PowerPoint'),guideOut=guidePanel('Aperçu des photos choisies');
+ const guideHint=el('p',null,'helper');guideHint.setAttribute('role','status');
+ const guidePicked=el('div',null,'guide-picked'),guideLayout=el('select'),guideLayoutLabel=el('label','Disposition du lot ');
+ guideLayout.append(new Option('Reprendre les positions du PowerPoint si possible','reference'),new Option('Chevauchement léger','overlap'),new Option('Côte à côte','side'));guideLayoutLabel.append(guideLayout);guideLayoutLabel.hidden=true;
+ const guideSearch=el('input');guideSearch.type='search';guideSearch.placeholder='Rechercher une photo dans le ZIP';guideSearch.setAttribute('aria-label','Rechercher une photo dans le ZIP');
+ const guideFind=button('Suggérer des photos par comparaison'),grid=el('div',null,'guide-grid'),pages=el('div',null,'guide-nav'),pagePrev=button('Photos précédentes'),pageNext=button('Photos suivantes'),pageText=el('span');pages.append(pagePrev,pageText,pageNext);
+ const showPreview=button('Voir l’aperçu'),validate=button('Valider et passer à la suivante'),finish=button('Aller à la création');validate.className=finish.className='btn primary';finish.hidden=true;
+ const guideActions=el('div',null,'guide-nav guide-actions');guideActions.append(showPreview,validate,finish);
+ guide.append(heading,progress,nav,compareGuide,guideHint,guidePicked,guideLayoutLabel,guideFind,el('h4','3 · Choisir une ou plusieurs photos'),guideSearch,grid,pages,guideActions);
+ const advanced=el('details',null,'guide-advanced');advanced.append(el('summary','Réglages avancés'));
  const body=el('div'),select=el('select'),slideLabel=el('label','Diapositive à associer ');slideLabel.append(select);
  const search=el('input');search.type='search';search.placeholder='Filtrer les noms de photos';search.setAttribute('aria-label','Filtrer les photos du ZIP');
  const choices=el('select'),photoLabel=el('label','Photo du ZIP ');photoLabel.append(choices);
@@ -128,16 +144,20 @@ function mount(host,doc,plan,session){
  function panel(caption){const fig=el('figure'),cap=el('figcaption',caption),img=el('img');img.alt=caption;img.hidden=true;fig.append(cap,img);compare.append(fig);return img;}
  const original=panel('PowerPoint'),candidate=panel('Photos sélectionnées');
  const zoom=button('Voir les photos en grand'),apply=button('Utiliser ces photos pour cette diapositive'),keep=button('Garder le visuel PowerPoint'),bulk=button('Associer les correspondances fiables'),actions=el('div',null,'pptx-photos-actions');
- actions.append(zoom,apply,keep,bulk);
- body.append(auto,batchScan,batchUse,batchList,slideLabel,search,photoLabel,add,list,layoutLabel,scan,scanAll,stopScan,adjust,clear,prepare,compare,actions);body.hidden=true;box.append(summary,help,zipStatus,legacyLabel,label,status,missingList,body);host.replaceChildren(box);
+ actions.append(zoom,apply,keep);
+ body.append(slideLabel,search,photoLabel,add,list,layoutLabel,scan,scanAll,stopScan,adjust,clear,prepare,compare,actions);body.hidden=true;
+ advanced.append(legacyLabel,missingList,body);
+ box.append(el('h3','Photos du ZIP'),label,zipStatus,status,guide,advanced);host.replaceChildren(box);
  const rows=plan.filter(r=>Number.isInteger(r.number)),byNumber=new Map(rows.map(r=>[r.number,r])),selections=new Map(),layouts=new Map(),prepared=new Map(),scenes=new Map(),proposals=new Map(),references=new Map(),urls=new Set();
  let archive=null,current=null,alive=true,revision=0,loadRevision=0,working=false,stopRequested=false;
+ let guidePage=0,guideRevision=0,guideBlob=null,guideBlobKey='',guideUrl='',refUrl='';
+ const thumbs=new Map(),PAGE=12;
  function refreshZip(){
   const missing=session.zipMissing(rows);
   zipStatus.textContent=session.zipOnly
    ?(rows.length-missing.length)+' / '+rows.length+' visuel(s) du ZIP validé(s). '+(missing.length?'Les diapositives sans photo validée ne seront pas créées.':'Toutes les diapositives sont prêtes.')
    :'Les visuels PowerPoint sont autorisés tant qu’aucun ZIP n’est chargé.';
-  legacyLabel.hidden=!!archive;legacy.checked=!session.zipOnly;
+  legacyLabel.hidden=!!archive;legacy.checked=!session.zipOnly;guide.hidden=!archive;
   missingList.replaceChildren();
   if(session.zipOnly&&archive)for(const number of missing){
    const b=button('Diapo '+number+' · à vérifier');
@@ -175,7 +195,7 @@ function mount(host,doc,plan,session){
  const message=t=>{if(alive)status.textContent=t;};
  const key=(entry)=>entry.id;
  async function blobFor(entry){return prepared.get(key(entry))?.blob||archive.photo(entry);}
- async function blobsFor(items){const blobs=[];for(const e of items)blobs.push(await L().cutout(await blobFor(e)));return blobs;}
+ async function blobsFor(items){const blobs=[];for(const e of items){const reviewed=prepared.get(key(e));blobs.push(reviewed?.blob||await L().cutout(await blobFor(e)));}return blobs;}
  function options(){
   if(!archive||!current)return;
   const ranked=rank(titleOf(current),archive.entries),filter=search.value.toLowerCase().trim(),found=new Set(ranked.slice(0,5).map(x=>x.entry.id));
@@ -196,6 +216,7 @@ function mount(host,doc,plan,session){
   return compose(await blobsFor(items),mode());
  }
  async function preview(){
+  if(!advanced.open)return;
   const run=++revision,row=current;revoke();original.hidden=candidate.hidden=true;original.removeAttribute('src');candidate.removeAttribute('src');
   buttons();keep.disabled=!row||session.zipOnly;
   if(!row)return;
@@ -203,8 +224,144 @@ function mount(host,doc,plan,session){
   if(paths.length)try{const blob=hasRef(row)?await reference(row):await session.original(row.number,paths);if(alive&&run===revision){original.src=url(blob);original.hidden=false;}}catch{}
   try{const blob=await selectedBlob();if(blob&&alive&&run===revision){candidate.src=url(blob);candidate.hidden=false;}}catch(e){if(run===revision)message(e.message);}
  }
- function switchRow(){current=byNumber.get(Number(select.value));search.value='';options();renderList();preview();}
- function lock(on){working=on;file.disabled=select.disabled=search.disabled=choices.disabled=layout.disabled=add.disabled=clear.disabled=prepare.disabled=apply.disabled=bulk.disabled=zoom.disabled=scan.disabled=scanAll.disabled=adjust.disabled=batchScan.disabled=auto.disabled=legacy.disabled=on;keep.disabled=on||session.zipOnly;batchUse.disabled=on||!proposals.size;}
+ let thumbGeneration=0;
+ function clearThumbs(){
+  thumbGeneration++;
+  for(const item of thumbs.values())Promise.resolve(item).then(u=>{if(u)URL.revokeObjectURL(u);}).catch(()=>{});
+  thumbs.clear();
+ }
+ function thumbnail(entry){
+  if(thumbs.has(entry.id))return thumbs.get(entry.id);
+  const gen=thumbGeneration,z=archive;
+  const promise=z.photo(entry).then(blob=>gen===thumbGeneration&&z===archive?URL.createObjectURL(blob):null)
+   .catch(()=>null);
+  thumbs.set(entry.id,promise);
+  if(thumbs.size>48){const old=thumbs.keys().next().value,item=thumbs.get(old);thumbs.delete(old);Promise.resolve(item).then(u=>{if(u)URL.revokeObjectURL(u);});}
+  return promise;
+ }
+ function guideKey(){return JSON.stringify([current?.number,selected().map(e=>e.id),layouts.get(current?.number)||'reference']);}
+ function clearGuideImages(){
+  if(guideUrl)URL.revokeObjectURL(guideUrl);if(refUrl)URL.revokeObjectURL(refUrl);
+  guideUrl=refUrl='';guideOut.removeAttribute('src');guideRef.removeAttribute('src');guideOut.hidden=guideRef.hidden=true;
+ }
+ function renderGallery(){
+  if(!archive||!current)return;
+  const ranked=rank(titleOf(current),archive.entries).map(x=>x.entry),seen=new Set(ranked.map(e=>e.id));
+  const query=guideSearch.value.trim().toLocaleLowerCase('fr-FR');
+  const entries=[...ranked,...archive.entries.filter(e=>!seen.has(e.id))].filter(e=>!query||e.path.toLocaleLowerCase('fr-FR').includes(query));
+  const total=Math.max(1,Math.ceil(entries.length/PAGE));guidePage=Math.min(guidePage,total-1);
+  grid.replaceChildren();pageText.textContent=entries.length?'Page '+(guidePage+1)+' / '+total:'Aucune photo trouvée';
+  pagePrev.disabled=guidePage===0;pageNext.disabled=guidePage>=total-1;
+  const subset=entries.slice(guidePage*PAGE,(guidePage+1)*PAGE),chosen=new Set(selected().map(e=>e.id));
+  // Limit simultaneous ZIP decoding on phones.
+  let cursor=0;const generation=guideRevision;
+  const cards=subset.map(entry=>{
+   const card=button('');card.className='guide-tile'+(chosen.has(entry.id)?' selected':'');
+   card.setAttribute('aria-pressed',String(chosen.has(entry.id)));
+   const img=el('img');img.alt='';const name=el('span',entry.name);
+   card.append(img,name);if(chosen.has(entry.id))card.append(el('small','✓ Sélectionnée'));
+   card.onclick=()=>{
+    if(working)return;
+    const items=selected(),exists=items.some(e=>e.id===entry.id);
+    if(!exists&&items.length>=8){guideHint.textContent='Maximum 8 photos par diapositive.';return;}
+    setSelected(exists?items.filter(e=>e.id!==entry.id):[...items,entry]);renderGuide();
+   };
+   grid.append(card);return {entry,img};
+  });
+  async function worker(){
+   while(cursor<cards.length&&alive&&generation===guideRevision){
+    const {entry,img}=cards[cursor++],u=await thumbnail(entry);
+    if(u&&alive&&generation===guideRevision)img.src=u;
+   }
+  }
+  for(let i=0;i<Math.min(3,cards.length);i++)worker();
+ }
+ function renderGuide(){
+  if(!archive||!current||!alive)return;
+  const run=++guideRevision,row=current,items=selected().slice(),key=guideKey();
+  guideBlob=null;guideBlobKey='';validate.disabled=true;clearGuideImages();
+  const missing=session.zipMissing(rows),ready=missing.length===0;
+  heading.textContent='Diapo '+row.number+' · '+titleOf(row);
+  progress.textContent=(rows.length-missing.length)+' / '+rows.length+' diapositives validées. '+(ready?'Vous pouvez créer les promotions.':'Choisissez les photos du ZIP, puis validez chaque diapositive.');
+  jump.replaceChildren(...rows.map(r=>new Option((session.zipReady(r.number,r.imagePaths||[])?'✓ ':'')+'Diapo '+r.number+' · '+titleOf(r),String(r.number))));
+  jump.value=String(row.number);prev.disabled=rows.indexOf(row)===0;next.disabled=rows.indexOf(row)===rows.length-1;
+  finish.hidden=!ready;showPreview.hidden=!items.length;validate.hidden=ready&&session.zipReady(row.number,row.imagePaths||[]);
+  guideFind.hidden=!hasRef(row);guideLayoutLabel.hidden=items.length<2;
+  guideLayout.value=layouts.get(row.number)||(hasRef(row)?'reference':'overlap');
+  guideLayout.querySelector('option[value="reference"]').disabled=!hasRef(row);
+  guidePicked.replaceChildren();
+  for(const entry of items){
+   const line=el('div',null,'guide-picked-row'),name=el('span',entry.name),edit=button('Détourer'),remove=button('Retirer');
+   edit.onclick=()=>task(async()=>{
+    const result=await root.SableVisualReview.open(await blobFor(entry),{title:entry.name});
+    if(result&&alive){session.clearZip(row.number,row.imagePaths||[]);prepared.set(keyOfEntry(entry),result);scenes.delete(row.number);renderGuide();}
+   });
+   remove.onclick=()=>{setSelected(selected().filter(e=>e.id!==entry.id));renderGuide();};
+   line.append(name,edit,remove);guidePicked.append(line);
+  }
+  renderGallery();
+  const paths=row.imagePaths||[];
+  if(paths.length)(async()=>{
+   try{
+    const b=hasRef(row)?await reference(row):await session.original(row.number,paths);
+    if(alive&&run===guideRevision){refUrl=URL.createObjectURL(b);guideRef.src=refUrl;guideRef.hidden=false;}
+   }catch{}
+  })();
+  if(!items.length){guideHint.textContent=session.zipReady(row.number,paths)?'Photo déjà validée. Choisissez une photo pour la remplacer.':'Cliquez sur une photo du ZIP. Pour un lot, choisissez plusieurs photos.';return;}
+  guideHint.textContent='Préparation de l’aperçu…';
+  // Debounce while selecting several products in a lot.
+  setTimeout(async()=>{
+   if(!alive||run!==guideRevision)return;
+   const release=session.hold?.()||(()=>{});
+   try{
+    const blobs=await blobsFor(items);if(!alive||run!==guideRevision)return;
+    let blob,scene=null;const layoutChoice=guideLayout.value;
+    if(items.length>1&&layoutChoice==='reference'&&hasRef(row)){
+     const parts=items.map((e,i)=>({id:e.id+':'+i,name:e.name,blob:blobs[i]}));
+     const proposed=await L().analyze(await reference(row),parts);
+     if(proposed.matched!==parts.length)throw Error('Positions non reconnues. Choisissez « Chevauchement léger » ou ajustez dans les réglages avancés.');
+     scene={scene:proposed,blob:await L().render(proposed)};blob=scene.blob;
+    }else blob=await compose(blobs,layoutChoice==='side'?'side':'overlap');
+    if(!alive||run!==guideRevision)return;
+    if(scene){scenes.set(row.number,scene);layouts.set(row.number,'reference');}else scenes.delete(row.number);
+    guideBlob=blob;guideBlobKey=guideKey();guideUrl=URL.createObjectURL(blob);guideOut.src=guideUrl;guideOut.hidden=false;validate.disabled=false;
+    guideHint.textContent=items.length>1?'Vérifiez le montage avant de valider.':'Vérifiez le visuel avant de valider.';
+   }catch(e){if(alive&&run===guideRevision)guideHint.textContent=e.message||'Détourage impossible. Utilisez « Détourer » sur la photo.';}
+   finally{release();}
+  },300);
+ }
+ function keyOfEntry(e){return key(e);}
+ function go(number){if(working||!byNumber.has(number))return;select.value=String(number);switchRow();}
+ prev.onclick=()=>go(rows[rows.indexOf(current)-1]?.number);
+ next.onclick=()=>go(rows[rows.indexOf(current)+1]?.number);
+ jump.onchange=()=>go(Number(jump.value));
+ guideSearch.oninput=()=>{guidePage=0;renderGuide();};
+ pagePrev.onclick=()=>{if(guidePage>0){guidePage--;renderGallery();}};
+ pageNext.onclick=()=>{guidePage++;renderGallery();};
+ guideLayout.onchange=()=>{if(current){session.clearZip(current.number,current.imagePaths||[]);layouts.set(current.number,guideLayout.value);renderGuide();}};
+ guideFind.onclick=()=>task(async()=>{
+  if(!current||!archive||!hasRef(current))return;
+  const row=current,candidates=rank(titleOf(row),archive.entries).slice(0,16).map(x=>x.entry)
+   .map(entry=>({id:entry.id,name:entry.name,entry,load:()=>blobFor(entry)}));
+  if(!candidates.length){guideHint.textContent='Aucun nom proche. Recherchez la photo dans le ZIP.';return;}
+  guideHint.textContent='Comparaison en cours…';
+  const found=await L().discover(await reference(row),candidates);
+  if(!alive||current!==row)return;
+  if(found.ambiguous||!found.length){guideHint.textContent='Aucune suggestion certaine. Choisissez les photos dans la galerie.';return;}
+  setSelected(found.map(v=>v.entry));renderGuide();
+ });
+ validate.onclick=()=>{
+  if(working||!current||!guideBlob||guideBlobKey!==guideKey()||!selected().length)return;
+  const row=current;session.selectZip(row.number,row.imagePaths||[],{blob:guideBlob,title:selected().map(e=>e.name).join(' + '),sourcePage:''});
+  const index=rows.indexOf(row),ordered=[...rows.slice(index+1),...rows.slice(0,index+1)];
+  const remaining=ordered.find(r=>!session.zipReady(r.number,r.imagePaths||[]));
+  if(remaining)go(remaining.number);else{renderGuide();finish.focus();}
+ };
+ showPreview.onclick=()=>compareGuide.scrollIntoView({behavior:'smooth',block:'center'});
+ finish.onclick=()=>{const target=document.getElementById('ote-batch-create')||document.getElementById('label-pptx-batch-apply');if(target){target.scrollIntoView({behavior:'smooth',block:'center'});target.focus();}};
+ advanced.ontoggle=()=>{if(advanced.open)preview();else if(archive)renderGuide();};
+ function switchRow(){current=byNumber.get(Number(select.value));search.value='';guideSearch.value='';guidePage=0;options();renderList();preview();renderGuide();}
+ function lock(on){working=on;guide.inert=on;file.disabled=select.disabled=search.disabled=choices.disabled=layout.disabled=add.disabled=clear.disabled=prepare.disabled=apply.disabled=bulk.disabled=zoom.disabled=scan.disabled=scanAll.disabled=adjust.disabled=batchScan.disabled=auto.disabled=legacy.disabled=on;keep.disabled=on||session.zipOnly;batchUse.disabled=on||!proposals.size;}
  async function task(fn){
   if(working||!alive)return;
   const release=session.hold?.()||(()=>{});lock(true);
@@ -231,11 +388,11 @@ function mount(host,doc,plan,session){
    const f=file.files?.[0];file.value='';if(!f)return;
    const run=++loadRevision;message('Lecture du ZIP…');
    const next=await zip(f);if(!alive||run!==loadRevision)return;
-   archive=next;session.beginZip();selections.clear();layouts.clear();prepared.clear();scenes.clear();proposals.clear();references.clear();showProposals();body.hidden=false;
+   clearThumbs();archive=next;session.beginZip();selections.clear();layouts.clear();prepared.clear();scenes.clear();proposals.clear();references.clear();showProposals();body.hidden=false;
    select.replaceChildren(...rows.map(r=>new Option('Diapositive '+r.number+' · '+titleOf(r),String(r.number))));
-   switchRow();refreshZip();loaded=true;message(next.entries.length+' photo(s) disponibles. Recherche des correspondances…');
+   switchRow();refreshZip();loaded=true;message(next.entries.length+' photo(s) disponibles. Choisissez les photos de chaque diapositive.');
   });
-  if(loaded&&alive)await stoppable(associateAll);
+  
  };
  select.onchange=switchRow;search.oninput=options;layout.onchange=()=>{if(current){session.clearZip(current.number,current.imagePaths||[]);layouts.set(current.number,layout.value);buttons();preview();}};
  add.onclick=()=>{const e=chosenEntry();if(!e||!current)return;if(selected().length>=8){message('Maximum 8 photos par diapositive.');return;}setSelected([...selected(),e]);renderList();preview();};
@@ -372,7 +529,8 @@ function mount(host,doc,plan,session){
   const result=await root.SableVisualReview.open(blob,{title:'Aperçu des photos sélectionnées',preview:true});
   if(result&&current){session.selectZip(current.number,current.imagePaths||[],{...result,title:selected().map(e=>e.name).join(' + '),sourcePage:''});message('Aperçu retenu pour la diapositive '+current.number+'.');}
  });
- return {destroy(){alive=false;revision++;loadRevision++;unsubscribe();revoke();box.remove();}};
+ return {destroy(){alive=false;revision++;guideRevision++;loadRevision++;unsubscribe();revoke();clearThumbs();if(guideUrl)URL.revokeObjectURL(guideUrl);if(refUrl)URL.revokeObjectURL(refUrl);box.remove();}};
 }
 root.SablePptxPhotos={tokens,rank,confident,directory,crc32,zip,compose,mount};
 })(globalThis);
+
