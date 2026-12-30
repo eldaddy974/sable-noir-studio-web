@@ -95,8 +95,10 @@ function blipAsset(P,record,index){
   if(record.type===0xf01e&&b.length>=24&&[137,80,78,71,13,10,26,10].every((v,i)=>b[i]===v)){ext='png';data=b;break;}
   if(record.type!==0xf01e&&b.length>=4&&b[0]===0xff&&b[1]===0xd8&&b[2]===0xff){ext='jpg';data=b;break;}
  }
- if(!data||data.length>30*1024*1024)return null;const type=ext==='png'?'image/png':'image/jpeg',name='visuel-'+index+'.'+ext;
- return {path:'ppt/media/'+name,name,type,slides:[],async blob(){return new Blob([data],{type});}};
+ if(!data||data.length>30*1024*1024)return null;
+ let hash=2166136261;for(const byte of data)hash=Math.imul(hash^byte,16777619)>>>0;
+ const signature=data.length+':'+hash,type=ext==='png'?'image/png':'image/jpeg',name='visuel-'+index+'.'+ext;
+ return {path:'ppt/media/'+name,name,type,signature,slides:[],async blob(){return new Blob([data],{type});}};
 }
 function mediaTable(R,root,pictures){
  const store=R.descendants(root,0xf001)[0],assets=new Map();if(!store)return assets;
@@ -129,28 +131,65 @@ function outlineText(R,root){
  for(const r of R.children(list)){if(r.type===1011){slide=[];out.push(slide);text=null;}else if(r.type===3999&&slide){text=[r];slide.push(text);}else if(text)text.push(r);}
  return out;
 }
+// Classify a nearly full-slide picture independently of its encoding, crop
+// and transparency. Test the slide corners in the picture's rotated frame.
+function fullFrame(coords,size,rotation=0){
+ if(!coords||!size||size[0]<=0||size[1]<=0)return false;
+ const [x,y,r,b]=coords,w=r-x,h=b-y;if(w<=0||h<=0)return false;
+ const angle=(Number(rotation||0)|0)/65536*Math.PI/180,c=Math.cos(angle),s=Math.sin(angle),cx=x+w/2,cy=y+h/2;
+ const dx=size[0]*.02,dy=size[1]*.02;
+ return [[dx,dy],[size[0]-dx,dy],[dx,size[1]-dy],[size[0]-dx,size[1]-dy]].every(([px,py])=>{
+  const u=c*(px-cx)+s*(py-cy),v=-s*(px-cx)+c*(py-cy);
+  return Math.abs(u)<=w/2+1e-6&&Math.abs(v)<=h/2+1e-6;
+ });
+}
 function read(bytes){
  const C=cfb(bytes),{R,root,slides}=liveDocument(C.stream('PowerPoint Document'),C.stream('Current User'));
- const assets=mediaTable(R,root,C.stream('Pictures')),docAtom=R.children(root).find(r=>r.type===1001),size=docAtom&&docAtom.size>=8?[R.u32(docAtom.start),R.u32(docAtom.start+4)]:null,outline=outlineText(R,root),result=[];
+ const assets=mediaTable(R,root,C.stream('Pictures')),docAtom=R.children(root).find(r=>r.type===1001),size=docAtom&&docAtom.size>=8?[R.u32(docAtom.start),R.u32(docAtom.start+4)]:null,outline=outlineText(R,root),result=[],backgrounds=new Set();
  // Only top-level opaque full-frame rectangular JPEG pictures may obscure
  // content below them. Do not treat grouped/cropped/translucent graphics as such.
  for(const [i,slide] of slides.entries()){
   const group=R.descendants(slide,0xf003)[0],children=group?R.children(group):[],shapes=[];
-  function gather(items,top,depth=0){if(depth>32)throw err();for(const r of items){if(r.type===0xf003)gather(R.children(r),false,depth+1);
-   else if(r.type===0xf004){const c=R.children(r),sp=c.find(x=>x.type===0xf00a);if(!sp||sp.size<8||sp.instance===0)continue;const props=properties(R,c.find(x=>x.type===0xf00b)),asset=assets.get(props.get(260)),coords=anchor(R,c.find(x=>x.type===0xf010)),nameData=props.get(896),name=nameData instanceof Uint8Array?new TextDecoder('utf-16le').decode(nameData).replace(/\x00/g,'').slice(0,120):'';
+  // OfficeArt groups use their own coordinate system. Map child anchors back
+  // to slide coordinates before classifying a picture as a background.
+  function mapped(coords,m){return coords&&m?[coords[0]*m[0]+m[2],coords[1]*m[1]+m[3],coords[2]*m[0]+m[2],coords[3]*m[1]+m[3]]:null;}
+  function gather(items,top,depth=0,m=[1,1,0,0]){if(depth>32)throw err();for(const r of items){if(r.type===0xf003){
+   const children=R.children(r),head=children.find(x=>x.type===0xf004),parts=head?R.children(head):[];
+   const local=anchor(R,parts.find(x=>x.type===0xf009)),outer=anchor(R,parts.find(x=>x.type===0xf010||x.type===0xf00f));
+   const groupProps=parts.find(x=>x.type===0xf00b),groupSp=parts.find(x=>x.type===0xf00a);
+   const rotated=!!properties(R,groupProps).get(4),flipped=groupSp&&groupSp.size>=8&&!!(R.u32(groupSp.start+4)&0xc0);
+   let next=null;
+   if(!rotated&&!flipped&&m&&local&&outer&&local[2]>local[0]&&local[3]>local[1]&&outer[2]>outer[0]&&outer[3]>outer[1]){
+    const sx=(outer[2]-outer[0])/(local[2]-local[0]),sy=(outer[3]-outer[1])/(local[3]-local[1]);
+    next=[m[0]*sx,m[1]*sy,m[2]+m[0]*(outer[0]-sx*local[0]),m[3]+m[1]*(outer[1]-sy*local[1])];
+   }
+   gather(children,false,depth+1,next);
+  }
+   else if(r.type===0xf004){const c=R.children(r),sp=c.find(x=>x.type===0xf00a);if(!sp||sp.size<8||sp.instance===0)continue;const props=properties(R,c.find(x=>x.type===0xf00b)),asset=assets.get(props.get(260)),coords=anchor(R,c.find(x=>x.type===0xf010||x.type===0xf00f)),nameData=props.get(896),name=nameData instanceof Uint8Array?new TextDecoder('utf-16le').decode(nameData).replace(/\x00/g,'').slice(0,120):'';
     const blocks=shapeText(R,r,R.u32(sp.start),name,outline[i]);
-    const isBackdrop=top&&sp.instance===75&&asset?.type==='image/jpeg'&&coords&&size&&!props.get(4)&&![256,257,258,259,262,263,264,265].some(k=>props.has(k)&&props.get(k)!==0)&&coords[0]<=0&&coords[1]<=0&&coords[2]>=size[0]&&coords[3]>=size[1];
-    shapes.push({asset,blocks,isBackdrop});
+    const isFrame=sp.instance===75&&!!asset&&fullFrame(mapped(coords,m),size,props.get(4));
+    if(isFrame)backgrounds.add(asset.signature);
+    const isBackdrop=top&&isFrame&&asset.type==='image/jpeg'&&!props.get(4)&&![256,257,258,259,262,263,264,265].some(k=>props.has(k)&&props.get(k)!==0);
+    shapes.push({asset,blocks,isBackdrop,isFrame});
    }
   }}
   gather(children,true);
   let backdrop=-1;for(let j=0;j<shapes.length;j++)if(shapes[j].isBackdrop)backdrop=j;
   const visible=shapes.slice(backdrop+1),blocks=visible.flatMap(s=>s.blocks).slice(0,160);
   const images=[...new Set(visible.map(s=>s.asset).filter(Boolean))],number=i+1;
-  for(const a of images)a.slides.push({slide:number,text:blocks.map(b=>b.text).join(' · ').slice(0,300)});
-  result.push({number,blocks,imagePaths:images.map(a=>a.path),hiddenLayers:backdrop>0,hasBackdrop:backdrop>=0});
+  
+  result.push({number,blocks,imagePaths:images.map(a=>a.path),hiddenLayers:backdrop>0,hasBackdrop:backdrop>=0||shapes.some(s=>s.isFrame)});
  }
- return {slides:result,images:[...assets.values()]};
+ // Never expose background files (including duplicate blips or a background
+ // reused at a smaller size) as product candidates.
+ const allowed=[...assets.values()].filter(a=>!backgrounds.has(a.signature)),byPath=new Map(allowed.map(a=>[a.path,a])),used=new Set();
+ for(const slide of result){
+  slide.imagePaths=slide.imagePaths.filter(path=>byPath.has(path));
+  const text=slide.blocks.map(b=>b.text).join(' · ').slice(0,300);
+  for(const path of slide.imagePaths){used.add(path);byPath.get(path).slides.push({slide:slide.number,text});}
+ }
+ return {slides:result,images:allowed.filter(a=>used.has(a.path))};
 }
-globalThis.SableLegacyPpt={cfb,records,liveDocument,read,textSizes};
+globalThis.SableLegacyPpt={cfb,records,liveDocument,read,textSizes,fullFrame};
 })();
+
