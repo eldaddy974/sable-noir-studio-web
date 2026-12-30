@@ -36,3 +36,28 @@ test('recognizes two rotated and overlapping source photos',()=>{
  const order=L.layerOrder([{pixels:a,matrix:ma},{pixels:b,matrix:mb}],ref);
  assert.deepEqual(order.order,[0,1]);
 });
+test('requires colour evidence across the product, not just a shared logo',()=>{
+ const original=art(220,280,17),other=art(220,280,43),ref=image(520,440);
+ const m=L.mul(L.unitTransform(80,60,176,224,10),[1/original.width,0,0,1/original.height,0,0]);
+ paste(ref,original,m);
+ assert.ok(L.visualEvidence(original,ref,m).accepted);
+ const wrong=art(220,280,43);
+ // Copy only a small portion of the matching product, as with a shared logo.
+ for(let y=10;y<65;y++)for(let x=10;x<210;x++){const k=(y*wrong.width+x)*4;wrong.data.set(original.data.subarray(k,k+4),k);}
+ assert.equal(L.visualEvidence(wrong,ref,m).accepted,false);
+ assert.equal(L.visualEvidence(other,ref,m).accepted,false);
+});
+test('overlapping placements can be identified as competing variants',()=>{
+ const a={box:{x:10,y:20,r:100,b:200}},b={box:{x:12,y:22,r:102,b:202}},c={box:{x:110,y:20,r:190,b:200}};
+ assert.ok(L.samePlacement(a,b));assert.equal(L.samePlacement(a,c),false);
+});
+test('unused photos and ambiguous variants are not added to a montage',()=>{
+ const box={x:0,y:0,r:100,b:200},other={x:130,y:10,r:210,b:190};
+ const candidates=[
+  {id:'used',score:.94,evidence:{box}},
+  {id:'similar variant',score:.91,evidence:{box:{x:1,y:1,r:101,b:201}}},
+  {id:'other used',score:.95,evidence:{box:other}}
+ ];
+ const chosen=L.choosePlacements(candidates);
+ assert.deepEqual(chosen.map(x=>x.id),['other used']);assert.equal(chosen.ambiguous,1);
+});
