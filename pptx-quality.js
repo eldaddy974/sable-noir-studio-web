@@ -50,13 +50,13 @@ function createSession(doc,{requireZip=false}={}){
   })().then(blob=>(r.original=blob,blob)).finally(()=>{r.loading=null;});
   return r.loading;
  }
- async function enhance(slide,paths){
+ async function enhance(slide,paths,method='birefnet'){
   const r=record(slide,paths);
-  if(r.result)return r.result;
+  if(r.result&&r.resultMethod===method)return r.result;
   if(!r.enhancing){
    pending++;
-   r.enhancing=(async()=>root.SablePackshot.enhanceBlob(await original(slide,paths)))()
-    .then(result=>(r.result=result,result)).finally(()=>{pending--;r.enhancing=null;});
+   r.enhancing=(async()=>{const blob=await original(slide,paths);return method==='local'?root.SablePackshot.enhanceBlob(blob):root.SablePackshot.enhanceBirefnetBlob(blob);})()
+    .then(result=>(r.result=result,r.resultMethod=method,result)).finally(()=>{pending--;r.enhancing=null;});
   }
   return r.enhancing;
  }
@@ -81,21 +81,29 @@ function mount(host,session,slide,paths){
  if(!root.SableVisualSearch||!root.SableVisualCompare)return mountLegacy(host,session,slide,paths);
  const wrap=node('section','pptx-quality'),searchHost=node('div'),status=node('p','helper'),keep=node('button','btn secondary','Garder le visuel PowerPoint');
  status.setAttribute('role','status');keep.type='button';
- const extra=node('details'),summary=node('summary','','Autre option · agrandir localement'),enlarge=node('button','btn secondary','Agrandir l’original'),use=node('button','btn secondary','Utiliser l’agrandissement');
- enlarge.type=use.type='button';use.disabled=true;extra.append(summary,enlarge,use);
- wrap.append(searchHost,status,keep,extra);host.replaceChildren(wrap);
+ const extra=node('details'),summary=node('summary','','Agrandissement local'),enlarge=node('button','btn secondary','Détourer avec BiRefNet_HR'),local=node('button','btn secondary','Agrandir localement'),use=node('button','btn secondary','Utiliser cette version');
+ enlarge.type=local.type=use.type='button';use.disabled=true;extra.append(summary,local);
+ wrap.append(searchHost,status,keep,enlarge,extra,use);host.replaceChildren(wrap);
  let alive=true;
  function report(){if(alive)status.textContent=session.record(slide,paths).chosen==='original'?'Visuel PowerPoint conservé.':'Une autre version est sélectionnée pour cette diapositive.';}
  const search=root.SableVisualSearch.mount(searchHost,()=>session.original(slide,paths),source=>{
   if(!alive)return;session.selectSource(slide,paths,source);report();
  },{originalLabel:'Visuel PowerPoint',onPreview:()=>{if(alive)status.textContent='Aperçu de comparaison. Préparez le visuel pour le sélectionner.';}});
  keep.onclick=()=>{session.choose(slide,paths,'original');report();};
- enlarge.onclick=async()=>{
-  enlarge.disabled=true;
-  try{const result=await session.enhance(slide,paths);if(!alive)return;search.preview({...result,title:'Agrandissement local',isOriginal:true,sourcePage:''});use.disabled=false;status.textContent='Agrandissement affiché dans le comparatif.';}
-  catch(e){if(alive)status.textContent=e.message||'Agrandissement impossible.';}
-  finally{if(alive)enlarge.disabled=false;}
- };
+ async function prepare(method){
+  enlarge.disabled=local.disabled=true;use.disabled=true;
+  try{
+   const result=await session.enhance(slide,paths,method);if(!alive)return;
+   if(method==='birefnet'){
+    const original=await session.original(slide,paths);
+    if(!alive||!await root.SableBirefnet.compare(original,result.blob)||!alive)return;
+   }
+   search.preview({...result,title:method==='local'?'Agrandissement local':'Détourage BiRefNet_HR',isOriginal:true,sourcePage:''});
+   use.disabled=false;status.textContent='Version préparée affichée dans le comparatif.';
+  }catch(e){if(alive)status.textContent=e.message||'Préparation impossible.';}
+  finally{if(alive)enlarge.disabled=local.disabled=false;}
+ }
+ enlarge.onclick=()=>prepare('birefnet');local.onclick=()=>prepare('local');
  use.onclick=()=>{if(session.record(slide,paths).result){session.choose(slide,paths,'enhanced');report();}};
  report();return {destroy(){alive=false;search.destroy();wrap.remove();}};
 }
@@ -103,7 +111,7 @@ function mountLegacy(host,session,slide,paths){
  const r=session.record(slide,paths),id='pptx-quality-'+(++nextId);
  let alive=true,urls=[];
  const url=blob=>{const u=URL.createObjectURL(blob);urls.push(u);return u;};
- const wrap=node('section','pptx-quality'),button=node('button','btn secondary wide','Agrandir localement'),prepare=node('button','btn primary wide','Zoomer, détourer et ajouter une ombre');
+ const wrap=node('section','pptx-quality'),button=node('button','btn secondary wide','Détourer avec BiRefNet_HR'),prepare=node('button','btn primary wide','Zoomer, détourer et ajouter une ombre');
  prepare.type='button';prepare.disabled=true;
  button.type='button';button.disabled=true;
  const grid=node('div','pptx-quality-grid'),before=node('img'),after=node('img'),sourceImage=node('img');
@@ -183,6 +191,7 @@ function mountBatch(host,session,plan){
 }
 root.SablePptxQuality={createSession,mount,mountBatch,keyOf};
 })(globalThis);
+
 
 
 

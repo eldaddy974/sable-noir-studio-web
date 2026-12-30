@@ -237,7 +237,7 @@ function clearQuality(){
 async function openQuality(focusSearch=false){
  const source=imageSource();if(!source)return;
  const target=draft;clearQuality();qualityTarget=target;const run=qualityRun;
- $('ad-quality-apply').disabled=true;$('ad-quality-local').disabled=true;$('ad-quality-retry').hidden=true;$('ad-quality-status').textContent='Préparation du comparatif…';
+ $('ad-quality-apply').disabled=true;$('ad-quality-local').disabled=true;$('ad-quality-hr').disabled=true;$('ad-quality-retry').hidden=true;$('ad-quality-status').textContent='Préparation du comparatif…';
  if(!$('ad-quality-dialog').open)$('ad-quality-dialog').showModal();
  try{
   const img=await resolveImage(source);if(run!==qualityRun)return;
@@ -274,6 +274,19 @@ async function openQuality(focusSearch=false){
    onPreview:()=>{qualitySelection++;qualityResult=null;$('ad-quality-apply').disabled=true;$('ad-quality-status').textContent='Comparez les images, puis détourer celle qui convient.';}
   });
   $('ad-quality-status').textContent='Choisissez un résultat Lens ou préparez le visuel original.';
+  $('ad-quality-hr').disabled=false;
+  $('ad-quality-hr').onclick=async()=>{
+   const selection=++qualitySelection;$('ad-quality-hr').disabled=true;
+   try{
+    const result=await SablePackshot.enhanceBirefnetBlob(original);
+    if(run!==qualityRun||selection!==qualitySelection)return;
+    const selected=await SableBirefnet.compare(original,result.blob);
+    if(!selected||run!==qualityRun||selection!==qualitySelection)return;
+    const prepared={...result,title:'Détourage BiRefNet_HR',isOriginal:true,sourcePage:''};
+    qualitySearch?.preview(prepared);showPrepared(prepared);
+   }catch(e){if(run===qualityRun)$('ad-quality-status').textContent=e.message;}
+   finally{if(run===qualityRun)$('ad-quality-hr').disabled=false;}
+  };
   $('ad-quality-local').disabled=false;
   $('ad-quality-local').onclick=async()=>{
    const selection=++qualitySelection;$('ad-quality-local').disabled=true;
@@ -389,6 +402,7 @@ if(globalThis.SableAdControls?.mountColorTools){
 globalThis.AdEditor={onShow,refreshMedia,edit,duplicate,reset,openIndividual,beginIndividual,editCreation,asCreation,markSaved,syncDefaultStyle,productContext:()=>draft,applyProduct,applyGroup,applyImported,removeProductImage};
 renderForm();
 })();
+
 
 
 

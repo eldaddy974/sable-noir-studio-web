@@ -36,6 +36,10 @@ function open(blob,options={}){
   const status=el('p','','helper');status.setAttribute('role','status');
   const actions=el('div','','cutout-preview-controls'),cancel=btn('Annuler'),apply=btn('Appliquer ce détourage','btn primary');apply.disabled=true;actions.append(cancel,apply);
   if(root.SableAiCutout)dialog.append(heading,engineRow);else dialog.append(heading);
+  engineRow.hidden=!!root.SableBirefnet?.enabled();
+  if(root.SableBirefnet)root.SableBirefnet.mountControl(dialog,enabled=>{
+   engineRow.hidden=enabled;revision++;pending=true;result=null;apply.disabled=true;run();
+  });
   dialog.append(controls,isolationRow,grid,label,status,actions);
   let alive=true,sourceURL='',resultURL='',timer=0,revision=0,busy=false,pending=false,result=null,scale=1,fitMode=true,syncing=false;
   const revoke=()=>{if(resultURL)URL.revokeObjectURL(resultURL);resultURL='';};
@@ -93,6 +97,8 @@ function open(blob,options={}){
    status.textContent=d.label+(d.total?' · '+percent+' %':'')+'…';
   };
   root.addEventListener?.('sable-ai-cutout-progress',progress);
+  const hrProgress=e=>{if(alive&&busy&&root.SableBirefnet?.enabled())status.textContent=e.detail.label;};
+  root.addEventListener?.('sable-birefnet-progress',hrProgress);
   engine.onclick=()=>{
    if(!root.SableAiCutout)return;
    root.SableAiCutout.setEnabled(!root.SableAiCutout.enabled());engineLabel();
@@ -112,7 +118,7 @@ function open(blob,options={}){
   range.oninput=()=>{value.textContent=range.value;revision++;pending=true;apply.disabled=true;status.textContent='Mise à jour de l’aperçu…';clearTimeout(timer);timer=setTimeout(run,180);};
   range.onchange=()=>{clearTimeout(timer);if(pending)run();};
   function finish(out){
-   if(!alive)return;alive=false;clearTimeout(timer);root.removeEventListener?.('sable-ai-cutout-progress',progress);if(dialog.open)dialog.close();dialog.remove();if(sourceURL)URL.revokeObjectURL(sourceURL);revoke();active=false;previous?.focus?.();resolve(out);
+   if(!alive)return;alive=false;clearTimeout(timer);root.removeEventListener?.('sable-ai-cutout-progress',progress);root.removeEventListener?.('sable-birefnet-progress',hrProgress);if(dialog.open)dialog.close();dialog.remove();if(sourceURL)URL.revokeObjectURL(sourceURL);revoke();active=false;previous?.focus?.();resolve(out);
   }
   cancel.onclick=()=>finish(null);apply.onclick=()=>{if(result&&!apply.disabled)finish({result,tolerance:Number(range.value),sample:options.sample||null});};
   dialog.addEventListener('cancel',e=>{e.preventDefault();finish(null);});dialog.addEventListener('close',()=>finish(null));
@@ -122,4 +128,5 @@ function open(blob,options={}){
 }
 root.SableCutoutPreview={open};
 })(globalThis);
+
 

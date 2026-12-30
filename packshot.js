@@ -249,15 +249,27 @@ async function normalizeImage(input){
 async function processBlob(blob,options={}){
  const url=URL.createObjectURL(blob),im=new Image();im.src=url;
  try{await im.decode();const limit=Math.max(1,Math.min(2400,Number(options.maxDimension)||1600)),scale=Math.min(1,limit/Math.max(im.naturalWidth,im.naturalHeight),Math.sqrt(5760000/(im.naturalWidth*im.naturalHeight))),w=Math.max(1,Math.round(im.naturalWidth*scale)),h=Math.max(1,Math.round(im.naturalHeight*scale)),c=document.createElement('canvas');c.width=w;c.height=h;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(im,0,0,w,h);const id=ctx.getImageData(0,0,w,h);
- let aiMask=null,aiFailure='';
- if(!options.polygon&&!options.sample&&options.method!=='classic'&&globalThis.SableAiCutout?.enabled()){
+ let aiMask=null,aiFailure='',hrResult=null;
+ if(!options.polygon&&!options.sample&&options.method!=='classic'&&globalThis.SableBirefnet?.enabled()){
+  const cut=await globalThis.SableBirefnet.cutout(blob,()=>canvasBlob(c));
+  const objectURL=URL.createObjectURL(cut),processed=new Image();
+  try{
+   processed.src=objectURL;await processed.decode();
+   ctx.clearRect(0,0,w,h);ctx.drawImage(processed,0,0,w,h);
+   const pixels=ctx.getImageData(0,0,w,h).data;let transparent=0,solid=0;
+   for(let i=3;i<pixels.length;i+=4){if(pixels[i]<40)transparent++;if(pixels[i]>190)solid++;}
+   if(transparent<5||solid<12)throw Error('BiRefNet_HR n’a pas produit de détourage exploitable. L’original est conservé.');
+   hrResult={kind:'cutout',data:pixels};
+  }finally{URL.revokeObjectURL(objectURL);}
+ }
+ if(!hrResult&&!options.polygon&&!options.sample&&options.method!=='classic'&&globalThis.SableAiCutout?.enabled()){
   let clear=0;for(let k=0;k<32;k++){
    const x=Math.round(k*(w-1)/31),y=Math.round(k*(h-1)/31);
    for(const i of [x,(h-1)*w+x,y*w,y*w+w-1])if(id.data[i*4+3]<20)clear++;
   }
   if(clear<64||options.forceAI)try{aiMask=await globalThis.SableAiCutout.mask(blob);}catch(e){if(options.requireAI)throw e;aiFailure=e.message||'IA indisponible.';}
  }
- let result=options.polygon?polygonPixels(id.data,w,h,options.polygon):aiMask?aiMaskPixels(id.data,w,h,aiMask,options.tolerance):cutoutPixels(id.data,w,h,options);
+ let result=hrResult||(options.polygon?polygonPixels(id.data,w,h,options.polygon):aiMask?aiMaskPixels(id.data,w,h,aiMask,options.tolerance):cutoutPixels(id.data,w,h,options));
  if(options.componentPoint&&result.kind!=='original')result=isolateComponent(result.data,w,h,options.componentPoint);
  if(result.kind==='original')return {blob,kind:result.kind,reason:result.reason};
  id.data.set(result.data);ctx.putImageData(id,0,0);
@@ -281,7 +293,7 @@ async function processBlob(blob,options={}){
   preview.getContext('2d').drawImage(trim,left-pad,top-pad);
   try{previewBlob=await canvasBlob(preview);}finally{preview.width=preview.height=1;}
  }
- return {blob:await canvasBlob(trim),width:trim.width,height:trim.height,previewBlob,bounds:{x:left/w,y:top/h,width:cw/w,height:ch/h},kind:result.kind,shadowAdded,reason:(result.isolated?(result.otherPixels>8?'Produit isolé':'Un seul ensemble détecté, vérifiez les contours'):aiMask?'Détourage IA':result.kind==='cutout'?'Fond détouré':'Photo transparente')+(aiFailure?' · IA indisponible, détourage classique utilisé':'')+' · PNG transparent'+(shadowAdded?' avec ombre portée':'')+'. Vérifiez le produit et ses contours.'};
+ return {blob:await canvasBlob(trim),width:trim.width,height:trim.height,previewBlob,bounds:{x:left/w,y:top/h,width:cw/w,height:ch/h},kind:result.kind,shadowAdded,reason:(result.isolated?(result.otherPixels>8?'Produit isolé':'Un seul ensemble détecté, vérifiez les contours'):hrResult?'Détourage BiRefNet_HR':aiMask?'Détourage IA':result.kind==='cutout'?'Fond détouré':'Photo transparente')+(aiFailure?' · IA indisponible, détourage classique utilisé':'')+' · PNG transparent'+(shadowAdded?' avec ombre portée':'')+'. Vérifiez le produit et ses contours.'};
  }finally{URL.revokeObjectURL(url);}
 }
 // Resolution enhancement is deliberately non-generative: interpolate and
@@ -310,6 +322,32 @@ function sharpenPixels(data,w,h){
  }
  return out;
 }
+// Request the same high-resolution cutout used in the other Studio workflows.
+// Keep the original framing for reversible comparisons.
+async function enhanceBirefnetBlob(blob){
+ const engine=globalThis.SableBirefnet;
+ if(!engine)throw Error('BiRefNet_HR est indisponible.');
+ if(!await engine.ensureEnabled())throw Error('Activation annulée. Le visuel précédent est conservé.');
+ const url=URL.createObjectURL(blob),im=new Image();im.src=url;let canvas;
+ try{
+  await im.decode();const fromWidth=im.naturalWidth,fromHeight=im.naturalHeight;
+  const scale=Math.min(1,2400/Math.max(fromWidth,fromHeight),Math.sqrt(5760000/(fromWidth*fromHeight)));
+  canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(fromWidth*scale));canvas.height=Math.max(1,Math.round(fromHeight*scale));
+  const ctx=canvas.getContext('2d');ctx.drawImage(im,0,0,canvas.width,canvas.height);
+  const output=await engine.cutout(blob,()=>canvasBlob(canvas));
+  const outURL=URL.createObjectURL(output),out=new Image();
+  try{
+   out.src=outURL;await out.decode();
+   const check=document.createElement('canvas');check.width=check.height=128;
+   const c=check.getContext('2d',{willReadFrequently:true});c.drawImage(out,0,0,128,128);
+   const pixels=c.getImageData(0,0,128,128).data;let clear=0,solid=0;
+   for(let i=3;i<pixels.length;i+=4){if(pixels[i]<64)clear++;if(pixels[i]>190)solid++;}
+   check.width=check.height=1;
+   if(!clear||!solid)throw Error('BiRefNet_HR n’a pas produit de détourage exploitable. L’original est conservé.');
+   return {blob:output,fromWidth,fromHeight,width:out.naturalWidth,height:out.naturalHeight};
+  }finally{URL.revokeObjectURL(outURL);}
+ }finally{URL.revokeObjectURL(url);if(canvas)canvas.width=canvas.height=1;}
+}
 async function enhanceBlob(blob){
  const url=URL.createObjectURL(blob),im=new Image();im.src=url;
  let canvas;
@@ -325,7 +363,8 @@ async function enhanceBlob(blob){
   return {blob:output,fromWidth,fromHeight,width,height};
  }finally{URL.revokeObjectURL(url);if(canvas){canvas.width=1;canvas.height=1;}}
 }
-globalThis.SablePackshot={cutoutPixels,closeBoundary,aiMaskPixels,isolateComponent,polygonPixels,processBlob,projectedShadow,detectImageType,normalizeImage,enhanceBlob,enhancementDimensions,sharpenPixels};
+globalThis.SablePackshot={cutoutPixels,closeBoundary,aiMaskPixels,isolateComponent,polygonPixels,processBlob,projectedShadow,detectImageType,normalizeImage,enhanceBlob,enhanceBirefnetBlob,enhancementDimensions,sharpenPixels};
 })();
+
 
 

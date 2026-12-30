@@ -89,3 +89,20 @@ Pour une diapositive dont les fichiers sont mal nommés, **Chercher visuellement
 dans tout le ZIP** compare les photos une par une à la référence. Cette recherche
 peut être longue sur un téléphone. Elle peut être interrompue. Les résultats
 restent à vérifier avant de les utiliser.
+
+
+## Détourage BiRefNet_HR
+
+Le Studio propose BiRefNet_HR via la démo publique de ZhengPeng7 sur
+Hugging Face. Dans le comparatif d’un visuel, choisissez
+« Détourer avec BiRefNet_HR », ou ouvrez le réglage BiRefNet_HR en haut
+du Studio. L’autorisation d’envoi vaut pour la page ouverte et peut être
+retirée à tout moment. Un jeton Hugging Face est facultatif. Il reste en
+mémoire dans l’onglet et est envoyé uniquement à Hugging Face. Les quotas
+de la démo publique peuvent empêcher un traitement. Dans ce cas, réactivez
+le mode avec un jeton disposant de quota ou réessayez plus tard.
+
+Le détourage produit un PNG transparent à comparer à l’original. Le modèle
+ne restaure pas les détails absents de la photo. Les options de détourage local,
+de tracé manuel et d’agrandissement restent disponibles. Les photos envoyées
+à la démo sont soumises aux conditions du service tiers.

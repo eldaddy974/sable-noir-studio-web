@@ -9,12 +9,12 @@ function button(text,cls='btn secondary'){const n=node('button',text,cls);n.type
 function open(blob,options={}){
  if(active)return Promise.reject(Error('Fermez la préparation du visuel en cours.'));
  if(!blob||!root.SablePackshot)return Promise.reject(Error('Visuel ou détourage indisponible.'));
- if(options.preferAI&&root.SableAiCutout&&!root.SableAiCutout.enabled())root.SableAiCutout.setEnabled(true);
+ if(options.preferAI&&!root.SableBirefnet?.enabled()&&root.SableAiCutout&&!root.SableAiCutout.enabled())root.SableAiCutout.setEnabled(true);
  return new Promise((resolve,reject)=>{
   const dialog=node('dialog','','visual-review'),title=node('h2','Préparer le visuel'),description=node('p','Zoomez, vérifiez les contours et choisissez la version à placer sur la diapositive.','helper');
   title.id='visual-review-title';dialog.setAttribute('aria-labelledby',title.id);
   const name=node('p',options.title||'Visuel sélectionné','helper');
-  if(options.preferAI)description.textContent='L’IA travaille dans le navigateur sans compte Adobe. Au premier usage, le modèle est téléchargé (environ 16 à 188 Mo selon le mode). Vérifiez le résultat avant de l’utiliser.';
+  if(options.preferAI&&!root.SableBirefnet?.enabled())description.textContent='L’IA locale fonctionne sans compte Adobe. Au premier usage, le modèle est téléchargé (environ 16 à 188 Mo selon le mode). Vérifiez le résultat avant de l’utiliser.';
   const controls=node('div','','visual-review-controls'),minus=button('−'),zoom=node('output','Ajusté'),plus=button('+'),fit=button('Ajuster'),native=button('Taille réelle');
   minus.setAttribute('aria-label','Réduire le zoom');plus.setAttribute('aria-label','Augmenter le zoom');
   controls.append(minus,zoom,plus,fit,native);
@@ -44,6 +44,10 @@ function open(blob,options={}){
   apply.disabled=true;keep.hidden=!!options.manual;actions.append(cancel,keep,apply);
   dialog.append(title,name,description);
   if(root.SableAiCutout)dialog.append(engineRow);
+  engineRow.hidden=!!root.SableBirefnet?.enabled();
+  if(root.SableBirefnet)root.SableBirefnet.mountControl(dialog,enabled=>{
+   engineRow.hidden=enabled;point=null;polygon=null;stopTrace();updateTabs();process();
+  });
   dialog.append(controls,tabs,viewport,settings);
   if(root.SableAdobeHandoff){
    const handoff=node('div');dialog.append(handoff);
@@ -104,13 +108,15 @@ function open(blob,options={}){
    const d=e.detail;status.textContent=d.label+(d.total?' · '+Math.round(d.loaded/d.total*100)+' %':'')+'…';
   };
   root.addEventListener?.('sable-ai-cutout-progress',progress);
+  const hrProgress=e=>{if(alive&&root.SableBirefnet?.enabled())status.textContent=e.detail.label;};
+  root.addEventListener?.('sable-birefnet-progress',hrProgress);
   engine.onclick=()=>{
    if(!root.SableAiCutout)return;
    root.SableAiCutout.setEnabled(!root.SableAiCutout.enabled());engineLabel();
    point=null;polygon=null;stopTrace();updateTabs();process();
   };
   function finish(value,error){
-   if(finished)return;finished=true;alive=false;generation++;root.removeEventListener?.('sable-ai-cutout-progress',progress);
+   if(finished)return;finished=true;alive=false;generation++;root.removeEventListener?.('sable-ai-cutout-progress',progress);root.removeEventListener?.('sable-birefnet-progress',hrProgress);
    if(dialog.open)dialog.close();dialog.remove();if(originalURL)URL.revokeObjectURL(originalURL);revokeResult();active=null;
    previous?.focus?.();if(error)reject(error);else resolve(value);
   }
@@ -148,6 +154,7 @@ function open(blob,options={}){
 }
 root.SableVisualReview={open};
 })(globalThis);
+
 
 
 
