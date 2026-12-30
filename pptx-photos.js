@@ -118,7 +118,7 @@ function mount(host,doc,plan,session){
  // for exceptional cases, out of the way of the normal workflow.
  const review=el('section',null,'guide-batch');review.hidden=true;
  const reviewTitle=el('h3','Valider les promotions'),reviewStatus=el('p',null,'helper');reviewStatus.setAttribute('role','status');
- const prepareAll=button('Préparer les associations'),stopAll=button('Interrompre'),manualAll=button('Choisir les photos une par une');
+ const prepareAll=button('Préparer les associations'),stopAll=button('Interrompre'),manualAll=button('Choisir les photos du ZIP');
  const reviewActions=el('div',null,'guide-nav'),reviewGrid=el('div',null,'guide-review-grid');
  prepareAll.className='btn primary';
  const confirmLabel=el('label',null,'guide-confirm'),confirmAll=el('input');confirmAll.type='checkbox';
@@ -139,13 +139,17 @@ function mount(host,doc,plan,session){
  function guidePanel(title){const f=el('figure'),cap=el('figcaption',title),img=el('img');img.alt=title;img.hidden=true;f.append(cap,img);compareGuide.append(f);return img;}
  const guideRef=guidePanel('Référence du PowerPoint'),guideOut=guidePanel('Aperçu des photos choisies');
  const guideHint=el('p',null,'helper');guideHint.setAttribute('role','status');
+ const useRaw=button('Utiliser les fichiers du ZIP sans détourage');useRaw.hidden=true;
+ const validateTop=button('Valider la sélection');validateTop.className='btn primary';validateTop.disabled=true;
  const guidePicked=el('div',null,'guide-picked'),guideLayout=el('select'),guideLayoutLabel=el('label','Disposition du lot ');
  guideLayout.append(new Option('Reprendre les positions du PowerPoint si possible','reference'),new Option('Chevauchement léger','overlap'),new Option('Côte à côte','side'));guideLayoutLabel.append(guideLayout);guideLayoutLabel.hidden=true;
+ const multiLabel=el('label',null,'guide-multi'),multiToggle=el('input');multiToggle.type='checkbox';
+ multiLabel.append(multiToggle,document.createTextNode(' Plusieurs photos pour une offre groupée'));
  const guideSearch=el('input');guideSearch.type='search';guideSearch.placeholder='Rechercher une photo dans le ZIP';guideSearch.setAttribute('aria-label','Rechercher une photo dans le ZIP');
  const guideFind=button('Suggérer des photos par comparaison'),grid=el('div',null,'guide-grid'),pages=el('div',null,'guide-nav'),pagePrev=button('Photos précédentes'),pageNext=button('Photos suivantes'),pageText=el('span');pages.append(pagePrev,pageText,pageNext);
- const showPreview=button('Voir l’aperçu'),validate=button('Valider et passer à la suivante'),finish=button('Aller à la création');validate.className=finish.className='btn primary';finish.hidden=true;
+ const showPreview=button('Voir l’aperçu'),validate=button('Valider la sélection et passer à la suivante'),finish=button('Voir le récapitulatif');validate.className=finish.className='btn primary';finish.hidden=true;
  const guideActions=el('div',null,'guide-nav guide-actions');guideActions.append(showPreview,validate,finish);
- guide.append(heading,progress,nav,compareGuide,guideHint,guidePicked,guideLayoutLabel,guideFind,el('h4','3 · Choisir une ou plusieurs photos'),guideSearch,grid,pages,guideActions);
+ guide.append(heading,progress,nav,compareGuide,guideHint,useRaw,validateTop,guidePicked,guideLayoutLabel,guideFind,el('h4','3 · Choisir les photos du ZIP'),el('p','Appuyez sur « Choisir cette photo » sous la bonne image. Pour une offre groupée, cochez l’option ci-dessous.','helper'),multiLabel,guideSearch,grid,pages,guideActions);
  const advanced=el('details',null,'guide-advanced');advanced.append(el('summary','Réglages avancés'));
  const body=el('div'),select=el('select'),slideLabel=el('label','Diapositive à associer ');slideLabel.append(select);
  const search=el('input');search.type='search';search.placeholder='Filtrer les noms de photos';search.setAttribute('aria-label','Filtrer les photos du ZIP');
@@ -168,9 +172,9 @@ function mount(host,doc,plan,session){
  const targetButton=createTarget(),targetWasHidden=targetButton?.hidden;
  let archive=null,current=null,alive=true,revision=0,loadRevision=0,working=false,stopRequested=false;
  let guidePage=0,guideRevision=0,guideBlob=null,guideBlobKey='',guideUrl='',refUrl='';
- const thumbs=new Map(),PAGE=12,reviewItems=new Map(),reviewErrors=new Map(),reviewUrls=new Map(),reviewRefs=new Map();
+ const thumbs=new Map(),PAGE=12,reviewItems=new Map(),reviewErrors=new Map(),reviewUrls=new Map(),reviewRefs=new Map(),rawSelections=new Set(),multiModes=new Map();
  let reviewEpoch=0;
- let editing=false,reviewUpdating=false,reviewWorking=false;
+ let editing=false,sequential=false,reviewUpdating=false,reviewWorking=false;
  function refreshZip(){
   if(targetButton)targetButton.hidden=!!archive||session.zipOnly;
   const missing=session.zipMissing(rows);
@@ -178,7 +182,7 @@ function mount(host,doc,plan,session){
    ?'Choisissez le ZIP pour préparer puis valider les visuels de toutes les diapositives.'
    :session.zipOnly?(rows.length-missing.length)+' / '+rows.length+' visuel(s) du ZIP validé(s). '+(missing.length?'Les diapositives sans photo validée ne seront pas créées.':'Toutes les diapositives sont prêtes.')
    :'Les visuels PowerPoint sont autorisés tant qu’aucun ZIP n’est chargé.';
-  legacyLabel.hidden=!!archive;legacy.checked=!session.zipOnly;guide.hidden=!archive||!editing;review.hidden=!archive;
+  legacyLabel.hidden=!!archive;legacy.checked=!session.zipOnly;guide.hidden=!archive||!editing;review.hidden=!archive||editing;
   if(archive&&!reviewUpdating)renderReview();
   missingList.replaceChildren();
   if(session.zipOnly&&archive)for(const number of missing){
@@ -192,7 +196,7 @@ function mount(host,doc,plan,session){
  legacy.onchange=()=>{if(!archive)session.setZipOnly(!legacy.checked);};
  refreshZip();if(session.zipOnly)box.open=true;
  const selected=()=>selections.get(current?.number)||[];
- const setSelected=items=>{reviewItems.delete(current.number);confirmAll.checked=false;session.clearZip(current.number,current.imagePaths||[]);selections.set(current.number,items);scenes.delete(current.number);proposals.delete(current.number);showProposals();if(archive&&!reviewUpdating)renderReview();};
+ const setSelected=items=>{rawSelections.delete(current.number);reviewItems.delete(current.number);confirmAll.checked=false;session.clearZip(current.number,current.imagePaths||[]);selections.set(current.number,items);scenes.delete(current.number);proposals.delete(current.number);showProposals();if(archive&&!reviewUpdating)renderReview();};
  function showProposals(){
   batchUse.disabled=!proposals.size;
   batchList.replaceChildren();
@@ -280,9 +284,9 @@ function mount(host,doc,plan,session){
   }
   return reviewRefs.get(row.number);
  }
- function openEditor(number){
+ function openEditor(number,sequence=false){
   if(working||reviewWorking)return;
-  const proposal=reviewItems.get(number);editing=true;guide.hidden=false;
+  const proposal=reviewItems.get(number);editing=true;sequential=sequence;guide.hidden=false;review.hidden=true;
   select.value=String(number);switchRow();
   if(proposal&&!session.zipReady(number,byNumber.get(number).imagePaths||[])){
    setSelected(proposal.entries);if(proposal.layout)layouts.set(number,proposal.layout);
@@ -388,7 +392,7 @@ function mount(host,doc,plan,session){
  });
  stopAll.onclick=()=>{stopRequested=true;reviewStatus.textContent='Arrêt demandé…';};
  manualAll.onclick=()=>{
-  const number=session.zipMissing(rows)[0]||rows[0]?.number;if(number)openEditor(number);
+  const number=session.zipMissing(rows)[0]||rows[0]?.number;if(number)openEditor(number,true);
  };
  confirmAll.onchange=()=>{confirmBottom.checked=confirmAll.checked;approveAll.disabled=approveBottom.disabled=!confirmAll.checked||working||reviewWorking;};
  confirmBottom.onchange=()=>{confirmAll.checked=confirmBottom.checked;confirmAll.onchange();};
@@ -415,8 +419,8 @@ function mount(host,doc,plan,session){
    if(progress&&!progress.hidden)progress.scrollIntoView({behavior:'smooth',block:'center'});
   }
  };
- backToReview.onclick=()=>{editing=false;guide.hidden=true;renderReview();review.scrollIntoView({behavior:'smooth',block:'start'});};
- function guideKey(){return JSON.stringify([current?.number,selected().map(e=>e.id),layouts.get(current?.number)||'reference']);}
+ backToReview.onclick=()=>{editing=false;sequential=false;guide.hidden=true;review.hidden=false;renderReview();review.scrollIntoView({behavior:'smooth',block:'start'});};
+ function guideKey(){return JSON.stringify([current?.number,selected().map(e=>e.id),layouts.get(current?.number)||'reference',rawSelections.has(current?.number)]);}
  function clearGuideImages(){
   if(guideUrl)URL.revokeObjectURL(guideUrl);if(refUrl)URL.revokeObjectURL(refUrl);
   guideUrl=refUrl='';guideOut.removeAttribute('src');guideRef.removeAttribute('src');guideOut.hidden=guideRef.hidden=true;
@@ -436,12 +440,15 @@ function mount(host,doc,plan,session){
    const card=button('');card.className='guide-tile'+(chosen.has(entry.id)?' selected':'');
    card.setAttribute('aria-pressed',String(chosen.has(entry.id)));
    const img=el('img');img.alt='';const name=el('span',entry.name);
-   card.append(img,name);if(chosen.has(entry.id))card.append(el('small','✓ Sélectionnée'));
+   const action=el('strong',chosen.has(entry.id)?'✓ Photo choisie · Retirer':'Choisir cette photo','guide-tile-action');
+   card.dataset.entryId=String(entry.id);card.setAttribute('aria-label',(chosen.has(entry.id)?'Retirer la photo ':'Choisir la photo ')+entry.name);
+   card.append(img,name,action);
    card.onclick=()=>{
     if(working)return;
-    const items=selected(),exists=items.some(e=>e.id===entry.id);
-    if(!exists&&items.length>=8){guideHint.textContent='Maximum 8 photos par diapositive.';return;}
-    setSelected(exists?items.filter(e=>e.id!==entry.id):[...items,entry]);renderGuide();
+    const items=selected(),exists=items.some(e=>e.id===entry.id),multiple=multiToggle.checked;
+    if(!exists&&multiple&&items.length>=8){guideHint.textContent='Maximum 8 photos par diapositive.';return;}
+    setSelected(exists?items.filter(e=>e.id!==entry.id):multiple?[...items,entry]:[entry]);renderGuide();
+    grid.querySelector('[data-entry-id="'+entry.id+'"]')?.focus({preventScroll:true});
    };
    grid.append(card);return {entry,img};
   });
@@ -456,14 +463,15 @@ function mount(host,doc,plan,session){
  function renderGuide(){
   if(!archive||!current||!alive)return;
   const run=++guideRevision,row=current,items=selected().slice(),key=guideKey();
-  guideBlob=null;guideBlobKey='';validate.disabled=true;clearGuideImages();
+  guideBlob=null;guideBlobKey='';validate.disabled=validateTop.disabled=true;useRaw.hidden=true;clearGuideImages();
   const missing=session.zipMissing(rows),ready=missing.length===0;
   heading.textContent='Diapo '+row.number+' · '+titleOf(row);
   progress.textContent=(rows.length-missing.length)+' / '+rows.length+' diapositives validées. '+(ready?'Vous pouvez créer les promotions.':'Choisissez les photos du ZIP, puis validez chaque diapositive.');
   jump.replaceChildren(...rows.map(r=>new Option((session.zipReady(r.number,r.imagePaths||[])?'✓ ':'')+'Diapo '+r.number+' · '+titleOf(r),String(r.number))));
   jump.value=String(row.number);prev.disabled=rows.indexOf(row)===0;next.disabled=rows.indexOf(row)===rows.length-1;
-  finish.hidden=!ready;showPreview.hidden=!items.length;validate.hidden=ready&&session.zipReady(row.number,row.imagePaths||[]);
+  finish.hidden=!ready;showPreview.hidden=!items.length;validate.hidden=validateTop.hidden=ready&&session.zipReady(row.number,row.imagePaths||[]);
   guideFind.hidden=!hasRef(row);guideLayoutLabel.hidden=items.length<2;
+  multiToggle.checked=multiModes.has(row.number)?multiModes.get(row.number):groupTitle(row)||items.length>1;
   guideLayout.value=layouts.get(row.number)||(hasRef(row)?'reference':'overlap');
   guideLayout.querySelector('option[value="reference"]').disabled=!hasRef(row);
   guidePicked.replaceChildren();
@@ -484,14 +492,19 @@ function mount(host,doc,plan,session){
     if(alive&&run===guideRevision){refUrl=URL.createObjectURL(b);guideRef.src=refUrl;guideRef.hidden=false;}
    }catch{}
   })();
-  if(!items.length){guideHint.textContent=session.zipReady(row.number,paths)?'Photo déjà validée. Choisissez une photo pour la remplacer.':'Cliquez sur une photo du ZIP. Pour un lot, choisissez plusieurs photos.';return;}
-  guideHint.textContent='Préparation de l’aperçu…';
+  if(!items.length){guideHint.textContent=session.zipReady(row.number,paths)?'Photo déjà validée. Choisissez une photo pour la remplacer.':'Aucune photo choisie pour cette diapo. Choisissez une photo dans la galerie ci-dessous.';return;}
+  guideHint.textContent=items.length+' photo(s) choisie(s). Préparation de l’aperçu…';
+  // Show the chosen original immediately while the cutout is prepared.
+  if(items.length===1)blobFor(items[0]).then(b=>{
+   if(!alive||run!==guideRevision||guideBlob)return;
+   guideUrl=URL.createObjectURL(b);guideOut.src=guideUrl;guideOut.hidden=false;
+  }).catch(()=>{});
   // Debounce while selecting several products in a lot.
   setTimeout(async()=>{
    if(!alive||run!==guideRevision)return;
    const release=session.hold?.()||(()=>{});
    try{
-    const blobs=await blobsFor(items);if(!alive||run!==guideRevision)return;
+    const blobs=rawSelections.has(row.number)?await Promise.all(items.map(blobFor)):await blobsFor(items);if(!alive||run!==guideRevision)return;
     let blob,scene=null;const layoutChoice=guideLayout.value;
     if(items.length>1&&layoutChoice==='reference'&&hasRef(row)){
      const parts=items.map((e,i)=>({id:e.id+':'+i,name:e.name,blob:blobs[i]}));
@@ -501,17 +514,31 @@ function mount(host,doc,plan,session){
     }else blob=await compose(blobs,layoutChoice==='side'?'side':'overlap');
     if(!alive||run!==guideRevision)return;
     if(scene){scenes.set(row.number,scene);layouts.set(row.number,'reference');}else scenes.delete(row.number);
-    guideBlob=blob;guideBlobKey=guideKey();guideUrl=URL.createObjectURL(blob);guideOut.src=guideUrl;guideOut.hidden=false;validate.disabled=false;
+    guideBlob=blob;guideBlobKey=guideKey();if(guideUrl)URL.revokeObjectURL(guideUrl);guideUrl=URL.createObjectURL(blob);guideOut.src=guideUrl;guideOut.hidden=false;validate.disabled=validateTop.disabled=false;
     guideHint.textContent=items.length>1?'Vérifiez le montage avant de valider.':'Vérifiez le visuel avant de valider.';
-   }catch(e){if(alive&&run===guideRevision)guideHint.textContent=e.message||'Détourage impossible. Utilisez « Détourer » sur la photo.';}
+   }catch(e){if(alive&&run===guideRevision){
+    guideHint.textContent='La photo est choisie, mais le détourage automatique a échoué. Vous pouvez la détourer manuellement ou utiliser le fichier du ZIP tel quel.';
+    useRaw.hidden=false;
+   }}
    finally{release();}
   },300);
  }
+ useRaw.onclick=()=>{
+  if(!current||!selected().length)return;
+  rawSelections.add(current.number);layouts.set(current.number,selected().length>1?'overlap':'side');renderGuide();
+ };
+ validateTop.onclick=()=>validate.click();
  function keyOfEntry(e){return key(e);}
  function go(number){if(working||!byNumber.has(number))return;select.value=String(number);switchRow();}
  prev.onclick=()=>go(rows[rows.indexOf(current)-1]?.number);
  next.onclick=()=>go(rows[rows.indexOf(current)+1]?.number);
  jump.onchange=()=>go(Number(jump.value));
+ multiToggle.onchange=()=>{
+  if(!current)return;
+  multiModes.set(current.number,multiToggle.checked);
+  if(!multiToggle.checked&&selected().length>1)setSelected(selected().slice(0,1));
+  renderGuide();
+ };
  guideSearch.oninput=()=>{guidePage=0;renderGuide();};
  pagePrev.onclick=()=>{if(guidePage>0){guidePage--;renderGallery();}};
  pageNext.onclick=()=>{guidePage++;renderGallery();};
@@ -532,14 +559,15 @@ function mount(host,doc,plan,session){
   const row=current;session.selectZip(row.number,row.imagePaths||[],{blob:guideBlob,title:selected().map(e=>e.name).join(' + '),sourcePage:''});
   const index=rows.indexOf(row),ordered=[...rows.slice(index+1),...rows.slice(0,index+1)];
   const remaining=ordered.find(r=>!session.zipReady(r.number,r.imagePaths||[]));
-  if(editing){editing=false;guide.hidden=true;renderReview();review.scrollIntoView({behavior:'smooth',block:'start'});}
+  if(editing&&sequential&&remaining){go(remaining.number);guide.scrollIntoView({behavior:'smooth',block:'start'});}
+  else if(editing){backToReview.click();}
   else if(remaining)go(remaining.number);else{renderGuide();finish.focus();}
  };
  showPreview.onclick=()=>compareGuide.scrollIntoView({behavior:'smooth',block:'center'});
  function createTarget(){
   return rows.some(r=>r.ad)?document.getElementById('ote-batch-create'):document.getElementById('label-pptx-batch-apply');
  }
- finish.onclick=()=>{const target=createTarget();if(target){target.scrollIntoView({behavior:'smooth',block:'center'});target.focus();}};
+ finish.onclick=()=>backToReview.click();
  advanced.ontoggle=()=>{if(advanced.open)preview();else if(archive)renderGuide();};
  function switchRow(){current=byNumber.get(Number(select.value));search.value='';guideSearch.value='';guidePage=0;options();renderList();preview();renderGuide();}
  function lock(on){working=on;guide.inert=on;file.disabled=select.disabled=search.disabled=choices.disabled=layout.disabled=add.disabled=clear.disabled=prepare.disabled=apply.disabled=bulk.disabled=zoom.disabled=scan.disabled=scanAll.disabled=adjust.disabled=batchScan.disabled=auto.disabled=legacy.disabled=on;keep.disabled=on||session.zipOnly;batchUse.disabled=on||!proposals.size;if(archive)renderReview();}
@@ -569,11 +597,11 @@ function mount(host,doc,plan,session){
    const f=file.files?.[0];file.value='';if(!f)return;
    const run=++loadRevision;message('Lecture du ZIP…');
    const next=await zip(f);if(!alive||run!==loadRevision)return;
-   clearThumbs();clearReview();editing=false;archive=next;session.beginZip();selections.clear();layouts.clear();prepared.clear();scenes.clear();proposals.clear();references.clear();showProposals();body.hidden=false;
+   clearThumbs();clearReview();rawSelections.clear();multiModes.clear();editing=false;archive=next;session.beginZip();selections.clear();layouts.clear();prepared.clear();scenes.clear();proposals.clear();references.clear();showProposals();body.hidden=false;
    select.replaceChildren(...rows.map(r=>new Option('Diapositive '+r.number+' · '+titleOf(r),String(r.number))));
    switchRow();refreshZip();loaded=true;message('ZIP chargé. Cliquez sur « Préparer les associations » pour obtenir le récapitulatif.');
   });
-  
+  if(loaded&&alive&&rows.length)openEditor(rows[0].number,true);
  };
  select.onchange=switchRow;search.oninput=options;layout.onchange=()=>{if(current){session.clearZip(current.number,current.imagePaths||[]);layouts.set(current.number,layout.value);buttons();preview();}};
  add.onclick=()=>{const e=chosenEntry();if(!e||!current)return;if(selected().length>=8){message('Maximum 8 photos par diapositive.');return;}setSelected([...selected(),e]);renderList();preview();};
@@ -714,5 +742,6 @@ function mount(host,doc,plan,session){
 }
 root.SablePptxPhotos={tokens,rank,confident,directory,crc32,zip,compose,mount};
 })(globalThis);
+
 
 
