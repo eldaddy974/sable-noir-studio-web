@@ -152,3 +152,16 @@
 .pptx-photos-actions { display: flex; flex-wrap: wrap; gap: .45rem; }
 .pptx-photos button { margin: .2rem .15rem; }
 .pptx-photos [hidden] { display: none !important; }
+
+.pptx-layout-dialog { width: min(1100px, 96vw); max-width: 96vw; max-height: 92dvh; overflow: auto; border: 1px solid #cbd9ce; border-radius: .8rem; padding: 1rem; }
+.pptx-layout-dialog::backdrop { background: rgb(0 0 0 / .55); }
+.pptx-layout-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: .75rem; }
+.pptx-layout-grid figure { margin: 0; min-width: 0; }
+.pptx-layout-grid canvas { width: 100%; height: auto; display: block; background: repeating-conic-gradient(#e2e7e3 0% 25%,#f6f8f6 0% 50%) 0 0 / 16px 16px; }
+.pptx-layout-dialog label { display: block; margin: .55rem 0; }
+.pptx-layout-dialog input[type="range"] { display: block; width: min(100%, 28rem); }
+.pptx-photos button[hidden] { display: none !important; }
+@media (max-width: 600px) {
+ .pptx-layout-grid { grid-template-columns: 1fr; }
+ .pptx-layout-grid canvas { max-height: 32vh; width: 100%; object-fit: contain; }
+}
