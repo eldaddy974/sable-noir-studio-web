@@ -116,7 +116,23 @@ function mount(host,doc,plan,session){
  const status=el('p',null,'helper');status.setAttribute('role','status');
  // The guided controls are the default. Keep the existing tools available
  // for exceptional cases, out of the way of the normal workflow.
+ const review=el('section',null,'guide-batch');review.hidden=true;
+ const reviewTitle=el('h3','Valider les promotions'),reviewStatus=el('p',null,'helper');reviewStatus.setAttribute('role','status');
+ const prepareAll=button('Préparer les associations'),stopAll=button('Interrompre'),manualAll=button('Choisir les photos une par une');
+ const reviewActions=el('div',null,'guide-nav'),reviewGrid=el('div',null,'guide-review-grid');
+ prepareAll.className='btn primary';
+ const confirmLabel=el('label',null,'guide-confirm'),confirmAll=el('input');confirmAll.type='checkbox';
+ confirmLabel.append(confirmAll,document.createTextNode(' J’ai vérifié que chaque visuel proposé correspond au bon produit.'));
+ const approveAll=button('Valider les visuels proposés'),createAll=button('Créer les promotions');approveAll.className=createAll.className='btn primary';
+ stopAll.hidden=true;confirmLabel.hidden=approveAll.hidden=createAll.hidden=true;
+ const bottom=el('div',null,'guide-review-footer'),confirmBottom=el('input');confirmBottom.type='checkbox';
+ const bottomLabel=el('label',null,'guide-confirm');bottomLabel.append(confirmBottom,document.createTextNode(' J’ai vérifié les visuels proposés.'));
+ const approveBottom=button('Valider les visuels proposés'),createBottom=button('Créer les promotions');approveBottom.className=createBottom.className='btn primary';
+ bottom.append(bottomLabel,approveBottom,createBottom);bottom.hidden=true;
+ reviewActions.append(prepareAll,stopAll,manualAll);
+ review.append(reviewTitle,reviewStatus,reviewActions,confirmLabel,approveAll,createAll,reviewGrid,bottom);
  const guide=el('div',null,'guide-work');guide.hidden=true;
+ const backToReview=button('← Retour au récapitulatif');guide.append(backToReview);
  const heading=el('h3'),progress=el('p',null,'helper'),nav=el('div',null,'guide-nav');
  const prev=button('← Précédente'),next=button('Suivante →'),jump=el('select');jump.setAttribute('aria-label','Choisir une diapositive');nav.append(prev,jump,next);
  const compareGuide=el('div',null,'guide-compare');
@@ -147,17 +163,23 @@ function mount(host,doc,plan,session){
  actions.append(zoom,apply,keep);
  body.append(slideLabel,search,photoLabel,add,list,layoutLabel,scan,scanAll,stopScan,adjust,clear,prepare,compare,actions);body.hidden=true;
  advanced.append(legacyLabel,missingList,body);
- box.append(el('h3','Photos du ZIP'),label,zipStatus,status,guide,advanced);host.replaceChildren(box);
+ box.append(el('h3','Photos du ZIP'),label,zipStatus,status,review,guide,advanced);host.replaceChildren(box);
  const rows=plan.filter(r=>Number.isInteger(r.number)),byNumber=new Map(rows.map(r=>[r.number,r])),selections=new Map(),layouts=new Map(),prepared=new Map(),scenes=new Map(),proposals=new Map(),references=new Map(),urls=new Set();
+ const targetButton=createTarget(),targetWasHidden=targetButton?.hidden;
  let archive=null,current=null,alive=true,revision=0,loadRevision=0,working=false,stopRequested=false;
  let guidePage=0,guideRevision=0,guideBlob=null,guideBlobKey='',guideUrl='',refUrl='';
- const thumbs=new Map(),PAGE=12;
+ const thumbs=new Map(),PAGE=12,reviewItems=new Map(),reviewErrors=new Map(),reviewUrls=new Map(),reviewRefs=new Map();
+ let reviewEpoch=0;
+ let editing=false,reviewUpdating=false,reviewWorking=false;
  function refreshZip(){
+  if(targetButton)targetButton.hidden=!!archive||session.zipOnly;
   const missing=session.zipMissing(rows);
-  zipStatus.textContent=session.zipOnly
-   ?(rows.length-missing.length)+' / '+rows.length+' visuel(s) du ZIP validé(s). '+(missing.length?'Les diapositives sans photo validée ne seront pas créées.':'Toutes les diapositives sont prêtes.')
+  zipStatus.textContent=!archive&&session.zipOnly
+   ?'Choisissez le ZIP pour préparer puis valider les visuels de toutes les diapositives.'
+   :session.zipOnly?(rows.length-missing.length)+' / '+rows.length+' visuel(s) du ZIP validé(s). '+(missing.length?'Les diapositives sans photo validée ne seront pas créées.':'Toutes les diapositives sont prêtes.')
    :'Les visuels PowerPoint sont autorisés tant qu’aucun ZIP n’est chargé.';
-  legacyLabel.hidden=!!archive;legacy.checked=!session.zipOnly;guide.hidden=!archive;
+  legacyLabel.hidden=!!archive;legacy.checked=!session.zipOnly;guide.hidden=!archive||!editing;review.hidden=!archive;
+  if(archive&&!reviewUpdating)renderReview();
   missingList.replaceChildren();
   if(session.zipOnly&&archive)for(const number of missing){
    const b=button('Diapo '+number+' · à vérifier');
@@ -170,7 +192,7 @@ function mount(host,doc,plan,session){
  legacy.onchange=()=>{if(!archive)session.setZipOnly(!legacy.checked);};
  refreshZip();if(session.zipOnly)box.open=true;
  const selected=()=>selections.get(current?.number)||[];
- const setSelected=items=>{session.clearZip(current.number,current.imagePaths||[]);selections.set(current.number,items);scenes.delete(current.number);proposals.delete(current.number);showProposals();};
+ const setSelected=items=>{reviewItems.delete(current.number);confirmAll.checked=false;session.clearZip(current.number,current.imagePaths||[]);selections.set(current.number,items);scenes.delete(current.number);proposals.delete(current.number);showProposals();if(archive&&!reviewUpdating)renderReview();};
  function showProposals(){
   batchUse.disabled=!proposals.size;
   batchList.replaceChildren();
@@ -239,6 +261,161 @@ function mount(host,doc,plan,session){
   if(thumbs.size>48){const old=thumbs.keys().next().value,item=thumbs.get(old);thumbs.delete(old);Promise.resolve(item).then(u=>{if(u)URL.revokeObjectURL(u);});}
   return promise;
  }
+ // The review keeps proposed ZIP-derived images separate from validated
+ // selections. Nothing is imported until the user explicitly creates the batch.
+ function clearReview(){
+  reviewEpoch++;reviewItems.clear();reviewErrors.clear();for(const u of reviewUrls.values())URL.revokeObjectURL(u);reviewUrls.clear();
+  for(const p of reviewRefs.values())Promise.resolve(p).then(u=>{if(u)URL.revokeObjectURL(u);});reviewRefs.clear();
+  confirmAll.checked=confirmBottom.checked=false;editing=false;stopRequested=false;
+ }
+ function reviewUrl(blob){
+  if(!reviewUrls.has(blob))reviewUrls.set(blob,URL.createObjectURL(blob));
+  return reviewUrls.get(blob);
+ }
+ function reviewReference(row){
+  if(!hasRef(row))return Promise.resolve(null);
+  if(!reviewRefs.has(row.number)){
+   const epoch=reviewEpoch,p=reference(row).then(blob=>epoch===reviewEpoch?URL.createObjectURL(blob):null).catch(()=>null);
+   reviewRefs.set(row.number,p);
+  }
+  return reviewRefs.get(row.number);
+ }
+ function openEditor(number){
+  if(working||reviewWorking)return;
+  const proposal=reviewItems.get(number);editing=true;guide.hidden=false;
+  select.value=String(number);switchRow();
+  if(proposal&&!session.zipReady(number,byNumber.get(number).imagePaths||[])){
+   setSelected(proposal.entries);if(proposal.layout)layouts.set(number,proposal.layout);
+   if(proposal.scene)scenes.set(number,proposal.scene);renderGuide();
+  }
+  guide.scrollIntoView({behavior:'smooth',block:'start'});
+ }
+ function renderReview(){
+  if(!archive||reviewUpdating)return;
+  const missing=session.zipMissing(rows),ready=missing.length===0;
+  const proposed=rows.filter(r=>!session.zipReady(r.number,r.imagePaths||[])&&reviewItems.has(r.number));
+  const pending=missing.length-proposed.length,used=new Set();
+  reviewStatus.textContent=(rows.length-missing.length)+' / '+rows.length+' visuels validés · '+proposed.length+' proposition(s) à valider'+(pending?' · '+pending+' à choisir.':'.')+
+   (ready?' Tout est prêt pour créer les promotions.':proposed.length?' Vérifiez les images ci-dessous avant de valider.':' Cliquez sur « Préparer les associations » ou choisissez les photos une par une.');
+  prepareAll.textContent=proposed.length?'Compléter les '+pending+' association(s) manquante(s)':'Préparer les '+missing.length+' associations';
+  prepareAll.hidden=ready||reviewWorking;stopAll.hidden=!reviewWorking;stopAll.disabled=!reviewWorking;
+  prepareAll.disabled=manualAll.disabled=working||reviewWorking;
+  confirmLabel.hidden=approveAll.hidden=!proposed.length;confirmAll.disabled=working||reviewWorking;
+  approveAll.textContent=proposed.length===1?'Valider le visuel proposé':'Valider les '+proposed.length+' visuels proposés';
+  approveAll.disabled=!confirmAll.checked||working||reviewWorking;
+  confirmBottom.checked=confirmAll.checked;confirmBottom.disabled=confirmAll.disabled;
+  bottom.hidden=!proposed.length&&!ready;bottomLabel.hidden=approveBottom.hidden=!proposed.length;
+  approveBottom.textContent=approveAll.textContent;approveBottom.disabled=approveAll.disabled;
+  createAll.hidden=!ready;createAll.disabled=working||reviewWorking||session.busy;
+  createAll.textContent='Créer les '+rows.length+(rows.some(r=>r.ad)?' promotions Oté':' étiquettes');
+  createBottom.hidden=!ready;createBottom.disabled=createAll.disabled;createBottom.textContent=createAll.textContent;
+  reviewGrid.replaceChildren();
+  for(const row of rows){
+   const paths=row.imagePaths||[],validated=session.zipReady(row.number,paths),item=reviewItems.get(row.number);
+   const blob=validated?session.zipOverride(row.number,paths):item?.blob;
+   const card=el('article',null,'guide-review-card'),title=el('strong','Diapo '+row.number+' · '+titleOf(row));
+   const state=el('small',validated?'✓ Validé':item?'À valider':'Photo à choisir',validated?'guide-state-ok':'guide-state-wait');
+   card.append(title,state);
+   if(blob){
+    used.add(blob);const compare=el('div',null,'guide-review-compare');
+    const before=el('figure'),after=el('figure'),refImg=el('img'),img=el('img');
+    before.append(el('figcaption','PowerPoint'),refImg);after.append(el('figcaption','ZIP'),img);
+    img.src=reviewUrl(blob);img.alt='Visuel ZIP de la diapo '+row.number;refImg.alt='Référence PowerPoint';
+    compare.append(before,after);card.append(compare);
+    reviewReference(row).then(u=>{if(u&&refImg.isConnected)refImg.src=u;else before.hidden=true;});
+   }
+   const info=validated?session.sourceInfo(row.number,paths)?.title:item?.entries.map(e=>e.name).join(' + ');
+   if(info)card.append(el('span',info));
+   if(item?.note&&!validated)card.append(el('small',item.note));
+   if(!validated&&!item&&reviewErrors.has(row.number))card.append(el('small',reviewErrors.get(row.number),'guide-state-wait'));
+   const edit=button(validated||item?'Voir / modifier':'Choisir les photos');edit.disabled=working||reviewWorking;edit.onclick=()=>openEditor(row.number);card.append(edit);reviewGrid.append(card);
+  }
+  for(const [blob,u] of reviewUrls)if(!used.has(blob)){URL.revokeObjectURL(u);reviewUrls.delete(blob);}
+ }
+ async function makeReviewItem(row,entries){
+  const blobs=await blobsFor(entries);let blob,scene=null,layout='side',note='';
+  if(entries.length===1){blob=blobs[0];}
+  else{
+   layout='overlap';
+   if(hasRef(row)){
+    try{
+     const parts=entries.map((e,i)=>({id:e.id+':'+i,name:e.name,blob:blobs[i]}));
+     const proposed=await L().analyze(await reference(row),parts);
+     if(proposed.matched===parts.length){blob=await L().render(proposed);scene={scene:proposed,blob};layout='reference';}
+    }catch{}
+   }
+   if(!blob){blob=await compose(blobs,'overlap');note='Chevauchement proposé, à vérifier.';}
+  }
+  return {entries,blob,scene,layout,note};
+ }
+ prepareAll.onclick=()=>task(async()=>{
+  if(!archive)return;
+  reviewWorking=true;stopRequested=false;confirmAll.checked=confirmBottom.checked=false;renderReview();
+  try{
+   for(let i=0;i<rows.length;i++){
+    if(!alive||stopRequested)break;
+    const row=rows[i],paths=row.imagePaths||[];
+    if(session.zipReady(row.number,paths)||reviewItems.has(row.number))continue;
+    reviewErrors.delete(row.number);
+    reviewStatus.textContent='Préparation de la diapo '+row.number+' / '+rows.length+'…';
+    try{
+     let entries=selections.get(row.number)||[],note='';
+     if(!entries.length){
+      const ranked=rank(titleOf(row),archive.entries);
+      const shortlist=ranked.length?ranked.slice(0,12).map(x=>x.entry):archive.entries.length<=40?archive.entries:[];
+      const candidates=shortlist.map(entry=>({id:entry.id,name:entry.name,entry,load:()=>blobFor(entry)}));
+      let found=[];
+      if(candidates.length&&hasRef(row)){
+       try{
+        const result=await L().discover(await reference(row),candidates,()=>{},()=>stopRequested||!alive);
+        if(!result.ambiguous)found=result.map(v=>v.entry);
+       }catch(e){if(stopRequested||!alive)throw e;}
+      }
+      if(found.length)entries=found;
+      else if(confident(ranked)&&!groupTitle(row)){entries=[ranked[0].entry];note='Correspondance par nom, à vérifier.';}
+      else {reviewErrors.set(row.number,'Correspondance incertaine. Cliquez sur « Choisir les photos ».');continue;}
+      if(entries.length===1&&groupTitle(row))note='Offre groupée, vérifiez que tous les produits sont présents.';
+     }
+     if(stopRequested||!alive)break;
+     const item=await makeReviewItem(row,entries);
+     if(note)item.note=[item.note,note].filter(Boolean).join(' ');
+     if(!alive)break;
+     reviewItems.set(row.number,item);
+    }catch(e){if(!stopRequested&&alive)reviewErrors.set(row.number,(e.message||'Préparation impossible.')+' Choisissez les photos manuellement.');}
+    renderReview();
+   }
+  }finally{reviewWorking=false;stopRequested=false;renderReview();}
+ });
+ stopAll.onclick=()=>{stopRequested=true;reviewStatus.textContent='Arrêt demandé…';};
+ manualAll.onclick=()=>{
+  const number=session.zipMissing(rows)[0]||rows[0]?.number;if(number)openEditor(number);
+ };
+ confirmAll.onchange=()=>{confirmBottom.checked=confirmAll.checked;approveAll.disabled=approveBottom.disabled=!confirmAll.checked||working||reviewWorking;};
+ confirmBottom.onchange=()=>{confirmAll.checked=confirmBottom.checked;confirmAll.onchange();};
+ approveBottom.onclick=()=>approveAll.click();createBottom.onclick=()=>createAll.click();
+ approveAll.onclick=()=>{
+  if(!confirmAll.checked||working||reviewWorking)return;
+  reviewUpdating=true;
+  try{
+   for(const [number,item] of reviewItems){
+    const row=byNumber.get(number);if(!row||session.zipReady(number,row.imagePaths||[]))continue;
+    selections.set(number,item.entries);layouts.set(number,item.layout);
+    if(item.scene)scenes.set(number,item.scene);else scenes.delete(number);
+    session.selectZip(number,row.imagePaths||[],{blob:item.blob,title:item.entries.map(e=>e.name).join(' + '),sourcePage:''});
+   }
+   reviewItems.clear();confirmAll.checked=confirmBottom.checked=false;
+  }finally{reviewUpdating=false;refreshZip();}
+  review.scrollIntoView({behavior:'smooth',block:'start'});
+ };
+ createAll.onclick=()=>{
+  if(session.zipMissing(rows).length||session.busy||working)return;
+  const target=createTarget();if(target&&!target.disabled){
+   target.click();
+   const progress=document.getElementById(rows.some(r=>r.ad)?'ote-batch-progress':'label-pptx-batch-progress');
+   if(progress&&!progress.hidden)progress.scrollIntoView({behavior:'smooth',block:'center'});
+  }
+ };
+ backToReview.onclick=()=>{editing=false;guide.hidden=true;renderReview();review.scrollIntoView({behavior:'smooth',block:'start'});};
  function guideKey(){return JSON.stringify([current?.number,selected().map(e=>e.id),layouts.get(current?.number)||'reference']);}
  function clearGuideImages(){
   if(guideUrl)URL.revokeObjectURL(guideUrl);if(refUrl)URL.revokeObjectURL(refUrl);
@@ -355,13 +532,17 @@ function mount(host,doc,plan,session){
   const row=current;session.selectZip(row.number,row.imagePaths||[],{blob:guideBlob,title:selected().map(e=>e.name).join(' + '),sourcePage:''});
   const index=rows.indexOf(row),ordered=[...rows.slice(index+1),...rows.slice(0,index+1)];
   const remaining=ordered.find(r=>!session.zipReady(r.number,r.imagePaths||[]));
-  if(remaining)go(remaining.number);else{renderGuide();finish.focus();}
+  if(editing){editing=false;guide.hidden=true;renderReview();review.scrollIntoView({behavior:'smooth',block:'start'});}
+  else if(remaining)go(remaining.number);else{renderGuide();finish.focus();}
  };
  showPreview.onclick=()=>compareGuide.scrollIntoView({behavior:'smooth',block:'center'});
- finish.onclick=()=>{const target=document.getElementById('ote-batch-create')||document.getElementById('label-pptx-batch-apply');if(target){target.scrollIntoView({behavior:'smooth',block:'center'});target.focus();}};
+ function createTarget(){
+  return rows.some(r=>r.ad)?document.getElementById('ote-batch-create'):document.getElementById('label-pptx-batch-apply');
+ }
+ finish.onclick=()=>{const target=createTarget();if(target){target.scrollIntoView({behavior:'smooth',block:'center'});target.focus();}};
  advanced.ontoggle=()=>{if(advanced.open)preview();else if(archive)renderGuide();};
  function switchRow(){current=byNumber.get(Number(select.value));search.value='';guideSearch.value='';guidePage=0;options();renderList();preview();renderGuide();}
- function lock(on){working=on;guide.inert=on;file.disabled=select.disabled=search.disabled=choices.disabled=layout.disabled=add.disabled=clear.disabled=prepare.disabled=apply.disabled=bulk.disabled=zoom.disabled=scan.disabled=scanAll.disabled=adjust.disabled=batchScan.disabled=auto.disabled=legacy.disabled=on;keep.disabled=on||session.zipOnly;batchUse.disabled=on||!proposals.size;}
+ function lock(on){working=on;guide.inert=on;file.disabled=select.disabled=search.disabled=choices.disabled=layout.disabled=add.disabled=clear.disabled=prepare.disabled=apply.disabled=bulk.disabled=zoom.disabled=scan.disabled=scanAll.disabled=adjust.disabled=batchScan.disabled=auto.disabled=legacy.disabled=on;keep.disabled=on||session.zipOnly;batchUse.disabled=on||!proposals.size;if(archive)renderReview();}
  async function task(fn){
   if(working||!alive)return;
   const release=session.hold?.()||(()=>{});lock(true);
@@ -388,9 +569,9 @@ function mount(host,doc,plan,session){
    const f=file.files?.[0];file.value='';if(!f)return;
    const run=++loadRevision;message('Lecture du ZIP…');
    const next=await zip(f);if(!alive||run!==loadRevision)return;
-   clearThumbs();archive=next;session.beginZip();selections.clear();layouts.clear();prepared.clear();scenes.clear();proposals.clear();references.clear();showProposals();body.hidden=false;
+   clearThumbs();clearReview();editing=false;archive=next;session.beginZip();selections.clear();layouts.clear();prepared.clear();scenes.clear();proposals.clear();references.clear();showProposals();body.hidden=false;
    select.replaceChildren(...rows.map(r=>new Option('Diapositive '+r.number+' · '+titleOf(r),String(r.number))));
-   switchRow();refreshZip();loaded=true;message(next.entries.length+' photo(s) disponibles. Choisissez les photos de chaque diapositive.');
+   switchRow();refreshZip();loaded=true;message('ZIP chargé. Cliquez sur « Préparer les associations » pour obtenir le récapitulatif.');
   });
   
  };
@@ -529,8 +710,9 @@ function mount(host,doc,plan,session){
   const result=await root.SableVisualReview.open(blob,{title:'Aperçu des photos sélectionnées',preview:true});
   if(result&&current){session.selectZip(current.number,current.imagePaths||[],{...result,title:selected().map(e=>e.name).join(' + '),sourcePage:''});message('Aperçu retenu pour la diapositive '+current.number+'.');}
  });
- return {destroy(){alive=false;revision++;guideRevision++;loadRevision++;unsubscribe();revoke();clearThumbs();if(guideUrl)URL.revokeObjectURL(guideUrl);if(refUrl)URL.revokeObjectURL(refUrl);box.remove();}};
+ return {destroy(){if(targetButton)targetButton.hidden=targetWasHidden;alive=false;revision++;guideRevision++;loadRevision++;unsubscribe();revoke();clearThumbs();clearReview();if(guideUrl)URL.revokeObjectURL(guideUrl);if(refUrl)URL.revokeObjectURL(refUrl);box.remove();}};
 }
 root.SablePptxPhotos={tokens,rank,confident,directory,crc32,zip,compose,mount};
 })(globalThis);
+
 
