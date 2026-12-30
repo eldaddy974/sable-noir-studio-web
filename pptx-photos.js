@@ -116,17 +116,38 @@ function mount(host,doc,plan,session){
  const choices=el('select'),photoLabel=el('label','Photo du ZIP ');photoLabel.append(choices);
  const add=button('Ajouter cette photo'),clear=button('Retirer les photos de cette sélection'),prepare=button('Préparer / détourer la photo sélectionnée');
  const list=el('div'),layout=el('select'),layoutLabel=el('label','Disposition du lot ');
- layout.append(new Option('Côte à côte','side'),new Option('Chevauchement léger','overlap'));layoutLabel.append(layout);layoutLabel.hidden=true;
+ const scan=button('Retrouver les produits du montage PowerPoint'),adjust=button('Reconstruire et ajuster les chevauchements');
+ const batchScan=button('Proposer les montages des offres groupées'),batchUse=button('Utiliser les montages proposés'),batchList=el('div',null,'helper');batchUse.disabled=true;
+ layout.append(new Option('Reproduire le montage PowerPoint','reference'),new Option('Côte à côte','side'),new Option('Chevauchement léger','overlap'));layoutLabel.append(layout);layoutLabel.hidden=true;
  const compare=el('div',null,'pptx-photos-compare');
  function panel(caption){const fig=el('figure'),cap=el('figcaption',caption),img=el('img');img.alt=caption;img.hidden=true;fig.append(cap,img);compare.append(fig);return img;}
  const original=panel('PowerPoint'),candidate=panel('Photos sélectionnées');
  const zoom=button('Voir les photos en grand'),apply=button('Utiliser ces photos pour cette diapositive'),keep=button('Garder le visuel PowerPoint'),bulk=button('Associer les correspondances fiables'),actions=el('div',null,'pptx-photos-actions');
  actions.append(zoom,apply,keep,bulk);
- body.append(slideLabel,search,photoLabel,add,list,layoutLabel,clear,prepare,compare,actions);body.hidden=true;box.append(summary,help,label,status,body);host.replaceChildren(box);
- const rows=plan.filter(r=>Number.isInteger(r.number)),byNumber=new Map(rows.map(r=>[r.number,r])),selections=new Map(),layouts=new Map(),prepared=new Map(),urls=new Set();
+ body.append(batchScan,batchUse,batchList,slideLabel,search,photoLabel,add,list,layoutLabel,scan,adjust,clear,prepare,compare,actions);body.hidden=true;box.append(summary,help,label,status,body);host.replaceChildren(box);
+ const rows=plan.filter(r=>Number.isInteger(r.number)),byNumber=new Map(rows.map(r=>[r.number,r])),selections=new Map(),layouts=new Map(),prepared=new Map(),scenes=new Map(),proposals=new Map(),references=new Map(),urls=new Set();
  let archive=null,current=null,alive=true,revision=0,loadRevision=0,working=false;
  const selected=()=>selections.get(current?.number)||[];
- const setSelected=items=>selections.set(current.number,items);
+ const setSelected=items=>{selections.set(current.number,items);scenes.delete(current.number);proposals.delete(current.number);showProposals();};
+ function showProposals(){
+  batchUse.disabled=!proposals.size;
+  batchList.replaceChildren();
+  for(const [number] of proposals){const b=button('Voir la diapositive '+number);b.onclick=()=>{if(working)return;select.value=String(number);switchRow();};batchList.append(b);}
+ }
+ const L=()=>root.SablePptxLayout;
+ const hasRef=row=>!!(row&&L()?.hasReference(doc,row.number));
+ const mode=()=>selected().length>1?(layouts.get(current?.number)||(hasRef(current)?'reference':'side')):'side';
+ async function reference(row){
+  if(!references.has(row.number)){if(references.size>=5)references.delete(references.keys().next().value);
+   references.set(row.number,L().referenceFor(doc,row.number,session).catch(e=>{references.delete(row.number);throw e;}));}
+  return references.get(row.number);
+ }
+ function buttons(){
+  const multi=selected().length>1,ref=hasRef(current),ready=scenes.has(current?.number);
+  layoutLabel.hidden=!multi;scan.hidden=!ref;adjust.hidden=!multi||mode()!=='reference';
+  apply.disabled=!selected().length||(mode()==='reference'&&!ready);
+  zoom.disabled=!selected().length||(mode()==='reference'&&!ready);
+ }
  const revoke=()=>{for(const u of urls)URL.revokeObjectURL(u);urls.clear();};
  const url=b=>{const u=URL.createObjectURL(b);urls.add(u);return u;};
  const message=t=>{if(alive)status.textContent=t;};
@@ -143,31 +164,36 @@ function mount(host,doc,plan,session){
  }
  function chosenEntry(){return choices.value===''?null:archive?.entries[Number(choices.value)]||null;}
  function renderList(){
-  list.replaceChildren();layoutLabel.hidden=selected().length<2;layout.value=layouts.get(current?.number)||'side';
+  list.replaceChildren();const refOption=layout.querySelector('option[value="reference"]');if(refOption)refOption.disabled=!hasRef(current);
+  layout.value=mode();buttons();
   selected().forEach((e,i)=>{const line=el('p',(i+1)+'. '+e.name+' '),b=button('Retirer');b.onclick=()=>{setSelected(selected().filter((_,j)=>j!==i));renderList();preview();};line.append(b);list.append(line);});
  }
  async function selectedBlob(){
   const items=selected().slice();if(!items.length)return null;
-  return compose(await blobsFor(items),layouts.get(current?.number));
+  if(mode()==='reference')return scenes.get(current.number)?.blob||null;
+  return compose(await blobsFor(items),mode());
  }
  async function preview(){
   const run=++revision,row=current;revoke();original.hidden=candidate.hidden=true;original.removeAttribute('src');candidate.removeAttribute('src');
-  apply.disabled=zoom.disabled=!selected().length;keep.disabled=!row;
+  buttons();keep.disabled=!row;
   if(!row)return;
   const paths=row.imagePaths||[];
-  if(paths.length)try{const blob=await session.original(row.number,paths);if(alive&&run===revision){original.src=url(blob);original.hidden=false;}}catch{}
+  if(paths.length)try{const blob=hasRef(row)?await reference(row):await session.original(row.number,paths);if(alive&&run===revision){original.src=url(blob);original.hidden=false;}}catch{}
   try{const blob=await selectedBlob();if(blob&&alive&&run===revision){candidate.src=url(blob);candidate.hidden=false;}}catch(e){if(run===revision)message(e.message);}
  }
  function switchRow(){current=byNumber.get(Number(select.value));search.value='';options();renderList();preview();}
- function lock(on){working=on;file.disabled=select.disabled=search.disabled=choices.disabled=layout.disabled=add.disabled=clear.disabled=prepare.disabled=apply.disabled=keep.disabled=bulk.disabled=zoom.disabled=on;}
+ function lock(on){working=on;file.disabled=select.disabled=search.disabled=choices.disabled=layout.disabled=add.disabled=clear.disabled=prepare.disabled=apply.disabled=keep.disabled=bulk.disabled=zoom.disabled=scan.disabled=adjust.disabled=batchScan.disabled=on;batchUse.disabled=on||!proposals.size;}
  async function task(fn){
   if(working||!alive)return;
   const release=session.hold?.()||(()=>{});lock(true);
   try{await fn();}catch(e){message(e.message||'Traitement impossible.');}
-  finally{release();if(alive){lock(false);apply.disabled=zoom.disabled=!selected().length;}}
+  finally{release();if(alive){lock(false);buttons();}}
  }
  async function commit(row,items){
-  const blobs=await blobsFor(items),blob=await compose(blobs,layouts.get(row.number));
+  let blob;
+  if(items.length>1&&(layouts.get(row.number)||(hasRef(row)?'reference':'side'))==='reference'){
+   blob=scenes.get(row.number)?.blob;if(!blob)throw Error('Reconstruisez et validez d’abord le montage PowerPoint.');
+  }else{const blobs=await blobsFor(items);blob=await compose(blobs,layouts.get(row.number));}
   if(!alive)return;
   session.selectSource(row.number,row.imagePaths||[],{blob,title:items.map(e=>e.name).join(' + '),sourcePage:''});
  }
@@ -175,18 +201,18 @@ function mount(host,doc,plan,session){
   const f=file.files?.[0];file.value='';if(!f)return;
   const run=++loadRevision;message('Lecture du ZIP…');
   const next=await zip(f);if(!alive||run!==loadRevision)return;
-  archive=next;selections.clear();layouts.clear();prepared.clear();body.hidden=false;
+  archive=next;selections.clear();layouts.clear();prepared.clear();scenes.clear();proposals.clear();references.clear();showProposals();body.hidden=false;
   select.replaceChildren(...rows.map(r=>new Option('Diapositive '+r.number+' · '+titleOf(r),String(r.number))));
   switchRow();message(next.entries.length+' photo(s) disponibles. Vérifiez les associations proposées.');
  });
- select.onchange=switchRow;search.oninput=options;layout.onchange=()=>{if(current){layouts.set(current.number,layout.value);preview();}};
+ select.onchange=switchRow;search.oninput=options;layout.onchange=()=>{if(current){layouts.set(current.number,layout.value);buttons();preview();}};
  add.onclick=()=>{const e=chosenEntry();if(!e||!current)return;if(selected().length>=8){message('Maximum 8 photos par diapositive.');return;}setSelected([...selected(),e]);renderList();preview();};
  clear.onclick=()=>{if(current){setSelected([]);renderList();preview();}};
  prepare.onclick=()=>task(async()=>{
   const e=chosenEntry();if(!e)return;const b=await blobFor(e),result=await root.SableVisualReview.open(b,{title:e.name});
-  if(result){prepared.set(key(e),result);message('Photo préparée. Ajoutez-la ou actualisez la sélection avant validation.');preview();}
+  if(result){prepared.set(key(e),result);scenes.clear();buttons();message('Photo préparée. Ajoutez-la ou actualisez la sélection avant validation.');preview();}
  });
- apply.onclick=()=>task(async()=>{if(!current||!selected().length)return;await commit(current,selected());message('Photos retenues pour la diapositive '+current.number+'.');});
+ apply.onclick=()=>task(async()=>{if(!current||!selected().length)return;await commit(current,selected());proposals.delete(current.number);showProposals();message('Photos retenues pour la diapositive '+current.number+'.');});
  keep.onclick=()=>{if(!current||working)return;session.choose(current.number,current.imagePaths||[],'original');message('Visuel PowerPoint conservé pour la diapositive '+current.number+'.');};
  bulk.onclick=()=>task(async()=>{
   let count=0,skipped=0;
@@ -194,12 +220,75 @@ function mount(host,doc,plan,session){
    if(!alive)break;
    if(session.record(row.number,row.imagePaths||[]).chosen!=='original'||(selections.get(row.number)||[]).length){skipped++;continue;}
    const ranked=rank(titleOf(row),archive.entries);
+   if(/\b(?:lot\s+de\s+[2-9]|duo|trio|assortiment|[2-9]\s*[x×]\s*\d|ou|et)\b/i.test(titleOf(row))){skipped++;continue;}
    if(!confident(ranked)){skipped++;continue;}
    try{await commit(row,[ranked[0].entry]);selections.set(row.number,[ranked[0].entry]);count++;}
    catch(e){skipped++;message(e.message);}
    message('Association : '+count+' retenue(s), '+skipped+' à vérifier…');
   }
   renderList();preview();message(count+' association(s) appliquée(s), '+skipped+' laissée(s) à vérifier ou déjà choisie(s). Contrôlez les produits avant création.');
+ });
+ // The monthly PowerPoint often contains one flattened picture for a whole lot.
+ // Search likely files, then use the picture itself to estimate placement and stacking.
+ const groupTitle=row=>/\b(?:lot\s+de\s+[2-9]|duo|trio|assortiment|[2-9]\s*[x×]\s*\d|ou|et)\b/i.test(titleOf(row));
+ const expectedCount=row=>Number(titleOf(row).match(/\blot\s+de\s+([2-8])\b/i)?.[1]||0);
+ async function findGroup(row,extras=[]){
+  const ranked=rank(titleOf(row),archive.entries).slice(0,16).map(x=>x.entry);
+  const candidates=[...new Map([...extras,...ranked].map(e=>[e.id,e])).values()].slice(0,16);
+  if(candidates.length<2)return [];
+  const items=candidates.map(entry=>({id:entry.id,name:entry.name,entry,load:()=>blobFor(entry)}));
+  return L().discover(await reference(row),items,(n,total)=>message('Comparaison des photos '+n+' / '+total+' · diapo '+row.number+'…'));
+ }
+ batchScan.onclick=()=>task(async()=>{
+  let count=0,skipped=0;
+  for(const row of rows){
+   if(!alive||count>=8)break;
+   if(!groupTitle(row)||!hasRef(row)||session.record(row.number,row.imagePaths||[]).chosen!=='original'||(selections.get(row.number)||[]).length)continue;
+   try{
+    const found=await findGroup(row);
+    if(found.length<Math.max(2,expectedCount(row))){skipped++;continue;}
+    const entries=found.map(v=>v.entry),items=[];
+    for(const entry of entries)items.push({id:entry.id+':'+items.length,name:entry.name,blob:await L().cutout(await blobFor(entry))});
+    const scene=await L().analyze(await reference(row),items);
+    if(scene.matched!==items.length){skipped++;continue;}
+    const blob=await L().render(scene);
+    selections.set(row.number,entries);layouts.set(row.number,'reference');scenes.set(row.number,{scene,blob});proposals.set(row.number,true);count++;showProposals();
+   }catch(e){skipped++;message(e.message);}
+  }
+  showProposals();renderList();preview();
+  message(count+' montage(s) proposé(s) · '+skipped+' offre(s) à vérifier manuellement. Examinez les propositions avant de les utiliser. Jusqu’à 8 nouveaux montages par passage.');
+ });
+ batchUse.onclick=()=>task(async()=>{
+  let count=0;
+  for(const number of [...proposals.keys()]){
+   const row=byNumber.get(number),entries=selections.get(number);
+   if(!row||!entries||!scenes.has(number))continue;
+   await commit(row,entries);proposals.delete(number);count++;
+  }
+  showProposals();message(count+' montage(s) retenu(s). Vérifiez les diapositives avant création.');
+ });
+ scan.onclick=()=>task(async()=>{
+  if(!current||!hasRef(current))return;
+  const row=current;
+  const found=await findGroup(row,selected());
+  if(!alive)return;
+  if(found.length<2){message('Le montage n’a pas été reconnu avec assez de certitude. Ajoutez les photos une par une puis ajustez le montage.');return;}
+  setSelected(found.map(v=>v.entry));layouts.set(row.number,'reference');renderList();preview();
+  message(found.length+' photo(s) probable(s). '+(expectedCount(row)>found.length?'Le lot mentionne davantage de produits. Ajoutez les photos manquantes si nécessaire. ':'')+'Vérifiez la sélection puis reconstruisez le montage.');
+ });
+ adjust.onclick=()=>task(async()=>{
+  if(!current||selected().length<2||!hasRef(current))return;
+  const row=current,ref=await reference(row),old=scenes.get(row.number);
+  let scene;
+  if(old){scene={...old.scene,layers:old.scene.layers.map(l=>({...l,matrix:l.matrix.slice()}))};}
+  else{
+   const items=[];let i=0;
+   for(const e of selected()){message('Préparation des photos '+(++i)+' / '+selected().length+'…');items.push({id:e.id+':'+i,name:e.name,blob:await L().cutout(await blobFor(e))});}
+   scene=await L().analyze(ref,items,(n,total)=>message('Recherche des positions '+n+' / '+total+'…'));
+  }
+  if(!alive)return;
+  const result=await L().open(ref,scene);if(!result||!alive)return;
+  scenes.set(row.number,result);message('Montage ajusté pour la diapositive '+row.number+'. Validez les photos pour l’utiliser.');preview();
  });
  zoom.onclick=()=>task(async()=>{
   const blob=await selectedBlob();if(!blob)return;
