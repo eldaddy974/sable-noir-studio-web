@@ -155,33 +155,25 @@ function mask(blob,options={}){
   queueMicrotask(pump);
  });
 }
-// A scoped progress display. The estimate advances by phase when the model
-// cannot report a real percentage during inference.
+// Display elapsed time while processing. Inference has no reliable percentage.
 function progressControl(){
- const box=document.createElement('div'),bar=document.createElement('progress'),label=document.createElement('span');
- box.className='cutout-progress';box.hidden=true;box.setAttribute('role','group');box.setAttribute('aria-label','Progression du détourage');
- bar.max=100;bar.value=0;bar.setAttribute('aria-label','Avancement du détourage');
- box.append(bar,label);let timer=0,started=0,detail=null;
+ const box=document.createElement('div'),indicator=document.createElement('span'),label=document.createElement('span');
+ box.className='cutout-progress';box.hidden=true;box.setAttribute('role','group');box.setAttribute('aria-label','Durée du détourage');
+ indicator.className='cutout-progress-indicator';indicator.setAttribute('aria-hidden','true');
+ box.append(indicator,label);let timer=0,started=0,detail=null;
  function render(){
   if(!detail)return;
-  const elapsed=Math.floor((Date.now()-started)/1000);
-  const phases={queued:0,prepare:4,initialize:62,analysis:75,finalize:92,complete:100,error:0};
-  let percent,description=detail.label||'Détourage en cours';
-  if(detail.stage==='download'&&detail.total>0){
-   const downloaded=Math.min(100,Math.max(0,Math.floor(detail.loaded/detail.total*100)));
-   percent=5+Math.round(downloaded*.55);description+=' · '+downloaded+' % des fichiers';
-  }else percent=detail.stage==='error'?Number(bar.value):(phases[detail.stage]??4);
-  bar.value=percent;
+  const elapsed=Math.max(0,Math.floor((Date.now()-started)/1000));
   const terminal=detail.stage==='complete'||detail.stage==='error';
   box.classList.toggle('is-working',!terminal);
-  label.textContent=description+' · '+percent+' %'+(terminal?'':' estimés · '+elapsed+' s');
+  label.textContent=(detail.label||'Détourage en cours')+' · '+elapsed+' s';
  }
  function update(value){
   if(!detail||box.hidden){started=Date.now();clearInterval(timer);timer=setInterval(render,1000);}
   detail=value;box.hidden=false;render();
   if(value.stage==='complete'||value.stage==='error'){clearInterval(timer);timer=0;}
  }
- function reset(){clearInterval(timer);timer=0;detail=null;box.hidden=true;bar.value=0;}
+ function reset(){clearInterval(timer);timer=0;detail=null;box.hidden=true;box.classList.remove('is-working');}
  return {element:box,update,reset,destroy:reset};
 }
 root.SableCutoutProgress={create:progressControl};

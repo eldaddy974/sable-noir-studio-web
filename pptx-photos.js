@@ -148,10 +148,10 @@ function mount(host,doc,plan,session){
  const multiLabel=el('label',null,'guide-multi'),multiToggle=el('input');multiToggle.type='checkbox';
  multiLabel.append(multiToggle,document.createTextNode(' Plusieurs photos pour une offre groupée'));
  const guideSearch=el('input');guideSearch.type='search';guideSearch.placeholder='Rechercher une photo dans le ZIP';guideSearch.setAttribute('aria-label','Rechercher une photo dans le ZIP');
- const guideFind=button('Suggérer des photos par comparaison'),grid=el('div',null,'guide-grid'),pages=el('div',null,'guide-nav'),pagePrev=button('Photos précédentes'),pageNext=button('Photos suivantes'),pageText=el('span');pages.append(pagePrev,pageText,pageNext);
+ const guideFind=button('Suggérer des photos par comparaison'),grid=el('div',null,'guide-grid'),pageText=el('p',null,'helper');
  const showPreview=button('Voir l’aperçu'),validate=button('Valider la sélection et passer à la suivante'),finish=button('Voir le récapitulatif');validate.className=finish.className='btn primary';finish.hidden=true;
  const guideActions=el('div',null,'guide-nav guide-actions');guideActions.append(showPreview,validate,finish);
- guide.append(heading,progress,nav,compareGuide,guideHint,useRaw,adjustGuide,alignGuide,validateTop,guidePicked,guideLayoutLabel,guideFind,el('h4','3 · Choisir les photos du ZIP'),el('p','Appuyez sur « Choisir cette photo » sous la bonne image. Pour une offre groupée, cochez l’option ci-dessous.','helper'),multiLabel,guideSearch,grid,pages,guideActions);
+ guide.append(heading,progress,nav,compareGuide,guideHint,useRaw,adjustGuide,alignGuide,validateTop,guidePicked,guideLayoutLabel,guideFind,el('h4','3 · Choisir les photos du ZIP'),el('p','Appuyez sur « Choisir cette photo » sous la bonne image. Pour une offre groupée, cochez l’option ci-dessous.','helper'),multiLabel,guideSearch,pageText,grid,guideActions);
  const advanced=el('details',null,'guide-advanced');advanced.append(el('summary','Réglages avancés'));
  const body=el('div'),select=el('select'),slideLabel=el('label','Diapositive à associer ');slideLabel.append(select);
  const search=el('input');search.type='search';search.placeholder='Filtrer les noms de photos';search.setAttribute('aria-label','Filtrer les photos du ZIP');
@@ -173,8 +173,8 @@ function mount(host,doc,plan,session){
  const rows=plan.filter(r=>Number.isInteger(r.number)),byNumber=new Map(rows.map(r=>[r.number,r])),selections=new Map(),layouts=new Map(),prepared=new Map(),scenes=new Map(),proposals=new Map(),references=new Map(),urls=new Set();
  const targetButton=createTarget(),targetWasHidden=targetButton?.hidden;
  let archive=null,current=null,alive=true,revision=0,loadRevision=0,working=false,stopRequested=false;
- let guidePage=0,guideRevision=0,guideBlob=null,guideBlobKey='',guideUrl='',refUrl='';
- const thumbs=new Map(),PAGE=12,reviewItems=new Map(),reviewErrors=new Map(),reviewUrls=new Map(),reviewRefs=new Map(),rawSelections=new Set(),multiModes=new Map(),autoCuts=new Map(),originals=new Map(),autoAligned=new Set();
+ let guideRevision=0,guideBlob=null,guideBlobKey='',guideUrl='',refUrl='';
+ const thumbs=new Map(),reviewItems=new Map(),reviewErrors=new Map(),reviewUrls=new Map(),reviewRefs=new Map(),rawSelections=new Set(),multiModes=new Map(),autoCuts=new Map(),originals=new Map(),autoAligned=new Set();
  let reviewEpoch=0;
  let editing=false,sequential=false,reviewUpdating=false,reviewWorking=false;
  function refreshZip(){
@@ -273,20 +273,37 @@ function mount(host,doc,plan,session){
   if(paths.length)try{const blob=hasRef(row)?await reference(row):await session.original(row.number,paths);if(alive&&run===revision){original.src=url(blob);original.hidden=false;}}catch{}
   try{const blob=await selectedBlob();if(blob&&alive&&run===revision){candidate.src=url(blob);candidate.hidden=false;}}catch(e){if(run===revision)message(e.message);}
  }
- let thumbGeneration=0;
+ // One scrolling gallery. Decode only nearby thumbnails, keeping memory bounded.
+ let thumbObserver=null,thumbQueue=[],thumbRunning=0,galleryArchive=null,galleryKey='';
  function clearThumbs(){
-  thumbGeneration++;
-  for(const item of thumbs.values())Promise.resolve(item).then(u=>{if(u)URL.revokeObjectURL(u);}).catch(()=>{});
+  thumbObserver?.disconnect();thumbObserver=null;thumbQueue=[];galleryArchive=null;galleryKey='';
+  for(const rec of thumbs.values())if(rec.url)URL.revokeObjectURL(rec.url);
   thumbs.clear();
  }
- function thumbnail(entry){
-  if(thumbs.has(entry.id))return thumbs.get(entry.id);
-  const gen=thumbGeneration,z=archive;
-  const promise=z.photo(entry).then(blob=>gen===thumbGeneration&&z===archive?URL.createObjectURL(blob):null)
-   .catch(()=>null);
-  thumbs.set(entry.id,promise);
-  if(thumbs.size>48){const old=thumbs.keys().next().value,item=thumbs.get(old);thumbs.delete(old);Promise.resolve(item).then(u=>{if(u)URL.revokeObjectURL(u);});}
-  return promise;
+ function pumpThumbs(){
+  while(thumbRunning<3&&thumbQueue.length){
+   const rec=thumbQueue.shift();rec.queued=false;
+   if(!rec.visible||rec.loading||rec.url||thumbs.get(rec.entry.id)!==rec)continue;
+   rec.loading=true;thumbRunning++;const source=archive;
+   (async()=>{
+    let image,canvas;
+    try{
+     const blob=await source.photo(rec.entry);if(!rec.visible||thumbs.get(rec.entry.id)!==rec)return;
+     image=await decode(blob);const scale=Math.min(1,240/Math.max(image.width,image.height));
+     canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));
+     canvas.getContext('2d').drawImage(image.image||image,0,0,canvas.width,canvas.height);
+     const small=await canvasBlob(canvas);
+     if(!rec.visible||thumbs.get(rec.entry.id)!==rec)return;
+     rec.url=URL.createObjectURL(small);rec.img.src=rec.url;
+    }catch{if(thumbs.get(rec.entry.id)===rec)rec.card.classList.add('thumbnail-unavailable');}
+    finally{image?.close?.();if(canvas)canvas.width=canvas.height=1;rec.loading=false;thumbRunning--;pumpThumbs();}
+   })();
+  }
+ }
+ function showThumb(rec,visible){
+  rec.visible=visible;
+  if(!visible){if(rec.url){URL.revokeObjectURL(rec.url);rec.url='';rec.img.removeAttribute('src');}return;}
+  if(!rec.url&&!rec.loading&&!rec.queued){rec.queued=true;thumbQueue.push(rec);pumpThumbs();}
  }
  // The review keeps proposed ZIP-derived images separate from validated
  // selections. Nothing is imported until the user explicitly creates the batch.
@@ -459,35 +476,35 @@ function mount(host,doc,plan,session){
   const ranked=rank(titleOf(current),archive.entries).map(x=>x.entry),seen=new Set(ranked.map(e=>e.id));
   const query=guideSearch.value.trim().toLocaleLowerCase('fr-FR');
   const entries=[...ranked,...archive.entries.filter(e=>!seen.has(e.id))].filter(e=>!query||e.path.toLocaleLowerCase('fr-FR').includes(query));
-  const total=Math.max(1,Math.ceil(entries.length/PAGE));guidePage=Math.min(guidePage,total-1);
-  grid.replaceChildren();pageText.textContent=entries.length?'Page '+(guidePage+1)+' / '+total:'Aucune photo trouvée';
-  pagePrev.disabled=guidePage===0;pageNext.disabled=guidePage>=total-1;
-  const subset=entries.slice(guidePage*PAGE,(guidePage+1)*PAGE),chosen=new Set(selected().map(e=>e.id));
-  // Limit simultaneous ZIP decoding on phones.
-  let cursor=0;const generation=guideRevision;
-  const cards=subset.map(entry=>{
-   const card=button('');card.className='guide-tile'+(chosen.has(entry.id)?' selected':'');
-   card.setAttribute('aria-pressed',String(chosen.has(entry.id)));
-   const img=el('img');img.alt='';const name=el('span',entry.name);
-   const action=el('strong',chosen.has(entry.id)?'✓ Photo choisie · Retirer':'Choisir cette photo','guide-tile-action');
-   card.dataset.entryId=String(entry.id);card.setAttribute('aria-label',(chosen.has(entry.id)?'Retirer la photo ':'Choisir la photo ')+entry.name);
-   card.append(img,name,action);
-   card.onclick=()=>{
-    if(working)return;
-    const items=selected(),exists=items.some(e=>e.id===entry.id),multiple=multiToggle.checked;
-    if(!exists&&multiple&&items.length>=8){guideHint.textContent='Maximum 8 photos par diapositive.';return;}
-    setSelected(exists?items.filter(e=>e.id!==entry.id):multiple?[...items,entry]:[entry]);renderGuide();
-    grid.querySelector('[data-entry-id="'+entry.id+'"]')?.focus({preventScroll:true});
-   };
-   grid.append(card);return {entry,img};
-  });
-  async function worker(){
-   while(cursor<cards.length&&alive&&generation===guideRevision){
-    const {entry,img}=cards[cursor++],u=await thumbnail(entry);
-    if(u&&alive&&generation===guideRevision)img.src=u;
+  const key=entries.map(e=>e.id).join(','),chosen=new Set(selected().map(e=>e.id));
+  pageText.textContent=entries.length?entries.length+' photo(s) · faites défiler pour voir la suite.':'Aucune photo trouvée';
+  if(galleryArchive!==archive||galleryKey!==key){
+   clearThumbs();galleryArchive=archive;galleryKey=key;grid.replaceChildren();
+   if(typeof IntersectionObserver==='function'){
+    thumbObserver=new IntersectionObserver(changes=>{
+     for(const change of changes){const rec=thumbs.get(Number(change.target.dataset.entryId));if(rec&&rec.card===change.target)showThumb(rec,change.isIntersecting);}
+    },{rootMargin:'500px 0px'});
+   }
+   for(const entry of entries){
+    const card=button('');card.className='guide-tile';
+    const img=el('img');img.alt='';const name=el('span',entry.name),action=el('strong','Choisir cette photo','guide-tile-action');
+    card.dataset.entryId=String(entry.id);card.append(img,name,action);
+    const rec={entry,card,img,action,url:'',visible:false,loading:false,queued:false};thumbs.set(entry.id,rec);
+    card.onclick=()=>{
+     if(working)return;
+     const items=selected(),exists=items.some(e=>e.id===entry.id),multiple=multiToggle.checked;
+     if(!exists&&multiple&&items.length>=8){guideHint.textContent='Maximum 8 photos par diapositive.';return;}
+     setSelected(exists?items.filter(e=>e.id!==entry.id):multiple?[...items,entry]:[entry]);renderGuide();
+    };
+    grid.append(card);if(thumbObserver)thumbObserver.observe(card);else showThumb(rec,true);
    }
   }
-  for(let i=0;i<Math.min(3,cards.length);i++)worker();
+  for(const [id,rec] of thumbs){
+   const isChosen=chosen.has(id);rec.card.classList.toggle('selected',isChosen);
+   rec.card.setAttribute('aria-pressed',String(isChosen));
+   rec.card.setAttribute('aria-label',(isChosen?'Retirer la photo ':'Choisir la photo ')+rec.entry.name);
+   rec.action.textContent=isChosen?'✓ Photo choisie · Retirer':'Choisir cette photo';
+  }
  }
  function renderGuide(){
   if(!archive||!current||!alive)return;
@@ -664,9 +681,7 @@ function mount(host,doc,plan,session){
   if(!multiToggle.checked&&selected().length>1)setSelected(selected().slice(0,1));
   renderGuide();
  };
- guideSearch.oninput=()=>{guidePage=0;renderGuide();};
- pagePrev.onclick=()=>{if(guidePage>0){guidePage--;renderGallery();}};
- pageNext.onclick=()=>{guidePage++;renderGallery();};
+ guideSearch.oninput=()=>renderGallery();
  guideLayout.onchange=()=>{if(current){session.clearZip(current.number,current.imagePaths||[]);layouts.set(current.number,guideLayout.value);autoAligned.delete(current.number);scenes.delete(current.number);renderGuide();}};
  guideFind.onclick=()=>task(async()=>{
   if(!current||!archive||!hasRef(current))return;
@@ -694,7 +709,7 @@ function mount(host,doc,plan,session){
  }
  finish.onclick=()=>backToReview.click();
  advanced.ontoggle=()=>{if(advanced.open)preview();else if(archive)renderGuide();};
- function switchRow(){current=byNumber.get(Number(select.value));search.value='';guideSearch.value='';guidePage=0;options();renderList();preview();renderGuide();}
+ function switchRow(){current=byNumber.get(Number(select.value));search.value='';guideSearch.value='';options();renderList();preview();renderGuide();}
  function lock(on){working=on;guide.inert=on;file.disabled=select.disabled=search.disabled=choices.disabled=layout.disabled=add.disabled=clear.disabled=prepare.disabled=apply.disabled=bulk.disabled=zoom.disabled=scan.disabled=scanAll.disabled=adjust.disabled=batchScan.disabled=auto.disabled=legacy.disabled=on;keep.disabled=on||session.zipOnly;batchUse.disabled=on||!proposals.size;if(archive)renderReview();}
  async function task(fn){
   if(working||!alive)return;

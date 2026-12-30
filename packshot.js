@@ -269,7 +269,7 @@ async function processBlobInternal(blob,options={}){
  try{await im.decode();if(options.signal?.aborted)throw Error('Détourage interrompu.');const limit=Math.max(1,Math.min(2400,Number(options.maxDimension)||2400)),scale=Math.min(1,limit/Math.max(im.naturalWidth,im.naturalHeight),Math.sqrt(5760000/(im.naturalWidth*im.naturalHeight))),w=Math.max(1,Math.round(im.naturalWidth*scale)),h=Math.max(1,Math.round(im.naturalHeight*scale)),c=document.createElement('canvas');c.width=w;c.height=h;workCanvas=c;const ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(im,0,0,w,h);const id=ctx.getImageData(0,0,w,h);
  let aiMask=earlyMask,aiFailure='',hrResult=null;
  let existingTransparency=false;
- for(let i=3;i<id.data.length;i+=4)if(id.data[i]<20){
+ if(!options.preserveAlpha)for(let i=3;i<id.data.length;i+=4)if(id.data[i]<20){
   let clear=0;for(let j=3;j<id.data.length;j+=4)if(id.data[j]<20)clear++;
   existingTransparency=clear>w*h*.015&&cutoutPixels(id.data,w,h).kind==='transparent';break;
  }
@@ -304,7 +304,7 @@ async function processBlobInternal(blob,options={}){
  options.onProgress?.({stage:'finalize',label:'Création du PNG'});
  await new Promise(resolve=>setTimeout(resolve,0));
  if(options.signal?.aborted)throw Error('Détourage interrompu.');
- let result=hrResult||(options.polygon?polygonPixels(id.data,w,h,options.polygon):aiMask?aiMaskPixels(id.data,w,h,aiMask,options.tolerance):cutoutPixels(id.data,w,h,options));
+ let result=options.preserveAlpha?{kind:'transparent',data:id.data}:hrResult||(options.polygon?polygonPixels(id.data,w,h,options.polygon):aiMask?aiMaskPixels(id.data,w,h,aiMask,options.tolerance):cutoutPixels(id.data,w,h,options));
  if(options.componentPoint&&result.kind!=='original')result=isolateComponent(result.data,w,h,options.componentPoint);
  if(result.kind==='original')return {blob,kind:result.kind,reason:result.reason};
  id.data.set(result.data);ctx.putImageData(id,0,0);
@@ -339,6 +339,12 @@ async function processBlob(blob,options={}){
   report(result.kind==='original'?{stage:'error',label:result.reason||'Détourage indisponible'}:{stage:'complete',label:'Détourage terminé'});
   return result;
  }catch(error){report({stage:'error',label:error.message||'Détourage interrompu'});throw error;}
+}
+// Apply the Studio shadow to a validated transparent PNG without re-cutting it.
+async function addProjectedShadow(blob){
+ const result=await processBlob(blob,{method:'classic',preserveAlpha:true,shadow:true});
+ if(result.kind==='original'||!result.shadowAdded)throw Error('Impossible d’ajouter l’ombre au PNG.');
+ return {...result,kind:'cutout'};
 }
 // Resolution enhancement is deliberately non-generative: interpolate and
 // gently sharpen luminance, without creating invented product details.
@@ -404,7 +410,7 @@ async function enhanceBlob(blob){
   return {blob:output,fromWidth,fromHeight,width,height};
  }finally{URL.revokeObjectURL(url);if(canvas){canvas.width=1;canvas.height=1;}}
 }
-globalThis.SablePackshot={cutoutPixels,closeBoundary,aiMaskPixels,isolateComponent,polygonPixels,processBlob,projectedShadow,detectImageType,normalizeImage,enhanceBlob,enhanceBirefnetBlob,enhancementDimensions,sharpenPixels};
+globalThis.SablePackshot={cutoutPixels,closeBoundary,aiMaskPixels,isolateComponent,polygonPixels,processBlob,projectedShadow,detectImageType,normalizeImage,addProjectedShadow,enhanceBlob,enhanceBirefnetBlob,enhancementDimensions,sharpenPixels};
 })();
 
 

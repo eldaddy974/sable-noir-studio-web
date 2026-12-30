@@ -249,11 +249,12 @@
 .birefnet-compare-stage { display: grid; place-items: center; width: 100%; height: 100%; }
 .birefnet-compare-stage img { width: 100%; height: 100%; object-fit: contain; }
 
-.cutout-progress { display:grid; gap:.3rem; margin:.6rem 0; color:#285c49; font-size:.88rem; }
+.cutout-progress { display:flex; align-items:center; gap:.55rem; margin:.6rem 0; color:#285c49; font-size:.88rem; }
 .cutout-progress[hidden] { display:none !important; }
-.cutout-progress progress { width:100%; height:12px; accent-color:#287052; }
-.cutout-progress.is-working progress { animation:cutout-progress-pulse 1.5s ease-in-out infinite alternate; }
-@keyframes cutout-progress-pulse { from { opacity:.65; } to { opacity:1; } }
-@media (prefers-reduced-motion:reduce) { .cutout-progress.is-working progress { animation:none; } }
+.cutout-progress-indicator { width:1rem; height:1rem; flex:none; border:2px solid #b8d3c4; border-top-color:#287052; border-radius:50%; }
+.cutout-progress.is-working .cutout-progress-indicator { animation:cutout-spin 1s linear infinite; }
+@keyframes cutout-spin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) { .cutout-progress.is-working .cutout-progress-indicator { animation:none; } }
+.removebg-shadow-option { display:flex; align-items:center; gap:.4rem; margin-top:.6rem; }
 .visual-search-gallery { display:flex; flex-wrap:wrap; gap:.5rem; align-items:center; }
 .visual-search-gallery input { flex:1 1 160px; min-width:0; }

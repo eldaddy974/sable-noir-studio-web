@@ -127,4 +127,7 @@ Vérifiez les conditions du site pour un usage professionnel.
 Les calculs locaux sont exécutés un par un. Une annulation ou un arrêt du moteur libère les ressources et permet de relancer le détourage. Le bouton « Relancer le détourage » apparaît en cas d’échec. Le mode léger utilise moins de mémoire. Les images restent dans le navigateur.
 
 ### Studio 1.0.78 — suivi et comparaison des détourages
-Le détourage affiche les étapes, le temps écoulé et une barre d’avancement estimée. Le téléchargement des fichiers du moteur local indique aussi le pourcentage d’octets reçus. Pendant l’analyse, le modèle ne fournit pas de pourcentage exact. Chaque côté du comparatif dispose de son propre bouton « Voir en grand ». La recherche Google Lens via SerpApi et la galerie Google Images restent accessibles dans le comparatif.
+Le détourage affiche les étapes et le temps écoulé. Pendant l’analyse, le modèle ne fournit pas de pourcentage exact. Chaque côté du comparatif dispose de son propre bouton « Voir en grand ». La recherche Google Lens via SerpApi et la galerie Google Images restent accessibles dans le comparatif.
+
+### Studio 1.0.79 — galerie ZIP et ombre à l’import
+Toutes les photos du ZIP sont accessibles sur une seule page à faire défiler. Les miniatures proches de l’écran sont chargées à la demande. À la réimportation d’un PNG depuis RemoveBG.net, le Studio ajoute par défaut son ombre portée. Décochez cette option si le fichier contient déjà une ombre.

@@ -9,10 +9,13 @@ function mount(host,{getBlob,title='photo',onImport}){
  download.type='button';
  const link=node('a','2 · Ouvrir RemoveBG.net','btn secondary');link.href='https://removebg.net/';link.target='_blank';link.rel='noopener noreferrer';
  const label=node('label','3 · Importer le PNG détouré','adobe-handoff-import'),input=node('input');input.type='file';input.accept='image/png,.png';label.append(input);
+ const shadowLabel=node('label',null,'removebg-shadow-option'),shadow=node('input');shadow.type='checkbox';shadow.checked=true;
+ shadowLabel.append(shadow,document.createTextNode(' Ajouter une ombre portée au PNG'));
+ const shadowHelp=node('p','Décochez cette option si le fichier contient déjà une ombre.','helper');
  const status=node('p',null,'helper');status.setAttribute('role','status');
  const terms=node('a','Conditions d’utilisation de RemoveBG.net');terms.href='https://removebg.net/terms-of-use';terms.target='_blank';terms.rel='noopener noreferrer';
  const notice=node('p','Pour un usage professionnel, vérifiez les conditions du site.','helper');notice.append(document.createTextNode(' '),terms);
- actions.append(download,link,label);wrap.append(summary,desc,notice,actions,status);host.append(wrap);
+ actions.append(download,link,label);wrap.append(summary,desc,notice,actions,shadowLabel,shadowHelp,status);host.append(wrap);
  download.onclick=async()=>{
   download.disabled=true;let url;
   try{
@@ -27,7 +30,13 @@ function mount(host,{getBlob,title='photo',onImport}){
   const file=input.files?.[0];input.value='';if(!file)return;
   input.disabled=true;status.textContent='Vérification du PNG…';
   try{
-   const result=await root.SableAdobeHandoff.inspectPng(file);await onImport(result);status.textContent='PNG ajouté.';
+   let result=await root.SableAdobeHandoff.inspectPng(file);
+   if(shadow.checked){
+    status.textContent='Ajout de l’ombre portée…';
+    if(!root.SablePackshot?.addProjectedShadow)throw Error('Ajout de l’ombre indisponible. Actualisez le Studio.');
+    result=await root.SablePackshot.addProjectedShadow(result.blob);
+   }
+   await onImport(result);status.textContent=result.shadowAdded?'PNG ajouté avec son ombre portée.':'PNG ajouté.';
   }catch(e){status.textContent=(e.message||'Import impossible.').replaceAll('Adobe','RemoveBG.net');}
   finally{input.disabled=false;}
  };
