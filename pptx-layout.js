@@ -164,6 +164,46 @@ function sample(im,x,y){
  x=Math.round(x);y=Math.round(y);if(x<0||y<0||x>=im.width||y>=im.height)return null;
  const k=(y*im.width+x)*4;return [im.data[k],im.data[k+1],im.data[k+2],im.data[k+3]];
 }
+// A geometric match alone can come from a logo shared by several variants.
+// Check the colours across the visible product before proposing a ZIP photo.
+function visualEvidence(src,ref,matrix){
+ const step=Math.max(2,Math.floor(Math.max(src.width,src.height)/120)),samples=[];
+ let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+ for(let y=1;y<src.height;y+=step)for(let x=1;x<src.width;x+=step){
+  const k=(y*src.width+x)*4,d=src.data,lo=Math.min(d[k],d[k+1],d[k+2]),hi=Math.max(d[k],d[k+1],d[k+2]);
+  if(d[k+3]<180||(lo>235&&hi-lo<18))continue;
+  samples.push({x,y,k});x0=Math.min(x0,x);y0=Math.min(y0,y);x1=Math.max(x1,x);y1=Math.max(y1,y);
+ }
+ if(samples.length<35||x1===x0||y1===y0)return {accepted:false,ratio:0,count:0};
+ let count=0,textured=0,textureMatches=0,sx=0,sy=0,rx0=Infinity,ry0=Infinity,rx1=-Infinity,ry1=-Infinity;
+ let mx0=Infinity,my0=Infinity,mx1=-Infinity,my1=-Infinity;
+ for(const p of samples){
+  const q=point(matrix,p.x,p.y),r=sample(ref,q.x,q.y),d=src.data,k=p.k;
+  const delta=(i,v)=>(Math.abs(d[i]-v[0])+Math.abs(d[i+1]-v[1])+Math.abs(d[i+2]-v[2]))/3;
+  const colourOK=!!r&&r[3]>=150&&delta(k,r)<=36;
+  let edge=false,neighbours=0;
+  for(const [dx,dy] of [[-4,0],[4,0],[0,-4],[0,4]]){
+   const xx=p.x+dx,yy=p.y+dy;if(xx<0||yy<0||xx>=src.width||yy>=src.height)continue;
+   const j=(yy*src.width+xx)*4;if(d[j+3]<150)continue;
+   if((Math.abs(d[k]-d[j])+Math.abs(d[k+1]-d[j+1])+Math.abs(d[k+2]-d[j+2]))/3>=25)edge=true;
+   if(colourOK){const n=point(matrix,xx,yy),v=sample(ref,n.x,n.y);if(v&&v[3]>=150&&delta(j,v)<=42)neighbours++;}
+  }
+  if(edge){textured++;if(colourOK&&neighbours>=3)textureMatches++;}
+  if(!colourOK)continue;
+  count++;sx+=q.x;sy+=q.y;mx0=Math.min(mx0,p.x);my0=Math.min(my0,p.y);mx1=Math.max(mx1,p.x);my1=Math.max(my1,p.y);
+  rx0=Math.min(rx0,q.x);ry0=Math.min(ry0,q.y);rx1=Math.max(rx1,q.x);ry1=Math.max(ry1,q.y);
+ }
+ const ratio=count/samples.length,spreadX=count?(mx1-mx0)/(x1-x0):0,spreadY=count?(my1-my0)/(y1-y0):0;
+ const textureRatio=textured?textureMatches/textured:0;
+ return {accepted:count>=35&&ratio>=.42&&textureMatches>=20&&textureRatio>=.52&&spreadX>=.35&&spreadY>=.35,ratio,count,textureRatio,
+  center:count?{x:sx/count,y:sy/count}:null,box:count?{x:rx0,y:ry0,r:rx1,b:ry1}:null};
+}
+function samePlacement(a,b){
+ const p=a.box,q=b.box;if(!p||!q)return false;
+ const overlap=Math.max(0,Math.min(p.r,q.r)-Math.max(p.x,q.x))*Math.max(0,Math.min(p.b,q.b)-Math.max(p.y,q.y));
+ const area=v=>Math.max(1,(v.r-v.x)*(v.b-v.y)),union=area(p)+area(q)-overlap;
+ return overlap/union>.55;
+}
 function layerOrder(layers,ref){
  const scores=layers.map(()=>0),edges=[];
  for(let i=0;i<layers.length;i++)for(let j=i+1;j<layers.length;j++){
@@ -190,7 +230,8 @@ async function analyze(reference,items,onProgress=()=>{}){
  for(let i=0;i<items.length;i++){
   onProgress(i,items.length);
   const item=items[i],im=await pixels(item.blob),fit=registerImage(im,rf);
-  layers.push({...item,pixels:im,confidence:fit?.inliers||0,matrix:fit?.matrix||null});
+  const evidence=fit&&visualEvidence(im,ref,fit.matrix),confirmed=evidence?.accepted?fit:null;
+  layers.push({...item,pixels:im,confidence:confirmed?.inliers||0,matrix:confirmed?.matrix||null});
   await new Promise(ok=>setTimeout(ok,0));
  }
  const defaults=initial(ref,layers),valid=layers.filter(l=>l.matrix),order=layerOrder(valid,ref).order.map(i=>valid[i]);
@@ -231,25 +272,35 @@ function transformLayer(layer,scale,angle){
  const a=c*m[0]-s*m[1],b=s*m[0]+c*m[1],d=s*m[2]+c*m[3],e=s*m[2]+c*m[3];
  layer.matrix=[a,b,d,e,p.x-a*layer.pixels.width/2-d*layer.pixels.height/2,p.y-b*layer.pixels.width/2-e*layer.pixels.height/2];
 }
-async function discover(reference,items,onProgress=()=>{}){
+function choosePlacements(found){
+ const groups=[];
+ for(const item of [...found].sort((a,b)=>b.score-a.score)){
+  const group=groups.find(g=>samePlacement(g[0].evidence,item.evidence));
+  if(group)group.push(item);else groups.push([item]);
+ }
+ let ambiguous  =0;const chosen=[];
+ for(const group of groups){
+  if(group.length>1&&group[0].score-group[1].score<.08){ambiguous++;continue;}
+  chosen.push(group[0]);if(chosen.length>=8)break;
+ }
+ chosen.ambiguous=ambiguous;return chosen;
+}
+async function discover(reference,items,onProgress=()=>{},cancelled=()=>false){
  const ref=await pixels(reference),rf=features(ref),found=[];
  for(let i=0;i<items.length;i++){
+  if(cancelled())throw Error('Recherche interrompue.');
   onProgress(i,items.length);
-  try{const item=items[i],blob=item.blob||await item.load(),im=await pixels(blob),fit=registerImage(im,rf);
-   if(fit)found.push({id:item.id,name:item.name,entry:item.entry,pixels:im,matrix:fit.matrix,confidence:fit.inliers});
+  try{
+   const item=items[i],blob=item.blob||await item.load(),im=await pixels(blob),fit=registerImage(im,rf);
+   const evidence=fit&&visualEvidence(im,ref,fit.matrix);
+   if(evidence?.accepted)found.push({id:item.id,name:item.name,entry:item.entry,matrix:fit.matrix,
+    confidence:fit.inliers,evidence,score:evidence.ratio*.8+Math.min(fit.inliers/40,1)*.2});
   }catch{}
   await new Promise(ok=>setTimeout(ok,0));
  }
  onProgress(items.length,items.length);
- // Several files can match the same product. Keep the strongest match at each position.
- const chosen=[];
- for(const item of found.sort((a,b)=>b.confidence-a.confidence)){
-  const c=point(item.matrix,item.pixels.width/2,item.pixels.height/2);
-  const duplicate=chosen.some(v=>{const q=point(v.matrix,v.pixels.width/2,v.pixels.height/2);return Math.hypot(c.x-q.x,c.y-q.y)<Math.max(14,Math.min(ref.width,ref.height)*.07);});
-  if(!duplicate)chosen.push(item);
-  if(chosen.length>=8)break;
- }
- return chosen;
+ // Several files may depict the same product. Keep ambiguous variants for review.
+ return choosePlacements(found);
 }
 function open(reference,scene){
  return new Promise((resolve,reject)=>{
@@ -309,5 +360,5 @@ function open(reference,scene){
    refreshSelect();resetControls();paint();apply.disabled=false;})().catch(e=>finish(null,e));
  });
 }
-root.SablePptxLayout={mul,point,inverse,unitTransform,bounds,features,matches,fit,register,layerOrder,initial,cutout,referenceFor,hasReference,analyze,discover,draw,render,moveLayer,transformLayer,open};
+root.SablePptxLayout={mul,point,inverse,unitTransform,bounds,features,matches,fit,register,visualEvidence,samePlacement,choosePlacements,layerOrder,initial,cutout,referenceFor,hasReference,analyze,discover,draw,render,moveLayer,transformLayer,open};
 })(globalThis);
