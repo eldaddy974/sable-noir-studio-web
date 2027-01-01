@@ -431,7 +431,7 @@ function render(ctx,input,img=null,{placeholders=false,layer='all',collectOrname
  const template=Object.hasOwn(templates,input.template)?input.template:'price';
  const bg=input.bg,ac=input.accent,sableLight=!ote&&textColor(bg)!=='#FFFFFF',inks=resolvedTextColors(input),fg=inks.textColor,f={...(input.fields||{})};
  if(placeholders){for(const field of templates[template].fields)if(field.required&&!f[field.id])f[field.id]=field.placeholder.replace(/^Ex\. /,'');}
- const W=ctx.canvas.width,H=ctx.canvas.height;ctx.save();ctx.scale(W/1920,H/1080);
+ const W=ctx.canvas.width,H=ctx.canvas.height;ctx.save();try{ctx.scale(W/1920,H/1080);
  const hasImage=!!img&&templates[template].image,hasPrice=['price','crossed','bundle','reduction'].includes(template);
  const zoneBg=zoneBackgrounds(input),inkBase=ote?mix(bg,'#14222B',.30):zoneBackgrounds({...input,mainBg:null}).textColor[1],light=zoneBg.priceTextColor[1],priceInk=inks.priceTextColor;
  const brandCandidate=ote?mix(bg,'#10151D',.16):sableLight?mix(ac,'#10151D',.38):mix(ac,'#FFFFFF',.53);
@@ -502,9 +502,9 @@ function render(ctx,input,img=null,{placeholders=false,layer='all',collectOrname
      // The stage is a placement guide, not a crop: packshots can extend over
      // the coloured backdrop. Only the slide's canvas bounds clip the image.
      // Copy, price and legal/footer layers remain above the packshot.
-     ctx.translate(g.cx,g.cy);ctx.rotate(g.angle);
+     try{ctx.translate(g.cx,g.cy);ctx.rotate(g.angle);
      ctx.drawImage(img,...g.crop,-g.w/2,-g.h/2,g.w,g.h);
-     ctx.restore();
+     }finally{ctx.restore();}
    }
  }
  if(doLayer('copy')){
@@ -605,7 +605,7 @@ function render(ctx,input,img=null,{placeholders=false,layer='all',collectOrname
      if(sig)drawSignature(ctx,f.signature,notes?1844-sw:76,955,notes?sw:1768,86,fg,'right');
    }
  }
- ctx.restore();
+ }finally{ctx.restore();}
 }
 function mountAnimated(container,input,img=null,{width=1920,height=1080,placeholders=false}={}){
  const doc=container.ownerDocument,root=doc.createElement('div');root.className='animated-ad motion-enabled';

@@ -10,7 +10,7 @@ function unitTransform(x,y,w,h,angle=0,flipX=false,flipY=false){
  return [c*sx,s*sx,-s*sy,c*sy,x+w/2-c*sx/2+s*sy/2,y+h/2-s*sx/2-c*sy/2];
 }
 function bounds(m){const p=[point(m,0,0),point(m,1,0),point(m,0,1),point(m,1,1)];return {x:Math.min(...p.map(v=>v.x)),y:Math.min(...p.map(v=>v.y)),r:Math.max(...p.map(v=>v.x)),b:Math.max(...p.map(v=>v.y))};}
-function canvas(w,h){const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c;}
+function canvas(w,h){const c=typeof document==='undefined'?new OffscreenCanvas(1,1):document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));return c;}
 function encode(c){return new Promise((ok,no)=>c.toBlob(b=>b?ok(b):no(Error('Export du montage impossible.')),'image/png'));}
 async function bitmap(blob){
  if(typeof createImageBitmap==='function')return createImageBitmap(blob);
@@ -307,6 +307,14 @@ function choosePlacements(found){
  }
  chosen.ambiguous=ambiguous;return chosen;
 }
+// Reuse the reference features for each candidate in a background worker.
+async function createMatcher(reference){
+ const ref=await pixels(reference),rf=features(ref);
+ return async blob=>{
+  const im=await pixels(blob),fit=registerImage(im,rf),evidence=fit&&visualEvidence(im,ref,fit.matrix);
+  return evidence?.accepted?{matrix:fit.matrix,confidence:fit.inliers,evidence,score:evidence.ratio*.8+Math.min(fit.inliers/40,1)*.2}:null;
+ };
+}
 async function discover(reference,items,onProgress=()=>{},cancelled=()=>false){
  const ref=await pixels(reference),rf=features(ref),found=[];
  for(let i=0;i<items.length;i++){
@@ -383,6 +391,6 @@ function open(reference,scene){
    refreshSelect();resetControls();paint();apply.disabled=false;})().catch(e=>finish(null,e));
  });
 }
-root.SablePptxLayout={mul,point,inverse,unitTransform,bounds,features,matches,fit,register,visualEvidence,samePlacement,choosePlacements,layerOrder,initial,manualScene,cutout,referenceFor,hasReference,analyze,discover,draw,render,moveLayer,transformLayer,open};
+root.SablePptxLayout={mul,point,inverse,unitTransform,bounds,features,matches,fit,register,visualEvidence,samePlacement,choosePlacements,layerOrder,initial,manualScene,cutout,referenceFor,hasReference,analyze,createMatcher,discover,draw,render,moveLayer,transformLayer,open};
 })(globalThis);
 

@@ -76,3 +76,26 @@
 .iw-preview .iw-visuals{margin-top:.55rem}
 .iw-preview .iw-image{min-height:85px;aspect-ratio:1.5}
 .iw-preview>.btn{font-size:.85rem;min-height:34px;padding:.4rem .6rem}
+
+/* The slide remains usable with a mouse, touch or keyboard. */
+.iw-slide-stage{position:relative;width:100%;isolation:isolate}
+.iw-zone-layer{position:absolute;inset:0;pointer-events:none}
+.iw-zone{position:absolute;pointer-events:auto;display:block;padding:0!important;margin:0!important;min-height:0!important;min-width:0!important;border:1px solid transparent!important;border-radius:4px;background:transparent!important;cursor:pointer;box-sizing:border-box}
+.iw-zone:hover,.iw-zone:focus-visible,.iw-zone[aria-pressed=true]{border:2px solid #fff!important;box-shadow:0 0 0 2px #235c49, inset 0 0 0 1px #235c49;background:#ffffff20!important;outline:none}
+.iw-zone[data-zone=style]:hover,.iw-zone[data-zone=style]:focus-visible{border-radius:8px}
+.iw-slide-hint{margin:.35rem 0;font-size:.82rem;color:#486054;text-align:left}
+.iw-inspector,.iw-appearance{margin:.6rem 0}
+.iw-inspector{border:1px solid #c5d8cc;border-radius:9px;padding:.7rem;background:#f4faf6}
+.iw-inspector-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.5rem}
+.iw-inspector .iw-field{margin:.4rem 0}
+.iw-inspector>.btn,.iw-appearance>.btn{margin:.25rem .25rem .25rem 0;white-space:normal}
+.iw-appearance .ad-style-controls{min-width:0}
+.iw-preview .iw-extra{scroll-margin:1rem}
+@media(max-width:760px){
+ .iw-preview{position:static;max-height:none;overflow:visible;box-shadow:none}
+ .iw-nav{order:-2}.iw-preview{order:-1}
+}
+.iw-selection-status{font-size:.88rem;color:#315b49;font-weight:600;margin:.5rem 0}
+.iw-selection-status::before{content:"";display:inline-block;width:.8rem;height:.8rem;margin-right:.45rem;border:2px solid #b6cfc0;border-top-color:#315b49;border-radius:50%;vertical-align:-.1rem;animation:iw-spin .8s linear infinite}
+@keyframes iw-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.iw-selection-status::before{animation:none}}

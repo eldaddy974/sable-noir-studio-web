@@ -166,3 +166,17 @@ un bloc vers le champ choisi.
 
 Tests avec Node 20 ou plus récent
 `node --test tests/pptx-text-recovery.test.cjs`.
+
+## Édition sur la diapositive — Studio 1.0.84
+
+Dans le comparatif des promotions Oté, cliquez sur le texte, le prix ou le
+visuel de l’aperçu pour ouvrir ses réglages juste sous la diapositive.
+Le bouton **Thème et couleurs** donne accès aux réglages de la diapositive
+courante et à leur application au lot entier.
+
+La comparaison des photos ZIP s’exécute dans un processus de travail du
+navigateur. La recherche peut être interrompue en choisissant une photo.
+Si le navigateur ne prend pas en charge cette comparaison, la galerie ZIP
+reste disponible pour sélectionner les images manuellement.
+
+Tests avec Node 20 ou plus récent `node --test tests/*.cjs`.

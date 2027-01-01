@@ -26,7 +26,7 @@ function mount(host,{doc=null,rows,kind,fileName='',actions=[],onChange=()=>{},i
  let index=0,alive=true,revision=0,paintRevision=0,zip=null,zipRevision=0,busy=false,dirty=!!doc,searchView=null,urls=[],timer=null,zipName='';
  const choices=rows.map(r=>({type:'powerpoint',mediaId:(r.ad||r).mediaId||null,blob:null,name:''}));
  const originalCache=new Map(),imageCache=new Map(),materialized=new Map(),listButtons=[],suggestions=new Map();
- let matching=false,stopMatching=false,matchRevision=0,autoRevision=0,fullscreen=null,titleTimer=null;const autoTried=new Set();
+ let matching=false,stopMatching=false,matchRevision=0,autoRevision=0,fullscreen=null,titleTimer=null,selectionRevision=0,pendingSelection=null;const autoTried=new Set();
  const wrap=make('section','import-workspace'),head=make('div','iw-heading'),heading=make('h3','','Vérifier les créations'),count=make('p','helper');
  head.append(heading,count);
  const grid=make('div','iw-grid'),nav=make('nav','iw-nav'),list=make('div','iw-list'),nextBad=button('Premier à vérifier'),editor=make('section','iw-editor'),preview=make('section','iw-preview');
@@ -34,11 +34,49 @@ function mount(host,{doc=null,rows,kind,fileName='',actions=[],onChange=()=>{},i
  const editTitle=make('h4'),editFields=make('div','iw-fields'),warn=make('div','iw-warnings');
  editor.append(editTitle,editFields,warn);
  const canvas=make('canvas','iw-ad-preview');canvas.width=kind==='yellow'?626:640;canvas.height=kind==='yellow'?358:360;
- const retained=make('p','iw-retained');preview.append(make('h4','','Aperçu final'),canvas,retained);
+ const retained=make('p','iw-retained'),stage=make('div','iw-slide-stage'),inspector=make('section','iw-inspector');
+ stage.append(canvas);preview.append(make('h4','','Aperçu final'),stage,inspector,retained);
+ inspector.hidden=true;let zoneEditor=null,activeZone=null,appearance=null,styleButton=null;
+ if(kind==='ote'&&root.SableSlideEditor){
+  stage.classList.add('iw-slide-editable');
+  zoneEditor=root.SableSlideEditor.mount(stage,{onSelect:openZone});
+  stage.after(make('p','iw-slide-hint','Cliquez sur une zone de la diapositive pour la modifier.'));
+ }
+ function openZone(key){
+  activeZone=key;zoneEditor?.setActive(key);inspector.replaceChildren();inspector.hidden=false;
+  const title=make('strong','',root.SableSlideEditor.labels[key]||key),close=button('Fermer');close.onclick=()=>{activeZone=null;zoneEditor?.setActive(null);inspector.hidden=true;};
+  const bar=make('div','iw-inspector-head');bar.append(title,close);inspector.append(bar);
+  if(key==='style'){inspector.hidden=true;activeZone=null;zoneEditor?.setActive(null);if(appearance){appearance.open=true;appearance.scrollIntoView({block:'nearest'});}return;}
+  if(key==='image'){
+   const pick=button('Choisir dans le ZIP'),upload=button('Importer une image'),restore=button('Garder le visuel PowerPoint');
+   pick.onclick=()=>{zipManual.open=true;zipManual.scrollIntoView({block:'nearest'});};upload.onclick=()=>file.click();restore.onclick=()=>keep.click();
+   inspector.append(pick,upload,restore);return;
+  }
+  for(const fieldKey of key==='product'?['product','capacity']:[key]){
+   const field=editFields.querySelector('[data-field="'+fieldKey+'"]');if(!field)continue;
+   const line=make('label','iw-field'),caption=make('span','',root.SableSlideEditor.labels[fieldKey]||fieldKey);
+   const input=make(field.tagName==='TEXTAREA'?'textarea':'input');input.value=field.value;input.maxLength=field.maxLength>0?field.maxLength:180;
+   if(field.inputMode)input.inputMode=field.inputMode;
+   if(input.tagName==='TEXTAREA')input.rows=2;
+   input.oninput=()=>{field.value=input.value;field.dispatchEvent(new Event('input',{bubbles:true}));};
+   input.onblur=()=>{field.dispatchEvent(new Event('blur'));input.value=field.value;};
+   line.append(caption,input);inspector.append(line);
+  }
+  inspector.querySelector('input,textarea')?.focus({preventScroll:true});
+ }
+ function syncInspector(){
+  if(!activeZone||inspector.hidden)return;
+  for(const input of inspector.querySelectorAll('input,textarea')){
+   const label=input.parentElement.querySelector('span')?.textContent,key=Object.keys(root.SableSlideEditor.labels).find(k=>root.SableSlideEditor.labels[k]===label);
+   const field=key&&editFields.querySelector('[data-field="'+key+'"]');if(field&&document.activeElement!==input)input.value=field.value;
+  }
+ }
  const visuals=make('div','iw-visuals'),originalCard=make('figure','iw-visual-card'),selectedCard=make('figure','iw-visual-card');
  function card(fig,label){const img=make('img'),empty=make('span','','Aucun visuel'),area=make('div','iw-image');img.alt=label;img.hidden=true;area.append(img,empty);const zoom=button('Voir en grand');zoom.disabled=true;fig.append(make('figcaption','',label),area,zoom);return {img,empty,zoom};}
  const original=card(originalCard,doc?'PowerPoint':'Visuel enregistré'),selected=card(selectedCard,'Visuel retenu');
  visuals.append(originalCard,selectedCard);preview.append(visuals);
+ const selectionStatus=make('p','iw-selection-status');selectionStatus.setAttribute('role','status');selectionStatus.hidden=true;preview.append(selectionStatus);
+ function clearSelectionStatus(){pendingSelection=null;selectionStatus.hidden=true;selectionStatus.textContent='';}
  const keep=button(doc?'Choisir le visuel PowerPoint':'Choisir le visuel enregistré'),noImage=button('Sans visuel'),fileLabel=make('label','btn secondary','Importer un visuel'),file=make('input');
  file.type='file';file.accept='image/png,image/jpeg,image/webp,image/avif,image/gif';file.hidden=true;fileLabel.append(file);
  const chooseBar=make('div','iw-choices');originalCard.append(keep);chooseBar.append(fileLabel,noImage);preview.append(chooseBar);
@@ -51,15 +89,18 @@ function mount(host,{doc=null,rows,kind,fileName='',actions=[],onChange=()=>{},i
  zipCancel.hidden=true;zipManual.append(make('summary','','Choisir d’autres photos du ZIP'),zipFilter,zipGallery,zipPages,zipSelect,zipUse,zipFind,zipScanAll,zipCancel);
  let galleryPage=0,galleryRevision=0,galleryUrls=[];
  zipLabel.hidden=externalZip;zipBox.append(zipLabel,zipStatus,zipTools);head.append(zipBox);
- editor.append(zipManual);
+ preview.append(zipManual);
  const zipChoice=button('Choisir la proposition ZIP','btn primary'),full=button('Animation en plein écran'),loop=button('Prévisualiser la boucle');
  zipChoice.hidden=true;full.hidden=loop.hidden=kind!=='ote';selectedCard.append(zipChoice);preview.insertBefore(full,visuals);if(kind==='ote')preview.insertBefore(loop,visuals);
  const advanced=make('details','iw-extra'),review=button('Détourer ou préparer le visuel'),search=button('Rechercher avec Google Lens'),gallery=button('Galerie Google Images'),compose=button('Composer plusieurs produits'),searchHost=make('div');searchHost.hidden=true;
  advanced.append(make('summary','','Outils visuels supplémentaires'),review,gallery,search,compose,searchHost);editor.append(advanced);
  let styleView=null;
  if(kind==='ote'&&root.SableAdControls){
-  const appearance=make('details','iw-extra'),applyStyle=button('Appliquer cette apparence à tout le lot');
-  appearance.append(make('summary','','Thème et couleurs'),applyStyle);editor.insertBefore(appearance,editFields);
+  appearance=make('details','iw-extra iw-appearance');const applyStyle=button('Appliquer cette apparence à tout le lot');
+  styleButton=button('Thème et couleurs');styleButton.setAttribute('aria-expanded','false');
+  styleButton.onclick=()=>{appearance.open=!appearance.open;if(appearance.open)appearance.scrollIntoView({block:'nearest'});};
+  appearance.ontoggle=()=>styleButton.setAttribute('aria-expanded',String(appearance.open));
+  appearance.append(make('summary','','Réglages du thème et des couleurs'),applyStyle);preview.insertBefore(styleButton,inspector);preview.insertBefore(appearance,retained);
   styleView=root.SableAdControls.mountStyle(appearance,{id:'iw-style-'+Math.random().toString(36).slice(2),getStyle:()=>rows[index].ad,
    change:style=>{Object.assign(rows[index].ad,style);changed();paint();}});
   applyStyle.onclick=()=>{const style=root.SableAdControls.styleOf(rows[index].ad);for(const r of rows)Object.assign(r.ad,style);changed();paint();report('Apparence appliquée à toutes les diapositives.');};
@@ -105,11 +146,16 @@ function mount(host,{doc=null,rows,kind,fileName='',actions=[],onChange=()=>{},i
  async function imageFor(blob,url){
   if(!blob&&!url)return null;const key=blob||url;
   if(!imageCache.has(key)){
-   const p=(async()=>{if(blob&&typeof createImageBitmap==='function')return createImageBitmap(blob);
+   const p=(async()=>{
     const im=new Image();im.crossOrigin='anonymous';const src=blob?URL.createObjectURL(blob):url;
-    try{im.src=src;await im.decode();return im;}finally{if(blob)URL.revokeObjectURL(src);}
+    try{
+     im.src=src;await im.decode();
+     const scale=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');
+     c.width=Math.max(1,Math.round(im.naturalWidth*scale));c.height=Math.max(1,Math.round(im.naturalHeight*scale));
+     c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c;
+    }finally{if(blob)URL.revokeObjectURL(src);}
    })().catch(e=>{imageCache.delete(key);throw e;});imageCache.set(key,p);
-   if(imageCache.size>6){const oldest=imageCache.keys().next().value,evicted=imageCache.get(oldest);imageCache.delete(oldest);evicted.then(im=>im?.close?.()).catch(()=>{});}
+   if(imageCache.size>3)imageCache.delete(imageCache.keys().next().value);
   }return imageCache.get(key);
  }
  async function paint(i=index){
@@ -117,13 +163,18 @@ function mount(host,{doc=null,rows,kind,fileName='',actions=[],onChange=()=>{},i
   try{blob=await blobFor(i);url=remoteFor(i);image=await imageFor(blob,url);}catch(e){if(gen===paintRevision)report('Visuel indisponible. Choisissez une autre image.');}
   if(!alive||gen!==paintRevision||i!==index)return;
   try{
-   const ctx=canvas.getContext('2d'),r=rows[i];
+   // Paint onto a fresh surface so a failed image cannot corrupt the visible canvas.
+   const surface=document.createElement('canvas');surface.width=canvas.width;surface.height=canvas.height;
+   const ctx=surface.getContext('2d'),r=rows[i];
    if(kind==='ote'){r.ad.template=r.ad.fields.oldPrice?'crossed':'price';A.render(ctx,r.ad,image,{placeholders:true});}
    else{
     ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
     const template=await root.sableNoirLoadTemplate();if(!alive||gen!==paintRevision)return;
     root.sableNoirDrawTicket(ctx,template,{...emptyLabel(),...r.fields,type:'price',mediaId:null},0,0,626,358,{hasContent,normalizePrice,displayNote,unitPrices,labelHeadings:A.labelHeadings},image);
    }
+   if(!alive||gen!==paintRevision||i!==index)return;
+   const target=canvas.getContext('2d');target.clearRect(0,0,canvas.width,canvas.height);target.drawImage(surface,0,0);
+   if(kind==='ote')zoneEditor?.update(r.ad,!!image);syncInspector();
   }catch(e){if(alive&&gen===paintRevision)report('Aperçu indisponible : '+e.message);}
  }
  async function candidateBlob(i){
@@ -133,14 +184,8 @@ function mount(host,{doc=null,rows,kind,fileName='',actions=[],onChange=()=>{},i
    suggestion.promise=(async()=>{
     const blobs=[];for(const e of entries)blobs.push(await archive.photo(e));
     if(blobs.length===1)return blobs[0];
-    if(suggestion.verified&&root.SablePptxLayout){
-     try{
-      const ref=await originalBlob(i),items=[];
-      for(let j=0;j<blobs.length;j++)items.push({id:j,name:entries[j].name,blob:await root.SablePptxLayout.cutout(blobs[j])});
-      const scene=await root.SablePptxLayout.analyze(ref,items);
-      if(scene.matched===items.length)return await root.SablePptxLayout.render(scene);
-     }catch{}
-    }
+    // Preparing a selection should stay responsive. Montage refinement remains
+    // available explicitly in the visual tools.
     return root.SablePptxPhotos.compose(blobs,'side');
    })().catch(e=>{suggestion.promise=null;throw e;});
   }
@@ -171,11 +216,11 @@ function mount(host,{doc=null,rows,kind,fileName='',actions=[],onChange=()=>{},i
     if(zip)zipStatus.textContent=suggestion?'Visuel choisi. Vous pouvez changer la sélection.':'Aucune correspondance proposée pour cette diapositive.';
    }
   }catch(e){if(alive&&gen===visualRevision)zipStatus.textContent='Comparatif indisponible : '+e.message;}
-  finally{clearInterval(tick);delete zipStatus.dataset.loading;}
+  finally{clearInterval(tick);if(gen===visualRevision)delete zipStatus.dataset.loading;}
   paint(i);
  }
  let visualRevision=0;
- function setChoice(i,choice){choices[i]=choice;materialized.delete(i);changed();if(i===index)refreshVisual(i);}
+ function setChoice(i,choice){selectionRevision++;clearSelectionStatus();autoRevision++;if(!matching)matchRevision++;choices[i]=choice;materialized.delete(i);changed();if(i===index)refreshVisual(i);}
  function updateWarnings(){
   const r=rows[index],f=fields(r,kind),msgs=[...problems(r,kind),...(r.warnings||[]).filter(w=>{
    if(/Nom du produit non reconnu/i.test(w)&&String(f.product||f.name||'').trim())return false;
@@ -199,7 +244,7 @@ function mount(host,{doc=null,rows,kind,fileName='',actions=[],onChange=()=>{},i
     input=make('select');for(const u of A.quantityUnits)input.append(new Option(u==='free'?'Texte libre':u,u));input.value=f.unit||'L';
    }else if(kind==='ote'&&key==='capacity'){
     const parts=A.quantityParts(f.capacity),group=make('div','iw-quantity'),unit=make('select');
-    input=make('input');input.value=r.ad.capacityUnit==='free'?f.capacity:parts.value;input.maxLength=max;
+    input=make('input');input.dataset.field=key;input.value=r.ad.capacityUnit==='free'?f.capacity:parts.value;input.maxLength=max;
     for(const u of A.quantityUnits)unit.append(new Option(u==='free'?'Texte libre':u,u));unit.value=r.ad.capacityUnit||parts.unit;
     unit.setAttribute('aria-label','Unité de contenance');
     const change=()=>{r.ad.capacityUnit=unit.value;f.capacity=A.formatQuantity(input.value,unit.value);updateNotes(r);changed();updateWarnings();paint();};
@@ -233,7 +278,7 @@ function mount(host,{doc=null,rows,kind,fileName='',actions=[],onChange=()=>{},i
  }
  function select(i){
   if(i<0||i>=rows.length||busy)return;
-  index=i;searchView?.destroy?.();searchView=null;searchHost.replaceChildren();searchHost.hidden=true;
+  index=i;selectionRevision++;clearSelectionStatus();activeZone=null;inspector.hidden=true;zoneEditor?.setActive(null);searchView?.destroy?.();searchView=null;searchHost.replaceChildren();searchHost.hidden=true;
   updateList();renderFields();styleView?.sync();refreshVisual(i);updateZipSelect();autoSuggest(i);
  }
  keep.onclick=()=>setChoice(index,{type:'powerpoint',mediaId:!doc?(rows[index].ad||rows[index]).mediaId:null});
@@ -258,6 +303,7 @@ function mount(host,{doc=null,rows,kind,fileName='',actions=[],onChange=()=>{},i
   const entries=[...ranked,...archive.entries.filter(e=>!seen.has(e.id))].filter(e=>e.path.toLocaleLowerCase('fr-FR').includes(q));
   const pages=Math.max(1,Math.ceil(entries.length/12));galleryPage=Math.min(galleryPage,pages-1);
   zipPageLabel.textContent=(galleryPage+1)+' / '+pages;zipPrev.disabled=galleryPage===0;zipNext.disabled=galleryPage>=pages-1;
+  const thumbnails=[];
   for(const entry of entries.slice(galleryPage*12,(galleryPage+1)*12)){
    const tile=button('','iw-zip-tile'),img=make('img');img.alt='';tile.append(img,make('span','',entry.name));
    const sync=()=>tile.setAttribute('aria-pressed',String([...zipSelect.selectedOptions].some(o=>o.value===String(entry.id))));
@@ -266,13 +312,24 @@ function mount(host,{doc=null,rows,kind,fileName='',actions=[],onChange=()=>{},i
     else zipSelect.value=String(entry.id);
     zipSelect.dispatchEvent(new Event('change'));for(const t of zipGallery.children)t.setAttribute('aria-pressed',String([...zipSelect.selectedOptions].some(o=>o.value===t.dataset.entry)));
    };tile.dataset.entry=String(entry.id);zipGallery.append(tile);
-   (async()=>{try{const blob=await archive.photo(entry),thumb=await createImageBitmap(blob,{resizeWidth:160,resizeQuality:'low'});
-    try{const c=document.createElement('canvas');c.width=thumb.width;c.height=thumb.height;c.getContext('2d').drawImage(thumb,0,0);
-     const small=await new Promise(ok=>c.toBlob(ok,'image/png'));if(!small||gen!==galleryRevision)return;
+   thumbnails.push(async()=>{try{
+    if(gen!==galleryRevision)return;
+    const blob=await archive.photo(entry),thumb=await createImageBitmap(blob);
+    try{
+     if(gen!==galleryRevision)return;
+     const scale=Math.min(1,160/Math.max(thumb.width,thumb.height)),c=document.createElement('canvas');
+     c.width=Math.max(1,Math.round(thumb.width*scale));c.height=Math.max(1,Math.round(thumb.height*scale));
+     c.getContext('2d').drawImage(thumb,0,0,c.width,c.height);
+     const small=await new Promise(ok=>c.toBlob(ok,'image/png'));c.width=c.height=1;
+     if(!small||gen!==galleryRevision)return;
      const url=URL.createObjectURL(small);galleryUrls.push(url);img.src=url;
     }finally{thumb.close();}
-   }catch{img.alt='Aperçu indisponible';}})();
+   }catch{img.alt='Aperçu indisponible';}});
   }
+  // Limit concurrent full-size decodes on phones and large archives.
+  await Promise.all(Array.from({length:Math.min(2,thumbnails.length)},async()=>{
+   while(thumbnails.length&&gen===galleryRevision)await thumbnails.shift()();
+  }));
  }
  zipManual.ontoggle=()=>{if(zipManual.open)renderZipGallery();else clearGallery();};
  zipFilter.oninput=()=>{galleryPage=0;renderZipGallery();};
@@ -280,7 +337,7 @@ function mount(host,{doc=null,rows,kind,fileName='',actions=[],onChange=()=>{},i
  zipNext.onclick=()=>{galleryPage++;renderZipGallery();};
  const tools=root.SableBatchTools;
  async function loadZip(f){
-  if(!f||busy)return;const gen=++zipRevision;stopMatching=true;matchRevision++;zip=null;suggestions.clear();zipName=f.name;
+  if(!f||busy)return;selectionRevision++;clearSelectionStatus();const gen=++zipRevision;stopMatching=true;matchRevision++;zip=null;suggestions.clear();zipName=f.name;
   zipStatus.textContent='Lecture du ZIP…';updateZipSelect();
   try{
    const parsed=await root.SablePptxPhotos.zip(f);if(!alive||gen!==zipRevision)return;
@@ -299,9 +356,10 @@ function mount(host,{doc=null,rows,kind,fileName='',actions=[],onChange=()=>{},i
   const ranked=tools.shortlist(tools.titleOf(row),archive.entries,12);
   const candidates=entire?archive.entries:ranked.length?ranked.map(x=>x.entry):archive.entries.length<=32?archive.entries:[];
   if(!candidates.length)return null;
-  const items=candidates.map(e=>({id:e.id,name:e.name,entry:e,load:()=>archive.photo(e)}));
   const ref=await originalBlob(i);if(!ref)return null;
-  const found=await root.SablePptxLayout.discover(ref,items,onProgress,()=>!alive||token!==matchRevision||all&&stopMatching||autoToken!==null&&autoToken!==autoRevision);
+  const found=await root.SableZipMatcher.match(ref,candidates,e=>archive.photo(e),{
+   progress:onProgress,cancelled:()=>!alive||token!==matchRevision||all&&stopMatching||autoToken!==null&&autoToken!==autoRevision
+  });
   if(found.ambiguous||!found.length)return null;
   if(tools.isGroup(tools.titleOf(row))&&found.length<2)return null;
   return {entries:found.map(v=>v.entry),verified:true};
@@ -309,6 +367,7 @@ function mount(host,{doc=null,rows,kind,fileName='',actions=[],onChange=()=>{},i
  async function autoSuggest(i){
   const token=++autoRevision;
   if(!zip||matching||busy||autoTried.has(i)||choices[i].type!=='powerpoint'||!rows[i].imagePaths?.length)return;
+  if(typeof Worker==='undefined'||typeof OffscreenCanvas==='undefined')return;
   autoTried.add(i);const start=Date.now();
   const tick=setInterval(()=>{if(!alive||token!==autoRevision){clearInterval(tick);return;}
    zipStatus.textContent='Comparaison visuelle · '+Math.floor((Date.now()-start)/1000)+' s';},1000);
@@ -321,9 +380,17 @@ function mount(host,{doc=null,rows,kind,fileName='',actions=[],onChange=()=>{},i
  }
  async function chooseEntries(i,entries,verified=false){
   if(!zip||!entries.length||entries.length>8)throw Error('Choisissez de 1 à 8 photos.');
-  const proposal={entries,verified};suggestions.set(i,proposal);
-  const blob=await candidateBlob(i);if(!alive)return;
-  setChoice(i,{type:'file',blob,name:entries.map(e=>e.name).join(' + '),fromZip:true});
+  const token=++selectionRevision,archive=zip,proposal={entries,verified};suggestions.set(i,proposal);
+  const start=Date.now();let tick;
+  const waiting=()=>{if(!alive||token!==selectionRevision||index!==i)return;
+   pendingSelection=token;selectionStatus.hidden=false;
+   selectionStatus.textContent='Préparation du visuel ZIP · '+Math.floor((Date.now()-start)/1000)+' s';
+  };
+  if(index===i){waiting();tick=setInterval(waiting,1000);}
+  try{
+   const blob=await candidateBlob(i);if(!alive||token!==selectionRevision||archive!==zip)return;
+   setChoice(i,{type:'file',blob,name:entries.map(e=>e.name).join(' + '),fromZip:true});
+  }finally{clearInterval(tick);if(pendingSelection===token)clearSelectionStatus();}
  }
  zipFile.onchange=()=>{const f=zipFile.files?.[0];zipFile.value='';if(f)loadZip(f);};
  zipSelect.onchange=()=>zipUse.disabled=![...zipSelect.selectedOptions].some(o=>o.value!=='');
@@ -331,7 +398,7 @@ function mount(host,{doc=null,rows,kind,fileName='',actions=[],onChange=()=>{},i
   try{await chooseEntries(i,entries);}catch(e){zipStatus.textContent=e.message;}};
  zipChoice.onclick=async()=>{try{const s=suggestions.get(index);if(s)await chooseEntries(index,s.entries,s.verified);}catch(e){zipStatus.textContent=e.message;}};
  zipFind.onclick=async()=>{
-  const i=index,token=++matchRevision;zipFind.disabled=true;const start=Date.now();
+  autoRevision++;const i=index,token=++matchRevision;zipFind.disabled=true;const start=Date.now();
   const tick=setInterval(()=>{if(i===index)zipStatus.textContent='Comparaison visuelle · '+Math.floor((Date.now()-start)/1000)+' s';},1000);
   zipStatus.textContent='Comparaison visuelle…';
   try{const found=await visualMatch(i,false,token);if(!alive||token!==matchRevision)return;
@@ -432,7 +499,7 @@ function mount(host,{doc=null,rows,kind,fileName='',actions=[],onChange=()=>{},i
   finally{busy=false;onBusy(false);grid.inert=false;actionButtons.forEach(b=>b.disabled=false);}
  }
  select(0);if(initialZip)loadZip(initialZip);
- return {loadZip,get busy(){return busy||matching;},get dirty(){return dirty;},destroy(){fullscreen?.close();clearGallery();root.removeEventListener('beforeunload',beforeUnload);alive=false;stopMatching=true;matchRevision++;autoRevision++;paintRevision++;visualRevision++;zipRevision++;clearTimeout(timer);clearTimeout(titleTimer);searchView?.destroy?.();revoke();for(const p of imageCache.values())p.then(im=>im?.close?.()).catch(()=>{});wrap.remove();}};
+ return {loadZip,get busy(){return busy||matching;},get dirty(){return dirty;},destroy(){fullscreen?.close();clearGallery();root.removeEventListener('beforeunload',beforeUnload);alive=false;stopMatching=true;matchRevision++;autoRevision++;paintRevision++;visualRevision++;zipRevision++;clearTimeout(timer);clearTimeout(titleTimer);searchView?.destroy?.();revoke();imageCache.clear();wrap.remove();}};
 }
 root.SableImportWorkspace={mount,problems};
 })(globalThis);
