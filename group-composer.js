@@ -97,7 +97,7 @@ function cropReference(blob){
   area.onpointermove=e=>{if(start)update(point(e));};area.onpointerup=e=>{if(start)update(point(e));start=null;};area.onpointercancel=()=>{start=null;};
   function finish(value,error){if(!alive)return;alive=false;if(dialog.open)dialog.close();dialog.remove();URL.revokeObjectURL(url);previous?.focus?.();if(error)reject(error);else resolve(value);}
   cancel.onclick=()=>finish(null);dialog.addEventListener('cancel',e=>{e.preventDefault();finish(null);});dialog.addEventListener('close',()=>finish(null));
-  apply.onclick=async()=>{if(!box||apply.disabled)return;try{const sx=Math.round(box.x*img.naturalWidth),sy=Math.round(box.y*img.naturalHeight),sw=Math.max(1,Math.round(box.w*img.naturalWidth)),sh=Math.max(1,Math.round(box.h*img.naturalHeight)),s=Math.min(1,2400/Math.max(sw,sh));const c=el('canvas');c.width=Math.max(1,Math.round(sw*s));c.height=Math.max(1,Math.round(sh*s));c.getContext('2d').drawImage(img,sx,sy,sw,sh,0,0,c.width,c.height);finish(await canvasBlob(c));}catch(e){finish(null,e);}};
+  apply.onclick=async()=>{if(!box||apply.disabled)return;try{const sx=Math.round(box.x*img.naturalWidth),sy=Math.round(box.y*img.naturalHeight),sw=Math.max(1,Math.round(box.w*img.naturalWidth)),sh=Math.max(1,Math.round(box.h*img.naturalHeight)),s=Math.min(1,2400/Math.max(sw,sh));const c=el('canvas');c.width=Math.max(1,Math.round(sw*s));c.height=Math.max(1,Math.round(sh*s));c.getContext('2d').drawImage(img,sx,sy,sw,sh,0,0,c.width,c.height);const result=await canvasBlob(c);Object.defineProperty(result,'sableCrop',{value:{x:sx,y:sy,w:sw,h:sh}});finish(result);}catch(e){finish(null,e);}};
   img.src=url;document.body.append(dialog);dialog.showModal();
  });
 }
@@ -284,7 +284,8 @@ function open(options={}){
   }else initial.forEach((item,i)=>{if(item?.blob)prepare(layers[i],item.blob,item.name,{credit:item.credit,sourcePage:item.source});});
  });
 }
-root.SableGroupComposer={open,layeredLayout,layerRect,hitTest,drawLayers,zipPngs,crc32};
+root.SableGroupComposer={open,cropReference,layeredLayout,layerRect,hitTest,drawLayers,zipPngs,crc32};
 })(globalThis);
+
 
 

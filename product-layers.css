@@ -1,0 +1,15 @@
+.product-layer-dialog{width:min(1250px,96vw);max-width:96vw;max-height:94vh;overflow:auto;border:1px solid #c8d2cc;border-radius:16px;padding:22px;color:#21352b;background:#fff}
+.product-layer-dialog::backdrop{background:#15251c80}
+.product-layer-dialog h2{margin:0 0 8px}
+.product-layer-body{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(210px,1fr);gap:20px;align-items:start}
+.product-layer-canvas{display:block;width:100%;height:auto;border:1px solid #cad4ce;border-radius:8px;touch-action:none;cursor:move}
+.product-layer-body section{display:flex;flex-direction:column;gap:8px}
+.product-layer-body select{width:100%;padding:8px}
+.product-layer-ranges{display:grid;gap:7px}
+.product-layer-ranges label{font-size:.9rem}
+.product-layer-ranges input{display:block;width:100%}
+.product-layer-ranges output{float:right;font-variant-numeric:tabular-nums}
+.product-layer-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+@media(max-width:760px){.product-layer-body{grid-template-columns:1fr}}
+
+.product-layer-editable{touch-action:none}

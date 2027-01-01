@@ -281,7 +281,7 @@ async function save(w){
  }catch(e){message(w,e.message);}
  finally{w.use.disabled=false;}
 }
-function clearGroupPreview(w){if(w.group?.previewURL){URL.revokeObjectURL(w.group.previewURL);w.group.previewURL='';}if(w.group){w.group.preview.hidden=true;w.group.save.disabled=true;w.group.blob=null;w.group.compositionSources=null;w.group.compositionDraft=null;w.group.compositionOverlap=null;w.group.compositionShadow=null;}}
+function clearGroupPreview(w){if(w.group?.previewURL){URL.revokeObjectURL(w.group.previewURL);w.group.previewURL='';}if(w.group){w.group.preview.hidden=true;w.group.save.disabled=true;w.group.blob=null;w.group.compositionSources=null;w.group.compositionDraft=null;w.group.layerDraft=null;w.group.compositionOverlap=null;w.group.compositionShadow=null;}}
 function resetGroup(w){if(!w.group)return;const g=w.group;g.generation++;clearGroupPreview(w);for(const item of g.items)URL.revokeObjectURL(item.url);g.items=[];g.pptx=[];g.releasePptx?.();g.picker.replaceChildren();g.title.value='';g.message.textContent='';renderGroup(w);}
 function renderGroup(w){const g=w.group;if(!g)return;g.quantityWrap.hidden=g.mode.value!=='same';g.list.innerHTML='';g.items.forEach((item,i)=>{const row=document.createElement('div');row.className='montage-item';const img=document.createElement('img');img.src=item.url;img.alt='';const span=document.createElement('span');span.textContent=item.name;const b=document.createElement('button');b.className='text-btn danger';b.type='button';b.textContent='Retirer';b.onclick=()=>{URL.revokeObjectURL(item.url);g.items.splice(i,1);g.generation++;clearGroupPreview(w);renderGroup(w);};row.append(img,span,b);g.list.append(row);});g.make.disabled=!g.items.length;}
 function addGroupItem(w,blob,name,credit='',source=''){
@@ -289,12 +289,12 @@ function addGroupItem(w,blob,name,credit='',source=''){
  g.generation++;clearGroupPreview(w);g.items.push({blob,name:String(name||'Visuel produit').slice(0,100),credit:String(credit||'').slice(0,170),source:String(source||'').slice(0,350),url:URL.createObjectURL(blob)});renderGroup(w);g.panel.open=true;g.message.textContent=g.items.length+' photo(s) dans le montage.';
 }
 function montageTitle(g){return g.title.value.trim();}
-async function applyGroup(w,blob,name,credit,quantity=null,isMontage=true,sources=[]){
+async function applyGroup(w,blob,name,credit,quantity=null,isMontage=true,sources=[],parts=null,shadow=false,layers=null){
  const g=w.group,target=w.target;if(!blob)return;if(g.busy)return;g.busy=true;g.save.disabled=true;g.message.textContent='Enregistrement du visuel…';
  try{const params=new URLSearchParams({name:name||(isMontage?'Montage de produits':'Visuel PowerPoint'),credit:credit||''});if(sources.length)params.set('visualSources',JSON.stringify(sources));const media=await api('/api/media?'+params,{method:'POST',headers:{'Content-Type':blob.type},body:blob});await load();
   if(context(w.prefix)!==target){g.message.textContent='Visuel enregistré dans la médiathèque ; la création active a changé.';return;}
   if(w.prefix==='label'){target.mediaId=media.id;target.productCode='';target.photoCredit=media.credit||'';if(name)target.name=name.slice(0,100);if(isMontage)target.quantity='';persistLabels();readSelected();}
-  else globalThis.AdEditor.applyGroup(target,media,name,quantity);
+  else await globalThis.AdEditor.applyGroup(target,media,name,quantity,parts,shadow,layers);
   g.message.textContent=isMontage?'Montage enregistré. Vérifiez le nom, les prix et la contenance totale.':'Visuel PowerPoint enregistré. Vérifiez le contenu de la création.';notify('Visuel ajouté à la création.');
  }catch(e){g.message.textContent=e.message;}finally{g.busy=false;g.save.disabled=!g.blob;}
 }
@@ -327,8 +327,13 @@ function setupGroup(w){
    const view=async()=>{const token=++seq;current=null;use.disabled=true;append.disabled=true;const a=images[Number(select.value)];try{const blob=await a.blob();if(token!==seq||w.target!==target||!g.picker.contains(select))return;if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob);preview.src=url;current={blob,a};use.disabled=false;append.disabled=false;txt.textContent=a.slides.map(s=>s.text).filter(Boolean).join(' / ').slice(0,500)||'Vérifiez le visuel extrait.';}catch(err){g.message.textContent=err.message;}};
    g.releasePptx=()=>{if(url)URL.revokeObjectURL(url);url='';};const buttons=document.createElement('div');buttons.className='product-import-row';const use=document.createElement('button'),append=document.createElement('button');for(const b of [use,append]){b.type='button';b.className='btn secondary';}use.textContent='Utiliser cette image';append.textContent='Ajouter au montage';use.onclick=()=>{if(current&&w.target===target)applyGroup(w,current.blob,montageTitle(g),'',null,false);};append.onclick=async()=>{if(!current||w.target!==target)return;const {blob,a}=current;try{const result=await S.processBlob(blob);if(w.target===target)addGroupItem(w,result.blob,a.name);}catch(err){g.message.textContent=err.message;}};buttons.append(use,append);g.picker.append(title,select,preview,txt,buttons);select.onchange=view;await view();g.message.textContent='Sélectionnez une image. Les textes de la diapo sont affichés à titre indicatif ; vérifiez-les avant utilisation.';
   }catch(err){g.message.textContent=err.message;}};
- g.make.onclick=async()=>{const generation=++g.generation;clearGroupPreview(w);g.make.disabled=true;g.message.textContent='Génération du montage…';try{const blob=await globalThis.SableVisualGroup.compose(g.mode.value,g.items,g.quantity.value);if(generation!==g.generation)return;g.blob=blob;g.previewURL=URL.createObjectURL(blob);g.image.src=g.previewURL;g.preview.hidden=false;g.save.disabled=false;g.message.textContent='Vérifiez le montage avant de l’utiliser.';}catch(e){if(generation===g.generation)g.message.textContent=e.message;}finally{g.make.disabled=!g.items.length;}};
- g.save.onclick=()=>{if(!g.blob)return;const same=g.mode.value==='same',mixed=g.mode.value==='mixed',count=g.compositionDraft?.length??g.items.length,n=same?(g.compositionDraft?count:Number(g.quantity.value)):mixed?count:null,title=montageTitle(g)||(same?(g.compositionDraft?.[0]?.name||g.items[0]?.name||'Lot')+' x'+n:'');const credit=[...new Set(g.items.map(x=>x.credit).filter(Boolean))].join(' · ');const sources=g.compositionSources||g.items.map(({name,credit,source})=>({name,credit,source}));applyGroup(w,g.blob,title,credit,n,true,sources);};renderGroup(w);
+ g.make.onclick=async()=>{const generation=++g.generation;clearGroupPreview(w);g.make.disabled=true;g.message.textContent='Génération du montage…';try{const blob=await globalThis.SableVisualGroup.compose(g.mode.value,g.items,g.quantity.value);if(generation!==g.generation)return;if(w.prefix!=='label'&&globalThis.SableProductLayers){
+   const items=g.mode.value==='same'?Array.from({length:Number(g.quantity.value)},()=>g.items[0]):g.items;
+   g.layerDraft=await SableProductLayers.fromBlobs(items.map(x=>x.blob),items.map(x=>x.name));
+   if(generation!==g.generation)return;
+  }
+  g.blob=blob;g.previewURL=URL.createObjectURL(blob);g.image.src=g.previewURL;g.preview.hidden=false;g.save.disabled=false;g.message.textContent='Vérifiez le montage avant de l’utiliser.';}catch(e){if(generation===g.generation)g.message.textContent=e.message;}finally{g.make.disabled=!g.items.length;}};
+ g.save.onclick=()=>{if(!g.blob)return;const same=g.mode.value==='same',mixed=g.mode.value==='mixed',count=g.compositionDraft?.length??g.items.length,n=same?(g.compositionDraft?count:Number(g.quantity.value)):mixed?count:null,title=montageTitle(g)||(same?(g.compositionDraft?.[0]?.name||g.items[0]?.name||'Lot')+' x'+n:'');const credit=[...new Set(g.items.map(x=>x.credit).filter(Boolean))].join(' · ');const sources=g.compositionSources||g.items.map(({name,credit,source})=>({name,credit,source}));applyGroup(w,g.blob,title,credit,n,true,sources,g.compositionDraft,g.compositionShadow,g.layerDraft);};renderGroup(w);
 }
 function setup(prefix){
  const root=$(prefix+'-product-finder');if(!root)return;
@@ -707,6 +712,7 @@ function setupGoogleGallery(){
 }
 globalThis.ProductFinder={sync};if(!standalone){globalThis.SableGoogleGallery={openForCompare:openCompareGallery};setup('label');setup('ad');setupIllustration();setupGoogleGallery();}
 })();
+
 
 
 

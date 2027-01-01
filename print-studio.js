@@ -118,7 +118,7 @@ const BACKUP_FORMAT='sable-noir-creations', RAW_LIMIT=50*1024*1024;
 function snapshotFingerprint(s){return JSON.stringify([s.creations||[],s.printPlan||{slots:[],layout:'large'}]);}
 function blobBase64(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(',')[1]);reader.onerror=()=>reject(Error('Lecture du visuel impossible.'));reader.readAsDataURL(blob);});}
 async function backupBlob(s){
- const all=s.creations||[],plan=s.printPlan||{slots:[],layout:'large'},ids=new Set(all.map(c=>c.kind==='ad'?c.ad.mediaId:c.label?.mediaId).filter(Boolean)),images=[];
+ const all=s.creations||[],plan=s.printPlan||{slots:[],layout:'large'},ids=new Set(all.flatMap(c=>c.kind==='ad'?[c.ad.mediaId,...(c.ad.visualLayers||[]).map(l=>l.mediaId)]:[c.label?.mediaId]).filter(Boolean)),images=[];
  const media=[...ids].map(id=>s.media.find(m=>m.id===id&&m.type.startsWith('image/')));
  if(media.some(m=>!m))throw Error('Un visuel enregistré est introuvable.');
  if(media.reduce((sum,m)=>sum+m.size,0)>RAW_LIMIT)throw Error('Les visuels dépassent 50 Mo : réduisez la bibliothèque d’images avant de la sauvegarder sur disque.');
@@ -185,7 +185,7 @@ async function restoreBackup(file){
  for(const c of value.creations){
   if(!validId(c.id)||seen.has(c.id))throw Error('Identifiant de création invalide.');seen.add(c.id);
   if(c.kind==='yellow'){if(!c.label||!['type','brand','name','price','old','quantity','unit','note'].every(k=>typeof c.label[k]==='string')||!validLabelForPrint(c.label))throw Error('Une étiquette de la sauvegarde est invalide.');if(c.label.mediaId&&!imgIds.has(c.label.mediaId))throw Error('Un visuel manque dans la sauvegarde.');}
-  else if(c.kind==='ad'){c.ad=A.sanitize(c.ad);if(c.ad.mediaId&&!imgIds.has(c.ad.mediaId))throw Error('Un visuel manque dans la sauvegarde.');}
+  else if(c.kind==='ad'){c.ad=A.sanitize(c.ad);if([c.ad.mediaId,...(c.ad.visualLayers||[]).map(l=>l.mediaId)].some(id=>id&&!imgIds.has(id)))throw Error('Un visuel manque dans la sauvegarde.');}
   else throw Error('Modèle de création inconnu.');
  }
  if(value.printPlan.slots.some(id=>!seen.has(id)))throw Error('Planche de sauvegarde invalide.');
@@ -201,7 +201,7 @@ async function restoreBackup(file){
   state=await api('/api/state');
   const existing=new Map(records().map(c=>[c.id,c])),creationMap=new Map(),newRecords=[];
   for(const c of value.creations){
-   let record=c.kind==='yellow'?{id:c.id,kind:'yellow',label:{...c.label,mediaId:c.label.mediaId?idMap.get(c.label.mediaId):null}}:{id:c.id,kind:'ad',ad:{...c.ad,mediaId:c.ad.mediaId?idMap.get(c.ad.mediaId):null}};
+   let record=c.kind==='yellow'?{id:c.id,kind:'yellow',label:{...c.label,mediaId:c.label.mediaId?idMap.get(c.label.mediaId):null}}:{id:c.id,kind:'ad',ad:{...c.ad,mediaId:c.ad.mediaId?idMap.get(c.ad.mediaId):null,visualLayers:(c.ad.visualLayers||[]).map(l=>({...l,mediaId:idMap.get(l.mediaId)}))}};
    const match=existing.get(record.id);
    if(match&&sameCreation(match,record)){creationMap.set(c.id,match.id);continue;}
    if(match)record.id=uid();creationMap.set(c.id,record.id);newRecords.push(record);

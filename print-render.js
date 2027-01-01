@@ -20,7 +20,8 @@ async function renderTile(canvas,creation,{yellowImage,imageFor,format}){
   globalThis.sableNoirDrawTicket(ctx,await yellowImage(),creation.label,pos.x,pos.y,pos.w,pos.h,format,photo);
  }else{
   const image=creation.ad.mediaId?await imageFor(creation.ad.mediaId):null;
-  globalThis.SableAd.render(ctx,creation.ad,image);
+  const productLayers=creation.ad.visualLayers?.length?await Promise.all(creation.ad.visualLayers.map(async l=>({...l,image:await imageFor(l.mediaId)}))):null;
+  globalThis.SableAd.render(ctx,creation.ad,image,{productLayers});
  }
 }
 async function renderPage(plan,creations,options){
@@ -43,3 +44,4 @@ async function renderPage(plan,creations,options){
 }
 globalThis.SablePrint={geometry,renderTile,renderPage};
 })();
+

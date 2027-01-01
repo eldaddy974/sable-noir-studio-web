@@ -5,7 +5,7 @@ const el=(tag,cls='',text='')=>{const n=document.createElement(tag);if(cls)n.cla
 const btn=text=>{const b=el('button','btn secondary',text);b.type='button';return b;};
 const adLabels={mainBg:'Fond principal',bg:'Fond secondaire',accent:'Fond du prix',textColor:'Texte principal',backgroundTextColor:'Texte de l’accroche',priceTextColor:'Texte du prix'};
 const labelLabels={background:'Fond extérieur',paper:'Fond de l’étiquette',text:'Texte',price:'Prix',signature:'Signature'};
-function open({kind,get,change,render,hasImage=()=>true,initialZone='style',applyAll=null,textFieldFor=null,onClose=()=>{}}){
+function open({kind,get,change,render,hasImage=()=>true,initialZone='style',applyAll=null,textFieldFor=null,openProducts=null,onClose=()=>{}}){
  const ad=kind==='ad',dialog=el('dialog','vw-dialog'),head=el('div','vw-head'),close=btn('Terminer'),title=el('h2','','Couleurs et visuel');
  head.append(title,close);const grid=el('div','vw-grid'),stage=el('div','vw-stage'),canvas=el('canvas'),panel=el('div','vw-panel'),hint=el('p','vw-hint','Cliquez sur une zone de l’aperçu pour régler sa couleur.');
  canvas.width=ad?960:626;canvas.height=ad?540:358;canvas.setAttribute('aria-label','Aperçu de la création, cliquez sur une zone');
@@ -40,7 +40,10 @@ function open({kind,get,change,render,hasImage=()=>true,initialZone='style',appl
   for(const [k,l] of choices)chooser.append(new Option(l,k));chooser.value=zone;
   chooser.onchange=()=>{zone=chooser.value;rebuild();};
   const cl=el('label','vw-label','Zone à personnaliser');cl.append(chooser);panel.append(cl);
-  if(zone==='image'){
+  if(zone==='image'&&ad&&openProducts){
+   panel.append(el('p','vw-hint','Ajustez chaque produit directement sur la diapositive.'));
+   const edit=btn('Ajuster chaque produit');edit.onclick=()=>openProducts();panel.append(edit);
+  }else if(zone==='image'){
    panel.append(el('p','vw-hint','Ajustez le cadrage du produit en regardant l’aperçu.'));
    const specs=[['scale','Taille',35,250,100,'%'],['rotation','Orientation',-180,180,1,'°'],['x','Position horizontale',-45,45,1,'%'],['y','Position verticale',-45,45,1,'%']];
    const outputs=new Map();

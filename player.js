@@ -82,6 +82,12 @@ function contrast(hex){const r=parseInt(hex.slice(1,3),16),g=parseInt(hex.slice(
 const mediaKey=m=>cloud?new URL('cached-media/'+encodeURIComponent(m.id),location.href).href:new URL(m.url,location.origin).href;
 async function mediaURL(m){if(!preview&&'caches' in window){try{const cache=await deadline(caches.open(CACHE),800);const cached=await deadline(cache.match(mediaKey(m)),800);if(cached){const blob=await deadline(cached.blob(),800);return {url:URL.createObjectURL(blob),blob:true};}}catch{}}
   return {url:m.url,blob:false};}
+async function layerPicture(id){
+ const m=config.media.find(x=>x.id===id);if(!m)throw Error('Produit absent');
+ const src=await deadline(mediaURL(m),2500);
+ try{const img=new Image();if(cloud)img.crossOrigin='anonymous';img.src=src.url;await deadline(img.decode(),5000);return img;}
+ finally{if(src.blob)URL.revokeObjectURL(src.url);}
+}
 function deadline(p,ms){let timeout;return Promise.race([p,new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('Délai de chargement dépassé')),ms);})]).finally(()=>clearTimeout(timeout));}
 function fetchWithTimeout(url,init={},api=false){const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000),request=api&&cloud?cloud.request:fetch;
  return request(url,{...init,signal:controller.signal}).finally(()=>clearTimeout(timeout));}
@@ -96,9 +102,11 @@ async function next(){const list=eligible();const key=keyFor(list);if(key!==acti
    if(c.kind==='slide'){
     let picture=null;const m=config.media.find(x=>x.id===c.mediaId);
     if(m){try{const source=await deadline(mediaURL(m),2500);if(token!==myToken){if(source.blob)URL.revokeObjectURL(source.url);return;}if(source.blob)currentUrl=source.url;picture=new Image();if(cloud)picture.crossOrigin='anonymous';picture.src=source.url;await deadline(picture.decode(),5000);}catch{picture=null;}}
+    let productLayers=null;
+    if(c.visualLayers?.length){try{productLayers=await Promise.all(c.visualLayers.map(async l=>({...l,image:await layerPicture(l.mediaId)})));}catch{productLayers=null;}}
     if(token!==myToken)return;
     const frame=createFrame();
-    try{globalThis.SableAd.mountAnimated(frame,c,picture);}catch(e){const canvas=document.createElement('canvas');canvas.width=1920;canvas.height=1080;globalThis.SableAd.render(canvas.getContext('2d'),c,picture);frame.replaceChildren(canvas);}
+    try{globalThis.SableAd.mountAnimated(frame,c,picture,{productLayers});}catch(e){const canvas=document.createElement('canvas');canvas.width=1920;canvas.height=1080;globalThis.SableAd.render(canvas.getContext('2d'),c,picture,{productLayers});frame.replaceChildren(canvas);}
     presentFrame(frame);
     schedule(advance,c.duration*1000);return;
    }
@@ -135,7 +143,7 @@ async function poll(){if(updating)return;updating=true;try{
  if(!r.ok)throw Error(r.status===403&&preview?'Aperçu réservé au compte équipe.':'Chargement impossible (HTTP '+r.status+').');
  const data=await r.json();if(!validConfig(data))throw Error('Playlist invalide.');
  let fresh=data;
- if(preview){const wanted=new Set(data.campaigns.filter(c=>c.enabled!==false&&c.mediaId).map(c=>c.mediaId));fresh={version:data.revision,campaigns:data.campaigns,hours:data.hours,media:data.media.filter(m=>wanted.has(m.id))};}
+ if(preview){const wanted=new Set(data.campaigns.filter(c=>c.enabled!==false).flatMap(c=>[c.mediaId,...(c.visualLayers||[]).map(l=>l.mediaId)]).filter(Boolean));fresh={version:data.revision,campaigns:data.campaigns,hours:data.hours,media:data.media.filter(m=>wanted.has(m.id))};}
  const changed=!config||config.version!==fresh.version;
  // Make the playlist usable immediately; refresh signed URLs even when the version is unchanged.
  config=fresh;
@@ -175,4 +183,5 @@ if(preview){
 }
 if(config)next();else waiting(preview?'Chargement de la playlist du brouillon…':'En attente d’une playlist publiée');syncToolbar();
 poll();setInterval(poll,15000);setInterval(()=>{if(config&&keyFor(eligible())!==activeKey)next();},1000);
+
 
