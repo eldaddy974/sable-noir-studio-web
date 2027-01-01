@@ -198,7 +198,14 @@ $('campaign-form').onsubmit=async e=>{e.preventDefault();const start=$('campaign
   if(kind==='message'&&!$('campaign-title').value.trim()&&!$('campaign-message').value.trim()){notify('Ajoutez un titre ou un message.',true);return;}
   const old=state.campaigns.find(x=>x.id===editId);const c={id:editId||uid(),kind,name:$('campaign-name').value.trim(),duration:Number($('campaign-duration').value),start,end,enabled:old?.enabled??true,...(kind==='media'?{mediaId:$('campaign-media').value}:{title:$('campaign-title').value,message:$('campaign-message').value,bg:$('campaign-bg').value})};
   const next=state.campaigns.map(x=>x.id===editId?c:x);if(!editId)next.push(c);if(await saveCampaigns(next))resetCampaign();};
-$('publish').onclick=async()=>{if(busy)return;if(!confirm('Publier le brouillon ? Le lecteur recevra cette playlist et le planning enregistrés.'))return;busy=true;$('publish').disabled=true;try{state=await api('/api/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:state.revision})});refresh();notify('Playlist publiée avec succès.');}catch(e){notify(e.message,true);}finally{busy=false;$('publish').disabled=false;}};
+async function publishPlaylist({confirmed=false}={}){
+ if(busy)return false;
+ if(!confirmed&&!confirm('Publier le brouillon ? Le lecteur recevra cette playlist et le planning enregistrés.'))return false;
+ busy=true;$('publish').disabled=true;
+ try{state=await api('/api/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({revision:state.revision})});refresh();notify('Playlist publiée avec succès.');return true;}
+ catch(e){notify(e.message,true);return false;}finally{busy=false;$('publish').disabled=false;}
+}
+$('publish').onclick=()=>publishPlaylist();
 function renderMedia(){const q=$('media-search').value.toLowerCase();const found=state.media.filter(m=>m.name.toLowerCase().includes(q));$('media-grid').innerHTML=found.length?found.map(m=>'<article class="media-card">'+mediaThumb(m)+'<div class="media-card-body"><strong>'+esc(m.name)+'</strong><small>'+esc(m.type)+' · '+(m.size/1024/1024).toFixed(1)+' Mo</small><button class="icon-btn" data-use="'+esc(m.id)+'">Ajouter à la playlist</button> <button class="icon-btn danger" data-remove="'+esc(m.id)+'">Supprimer</button></div></article>').join(''):'<div class="empty-state">Aucun média trouvé.</div>';
   $('media-grid').querySelectorAll('[data-use]').forEach(b=>b.onclick=()=>{show('campaigns');resetCampaign();$('campaign-media').value=b.dataset.use;$('campaign-name').value=state.media.find(m=>m.id===b.dataset.use)?.name||'';});
   $('media-grid').querySelectorAll('[data-remove]').forEach(b=>b.onclick=async()=>{if(!confirm('Supprimer définitivement ce média ?'))return;try{await api('/api/media/'+b.dataset.remove,{method:'DELETE'});await load();notify('Média supprimé.');}catch(e){notify(e.message,true);}});}

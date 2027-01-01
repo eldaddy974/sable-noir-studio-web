@@ -14,7 +14,7 @@
   <script defer src="print-render.js?v=1.0.61"></script>
   <script defer src="preview-screen.js?v=1.0.61"></script>
   <script defer src="campaign-reorder.js?v=1.0.61"></script>
-  <script defer src="app.js?v=1.0.61"></script>
+  <script defer src="app.js?v=1.0.83"></script>
   <script defer src="campaign-edit.js?v=1.0.61"></script>
   <script defer src="ad-editor.js?v=1.0.74"></script>
   <script defer src="print-studio.js?v=1.0.61"></script>
@@ -31,10 +31,11 @@
   <script defer src="pptx-quality.js?v=1.0.80"></script>
   <script defer src="pptx-layout.js?v=1.0.72"></script>
   <script defer src="pptx-photos.js?v=1.0.80"></script>
-  <link rel="stylesheet" href="studio-import-workspace.css?v=1.0.82">
-  <script defer src="studio-import-workspace.js?v=1.0.82"></script>
-  <script defer src="pptx-draft.js?v=1.0.82"></script>
-  <script defer src="ote-batch.js?v=1.0.82"></script>
+  <link rel="stylesheet" href="studio-import-workspace.css?v=1.0.83">
+  <script defer src="studio-batch-tools.js?v=1.0.83"></script>
+  <script defer src="studio-import-workspace.js?v=1.0.83"></script>
+  <script defer src="pptx-draft.js?v=1.0.83"></script>
+  <script defer src="ote-batch.js?v=1.0.83"></script>
 <style id="print-page-style"></style>
 
 </head>
@@ -59,7 +60,7 @@
     </div>
   </aside>
   <main>
-    <header class="topbar"><div id="breadcrumb">Création <span>/</span> Étiquettes jaunes</div><div class="topbar-actions"><small class="helper" aria-label="Version du Studio">v1.0.82</small><div class="status" id="app-status" role="status">Prêt</div><button class="btn secondary server-nav" id="refresh-state" type="button" aria-label="Actualiser les campagnes et les médias">Actualiser</button></div></header>
+    <header class="topbar"><div id="breadcrumb">Création <span>/</span> Étiquettes jaunes</div><div class="topbar-actions"><small class="helper" aria-label="Version du Studio">v1.0.83</small><div class="status" id="app-status" role="status">Prêt</div><button class="btn secondary server-nav" id="refresh-state" type="button" aria-label="Actualiser les campagnes et les médias">Actualiser</button></div></header>
     <div class="main-content">
       <section id="view-labels" class="view">
         <div class="page-head"><div><h1>Étiquettes jaunes</h1><p>Préparez vos prix, puis imprimez une planche de six étiquettes.</p></div><div class="page-actions"><button class="btn secondary" id="clear-labels">Nouvelle planche</button><button class="btn secondary" id="print-labels">Imprimer</button><button class="btn primary" id="download-pdf">Télécharger le PDF</button></div></div>
@@ -121,6 +122,8 @@
         <div class="page-head"><div><h1>Créateur de publicités</h1><p>Créez une publicité individuelle ou importez les promotions mensuelles.</p></div><div class="page-actions"><button type="button" class="btn primary" id="ad-open-single">Créer une publicité individuelle</button><a class="btn secondary server-nav" id="ad-ote-import-shortcut" href="#ad-ote-batch">Importer PowerPoint Oté</a><button class="btn secondary" id="ad-reset">Nouvelle création</button><button class="btn secondary" id="ad-export-pdf">PDF A4</button><button class="btn primary" id="ad-export-png">Télécharger PNG</button></div></div>
         <section class="panel ote-import-panel server-nav"><details id="ad-ote-batch" class="visual-group pptx-draft"><summary>Importer les promotions mensuelles (Oté)</summary>
           <div class="ote-batch"><p class="helper">Choisissez le PowerPoint. Les textes et les visuels sont réunis dans une seule liste à vérifier.</p>
+          <label for="ote-batch-zip">ZIP des photos originales (facultatif)</label>
+          <input id="ote-batch-zip" type="file" accept=".zip,application/zip">
           <label for="ote-batch-file">Choisir le PowerPoint</label>
           <input id="ote-batch-file" type="file" accept=".ppt,.pptx,.pptm,.pps,.ppsx,.ppsm,.pot,.potx,.potm" aria-describedby="ote-batch-status">
           <button id="ote-batch-open-single" type="button" class="btn secondary">Créer une publicité individuelle</button>

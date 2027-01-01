@@ -59,32 +59,49 @@ function resumeButton(){resume.hidden=!previous();}
 function persist(rows,ids,name){
  try{localStorage.setItem(KEY,JSON.stringify({fileName:name,rows:rows.map((r,i)=>({id:r.id,number:r.number,source:r.source||[],needsVisual:!!ids[i],ad:{...r.ad,mediaId:ids[i]||null}}))}));resumeButton();}catch{}
 }
-const schedule=document.createElement('details');schedule.className='iw-extra';schedule.hidden=true;
-schedule.innerHTML='<summary>Dates et durée de diffusion</summary><div class="iw-fields"><label class="iw-field">Début (facultatif)<input type="date" data-start></label><label class="iw-field">Fin (facultatif)<input type="date" data-end></label><label class="iw-field">Durée par publicité en secondes<input type="number" min="2" max="180" value="10" data-duration></label><p class="helper">Les publicités seront ajoutées au brouillon. La publication reste à votre initiative.</p></div>';
-host.before(schedule);
+const zipInput=document.getElementById('ote-batch-zip');let initialZip=null;
+if(zipInput)zipInput.onchange=()=>{initialZip=zipInput.files?.[0]||null;if(initialZip&&workspace&&!workspace.busy)workspace.loadZip(initialZip);};
+const schedule=document.createElement('section');schedule.className='iw-schedule';
+schedule.innerHTML='<h4>Diffusion du lot</h4><div class="iw-schedule-grid"><label class="iw-field">Période<select data-period></select></label><label class="iw-field" data-manual hidden>Début<input type="date" data-start></label><label class="iw-field" data-manual hidden>Fin incluse<input type="date" data-end></label><label class="iw-field">Durée par publicité (secondes)<input type="number" min="2" max="180" value="10" data-duration></label></div><p class="helper" data-range></p>';
+const T=globalThis.SableBatchTools,period=schedule.querySelector('[data-period]');
+for(const [v,label] of [['1','Mois prochain'],['2','Mois suivant après celui-ci'],['0','Mois en cours'],['manual','Dates personnalisées']])period.append(new Option(v==='manual'?label:label+' · '+T.monthRange(Number(v)).label,v));
+period.value='1';
+function updatePeriod(){const manual=period.value==='manual';for(const el of schedule.querySelectorAll('[data-manual]'))el.hidden=!manual;
+ const r=manual?null:T.monthRange(Number(period.value));schedule.querySelector('[data-range]').textContent=manual?'Dates facultatives, selon le planning souhaité.':'Du '+r.start+' au '+r.end+' inclus · heure de La Réunion.';}
+period.onchange=updatePeriod;updatePeriod();
+function getSchedule(){return T.scheduleFor(period.value,schedule.querySelector('[data-start]').value,schedule.querySelector('[data-end]').value,schedule.querySelector('[data-duration]').value);}
 function records(rows,ids){return rows.map((r,i)=>{
  const ad=A.sanitize({...r.ad,template:r.ad.fields.oldPrice?'crossed':'price',mediaId:ids[i]||null});
  return {id:r.id,kind:'ad',ad};
 });}
 function mount(doc,rows,name){
- workspace?.destroy();schedule.hidden=false;
+ workspace?.destroy();
  rows.forEach(r=>{r.id=r.id||uid();});
  const actions=[
-  {label:'Enregistrer dans Mes créations',primary:true,async run(rs,ids,report){const cs=records(rs,ids);if(await PrintStudio.saveRecords(cs)){persist(rs,ids,name);report('Toutes les promotions sont enregistrées dans Mes créations.');return true;}else report('Enregistrement non effectué. Vérifiez le message du Studio.');}},
+  {label:'Enregistrer dans Mes créations',async run(rs,ids,report){const cs=records(rs,ids);if(await PrintStudio.saveRecords(cs)){persist(rs,ids,name);report('Toutes les promotions sont enregistrées dans Mes créations.');return true;}else report('Enregistrement non effectué. Vérifiez le message du Studio.');}},
   {label:'Télécharger le PDF A4',async run(rs,ids,report){await PrintStudio.exportCreations(records(rs,ids),'large','promotions-ote');persist(rs,ids,name);report('PDF A4 prêt.');return true;}},
-  {label:'Ajouter au brouillon de diffusion',async run(rs,ids,report){
-   const start=schedule.querySelector('[data-start]').value,end=schedule.querySelector('[data-end]').value,duration=Number(schedule.querySelector('[data-duration]').value);
-   const cs=records(rs,ids),next=campaigns(state.campaigns,cs,{start,end,duration});
-   if(await saveCampaigns(next,cs.at(-1)?.id)){persist(rs,ids,name);report('Publicités ajoutées au brouillon de diffusion. Rien n’a été publié.');return true;}else report('Brouillon non modifié. Vérifiez le message du Studio.');
+  {label:'Ajouter au brouillon de diffusion',before:()=>{getSchedule();},async run(rs,ids,report){
+   const cs=records(rs,ids),next=campaigns(state.campaigns,cs,getSchedule());
+   if(await saveCampaigns(next,cs.at(-1)?.id)){persist(rs,ids,name);report('Publicités ajoutées au brouillon. Rien n’a été publié.');return true;}else report('Brouillon non modifié. Vérifiez le message du Studio.');
+  }},
+  {label:'Publier toute la boucle',primary:true,before:()=>{
+   const range=getSchedule();return confirm('Publier la boucle complète ? Les '+rows.length+' publicités seront ajoutées au brouillon, puis toute la playlist et le planning enregistrés seront envoyés au lecteur. Période du lot : '+(range.start||'sans début')+' au '+(range.end||'sans fin')+'.');
+  },async run(rs,ids,report){
+   const cs=records(rs,ids),next=campaigns(state.campaigns,cs,getSchedule());
+   if(!await saveCampaigns(next,cs.at(-1)?.id)){report('Publication annulée. Le brouillon n’a pas été modifié.');return;}
+   persist(rs,ids,name);
+   if(await publishPlaylist({confirmed:true}))report('Boucle publiée sur le lecteur.');
+   else report('Le lot est dans le brouillon. La publication a échoué, vous pouvez réessayer.');
+   return true;
   }}
  ];
- workspace=globalThis.SableImportWorkspace.mount(host,{doc,rows,kind:'ote',fileName:name,actions});
+ workspace=globalThis.SableImportWorkspace.mount(host,{doc,rows,kind:'ote',fileName:name,actions,initialZip,externalZip:true,onBusy:on=>{file.disabled=on;if(zipInput)zipInput.disabled=on;resume.disabled=on;},footerExtra:schedule,getDuration:()=>schedule.querySelector('[data-duration]').value});
  status.textContent='';resumeButton();
 }
 file.onchange=async e=>{
  const f=e.target.files?.[0];e.target.value='';if(!f||workspace?.busy)return;
  if(workspace?.dirty&&!confirm('Remplacer le lot en cours ? Les modifications non enregistrées seront perdues.'))return;
- const seq=++sequence;workspace?.destroy();workspace=null;host.replaceChildren();schedule.hidden=true;file.disabled=true;resume.disabled=true;
+ const seq=++sequence;workspace?.destroy();workspace=null;host.replaceChildren();file.disabled=true;resume.disabled=true;
  const started=Date.now(),tick=setInterval(()=>status.textContent='Lecture du PowerPoint · '+Math.floor((Date.now()-started)/1000)+' s',1000);
  status.textContent='Lecture du PowerPoint…';
  try{const doc=await SableVisualGroup.readPptxDocument(f);if(seq!==sequence)return;const rows=planOte(doc);

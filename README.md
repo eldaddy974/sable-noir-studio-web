@@ -36,6 +36,34 @@ Lens sur mobile. Activez « Déplacer au doigt » pour déplacer un calque sur
 l’aperçu. Les réglages de position restent disponibles.
 
 
+## Comparatif et diffusion du lot — Studio 1.0.83
+
+Dans **Publicités écran**, ouvrez **Importer les promotions mensuelles (Oté)**.
+Vous pouvez choisir le ZIP des photos avant le PowerPoint. Les noms et les
+contenances servent à proposer des photos. Le Studio compare aussi les
+visuels disponibles pour les rapprocher des diapositives. Une proposition
+reste à vérifier. Choisissez le visuel PowerPoint ou la proposition ZIP pour
+chaque diapositive. Le bouton **Associer les correspondances fiables** applique
+les associations visuellement reconnues. La galerie permet de choisir d’autres
+photos et de chercher dans tout le ZIP.
+
+Le thème et les couleurs se règlent pour la diapositive affichée. Utilisez
+**Appliquer cette apparence à tout le lot** pour les reprendre partout.
+L’aperçu final reste à droite sur ordinateur. **Animation en plein écran**
+affiche la publicité courante. **Prévisualiser la boucle** fait défiler le lot
+avec les commandes de lecture.
+
+En bas, choisissez le mois en cours, le mois prochain, le mois suivant ou des
+dates personnalisées. Les mois et les dates suivent le calendrier de La
+Réunion. **Publier toute la boucle** ajoute ou met à jour les publicités du
+lot dans le brouillon puis publie la playlist et le planning enregistrés,
+après confirmation. Les autres contenus du brouillon sont conservés.
+L’enregistrement dans Mes créations et l’export PDF restent disponibles.
+
+Les étiquettes jaunes disposent du même comparatif PowerPoint et ZIP.
+Tests avec Node 20 ou plus récent
+`node --test tests/studio-batch-tools.test.cjs tests/studio-import-workspace.test.cjs`.
+
 ## Import PowerPoint simplifié — Studio 1.0.82
 
 Dans **Publicités écran**, ouvrez **Importer les promotions mensuelles (Oté)**.
