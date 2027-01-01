@@ -36,3 +36,14 @@ test('une image répétée est téléversée une seule fois',async()=>{
  let count=0;const out=await L.materialize([{blob,frame},{blob,frame:{...frame,x:.7}}],async()=>{count++;return 'source';});
  assert.equal(count,1);assert.equal(out[1].frame.x,.7);
 });
+
+test('chaque coin peut agrandir et orienter autour du centre',()=>{
+ const frame={x:.5,y:.5,w:.2,h:.6,rotation:10},g={cx:100,cy:100};
+ for(const [x,y] of [[-20,-60],[20,-60],[20,60],[-20,60]]){
+  const angle=.3,k=1.2,end={x:100+k*(x*Math.cos(angle)-y*Math.sin(angle)),y:100+k*(x*Math.sin(angle)+y*Math.cos(angle))};
+  const out=L.cornerTransform(frame,g,{x:100+x,y:100+y},end);
+  assert.ok(Math.abs(out.w-.24)<1e-8);
+  assert.ok(Math.abs(out.rotation-(10+angle*180/Math.PI))<1e-8);
+  assert.equal(out.x,frame.x);
+ }
+});

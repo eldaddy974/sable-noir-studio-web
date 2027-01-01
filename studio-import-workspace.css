@@ -99,3 +99,6 @@
 .iw-selection-status::before{content:"";display:inline-block;width:.8rem;height:.8rem;margin-right:.45rem;border:2px solid #b6cfc0;border-top-color:#315b49;border-radius:50%;vertical-align:-.1rem;animation:iw-spin .8s linear infinite}
 @keyframes iw-spin{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.iw-selection-status::before{animation:none}}
+/* Let the canvas receive product gestures. Text zones remain clickable. */
+.iw-slide-editable .iw-zone[data-zone="image"],
+.iw-slide-editable .iw-zone[data-zone="style"]{pointer-events:none}

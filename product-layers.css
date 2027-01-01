@@ -13,3 +13,8 @@
 @media(max-width:760px){.product-layer-body{grid-template-columns:1fr}}
 
 .product-layer-editable{touch-action:none}
+.product-inline-tuning{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.5rem 1rem;margin:.75rem 0;border:1px solid #c5d8cc;border-radius:10px;padding:.7rem}
+.product-inline-tuning p{grid-column:1/-1;margin:0;font-size:.85rem;color:#486054}
+.product-inline-tuning label{display:block;font-size:.85rem}
+.product-inline-tuning input{display:block;width:100%;padding:0;min-height:24px}
+.product-inline-tuning output{float:right;font-variant-numeric:tabular-nums}

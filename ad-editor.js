@@ -65,26 +65,37 @@ function imageSource(){
  return '';
 }
 function clearLocal(){if(localImageURL){URL.revokeObjectURL(localImageURL);localImageURL='';}localImageName='';}
+// Cache by source so simultaneous slide and product requests cannot replace
+// each other's pending image. Failed requests can be retried on the next draw.
+const sourceImages=new Map();
+async function loadImage(source){
+ if(!source)return null;
+ if(!sourceImages.has(source)){
+  const pending=(async()=>{
+   let url=source,temporary=false;
+   try{
+    if(source.startsWith('studio-media:')){
+     const r=await L.retry(async()=>{const response=await StudioCloud.request('/media/'+encodeURIComponent(source.slice(13)));
+      if(!response.ok)throw Error('Le visuel associé est inaccessible. Réessayez ou reconnectez-vous.');return response;});
+     const blob=await r.blob();if(!blob.type.startsWith('image/'))throw Error('Le média associé n’est pas une image.');
+     url=URL.createObjectURL(blob);temporary=true;
+    }
+    const img=new Image();if(!temporary)img.crossOrigin='anonymous';img.src=url;await img.decode();return img;
+   }finally{if(temporary)URL.revokeObjectURL(url);}
+  })().catch(e=>{sourceImages.delete(source);throw e;});
+  sourceImages.set(source,pending);
+  if(sourceImages.size>40)sourceImages.delete(sourceImages.keys().next().value);
+ }
+ return sourceImages.get(source);
+}
 async function resolveImage(source){
- if(!source)return null;if(source===imageCacheSource){if(imageCache)return imageCache;if(imagePromise)return imagePromise;}
- imageCacheSource=source;imageCache=null;
- const pending=(async()=>{
-  let url=source,temporary=false;
-  try{
-   if(source.startsWith('studio-media:')){
-    const id=source.slice('studio-media:'.length),r=await StudioCloud.request('/media/'+encodeURIComponent(id));
-    if(!r.ok)throw Error('Le visuel associé est inaccessible. Actualisez le Studio ou reconnectez-vous.');
-    const blob=await r.blob();if(!blob.type.startsWith('image/'))throw Error('Le média associé n’est pas une image.');
-    url=URL.createObjectURL(blob);temporary=true;
-   }
-   const img=new Image();if(!temporary)img.crossOrigin='anonymous';img.src=url;await img.decode();
-   if(imageCacheSource===source)imageCache=img;return img;
-  }finally{if(temporary)URL.revokeObjectURL(url);}
- })().catch(err=>{if(imageCacheSource===source){imagePromise=null;imageCache=null;}throw err;});
- imagePromise=pending;return pending;
+ if(!source)return null;
+ imageCacheSource=source;
+ const img=await loadImage(source);if(imageCacheSource===source)imageCache=img;
+ return img;
 }
 const L=globalThis.SableProductLayers;
-const layerImage=id=>resolveImage('studio-media:'+id);
+const layerImage=id=>loadImage('studio-media:'+id);
 const layerCache=L.cachedLoader(layerImage);
 async function uploadLayer(blob,name){
  const m=await api('/api/media?name='+encodeURIComponent((name||'Produit').slice(0,160)),{method:'POST',headers:{'Content-Type':blob.type},body:blob});return m.id;
@@ -98,16 +109,17 @@ async function editLayers(){
  const target=draft;
  try{
   if(standalone)throw Error('Connectez-vous au Studio pour enregistrer les produits séparément.');
-  const img=await resolveImage(imageSource()),initial=await L.initial(target,img,layerImage);
+  $('ad-product-layers').disabled=true;
+  const img=target.visualLayers?.length?null:await L.retry(()=>resolveImage(imageSource())),initial=await L.initial(target,img,layerImage);
   await L.open({ad:target,initial,reference:imageSource()?referenceBlob:null,replaceReference:!target.visualLayers?.length,
    onApply:async list=>{const layers=await L.materialize(list,uploadLayer);
     if(draft!==target)throw Error('La création a changé.');
     target.visualLayers=layers;target.mediaId=target.mediaId||layers[0].mediaId;
     persist();await load();refreshMedia();}});
- }catch(e){notify(e.message,true);}
+ }catch(e){notify(e.message,true);}finally{$('ad-product-layers').disabled=false;}
 }
 $('ad-product-layers').onclick=editLayers;
-let productEditor=null;
+let productEditor=null,productTuning=null,previewImage=null;
 let previewScreen=null,imageEditor=null,campaignNameAuto=true;
 function defaultCampaignName(){
  return String(draft.fields.product||draft.fields.title||'').trim().slice(0,100);
@@ -125,16 +137,25 @@ $('ad-name').onblur=()=>syncCampaignName();
   editingId=restoredEdit.id;libraryId=null;campaignNameAuto=restoredEdit.autoName!==false;
   $('ad-name').value=restoredEdit.name||'';$('ad-start').value=restoredEdit.start||'';$('ad-end').value=restoredEdit.end||'';$('ad-duration').value=restoredEdit.duration||'8';
  }
+function directEntries(){
+ if(draft.visualLayers?.length)return layerCache.peek(draft)||[];
+ const canvas=$('ad-preview');return previewImage?L.single(draft,previewImage,canvas.getContext('2d')):[];
+}
+function changeDirect(l){
+ if(!draft.visualLayers?.length)L.applySingle(draft,l.image,l.frame,$('ad-preview').getContext('2d'));
+}
 function paintPreview(ctx,img){
+ previewImage=img;
  A.render(ctx,draft,img,{placeholders:true,productLayers:layerCache.peek(draft)});
- $('ad-preview').classList.toggle('product-layer-editable',!!draft.visualLayers?.length);
- if(draft.visualLayers?.length){$('ad-visual-tuning').hidden=true;}else imageEditor?.afterPaint(ctx,img);productEditor?.handles();
- previewScreen?.update(img);
+ $('ad-visual-tuning').hidden=!directEntries().length;
+ $('ad-preview').classList.toggle('product-layer-editable',!!directEntries().length);
+ productEditor?.handles();productTuning?.sync();previewScreen?.update(img);
 }
 function drawPreview(){
  const canvas=$('ad-preview'),ctx=canvas?.getContext?.('2d');if(!ctx)return;
  const source=imageSource(),g=++generation;
- if(draft.visualLayers?.length&&!layerCache.peek(draft))layerCache.ready(draft).then(()=>{if(g===generation)drawPreview();}).catch(()=>{if(g===generation)$('ad-image-name').textContent='Un produit ne peut pas être chargé.';});
+ if(source!==imageCacheSource){imageCacheSource=source;imageCache=null;}
+ if(draft.visualLayers?.length&&!layerCache.peek(draft))layerCache.ready(draft).then(()=>{if(g===generation)drawPreview();}).catch(()=>{if(g===generation)$('ad-image-name').textContent='Un produit ne peut pas être chargé. Actualisez pour réessayer.';});
  paintPreview(ctx,source===imageCacheSource?imageCache:null);
  if(source&&!(source===imageCacheSource&&imageCache))resolveImage(source).then(img=>{if(g===generation)paintPreview(ctx,img);}).catch(()=>{if(g===generation)$('ad-image-name').textContent='Ce visuel ne peut pas être chargé.';});
 }
@@ -442,7 +463,7 @@ $('ad-visual-style').onclick=()=>openVisualWorkbench();
  const canvas=$('ad-preview');let start=null;
  canvas.addEventListener('pointerdown',e=>{start=[e.clientX,e.clientY];},true);
  canvas.addEventListener('click',e=>{
-  if(!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])>6)return;
+  if(productEditor?.ownsClick()||!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])>6)return;
   // The dialog also provides keyboard-accessible zone selection.
   const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*1920,y=(e.clientY-r.top)/r.height*1080;
   const zones=globalThis.SableSlideEditor.zones(draft,!!imageSource());
@@ -450,9 +471,10 @@ $('ad-visual-style').onclick=()=>openVisualWorkbench();
   openVisualWorkbench(found?.[0]||'style');
  },true);
 }
-imageEditor=globalThis.SableAdControls?.mountImageEditor({host:$('ad-visual-tuning'),canvas:$('ad-preview'),id:'ad-visual',getAd:()=>draft,change:t=>{draft.imageTransform=t;persist();drawPreview();},redraw:drawPreview,enabled:()=>!previewScreen&&!draft.visualLayers?.length})||null;
-productEditor=L.attach($('ad-preview'),{entries:()=>layerCache.peek(draft)||[],active:()=>!previewScreen,
- redraw:drawPreview,commit:()=>persist()});
+productEditor=L.attach($('ad-preview'),{entries:directEntries,active:()=>!previewScreen,
+ change:changeDirect,select:()=>productTuning?.sync(),redraw:drawPreview,commit:()=>persist()});
+productTuning=L.tuning($('ad-visual-tuning'),{entries:directEntries,selected:()=>productEditor.selected(),
+ change:changeDirect,commit:()=>persist(),redraw:drawPreview});
 if(globalThis.SableAdControls?.mountColorTools){
  try{
   const ids=[['mainBg','Fond principal','ad-main-bg'],['bg','Fond secondaire','ad-bg'],['accent','Fond du prix','ad-accent'],['backgroundTextColor','Texte de l’accroche','ad-background-text-color'],['priceTextColor','Texte du prix','ad-price-text-color'],['textColor','Texte principal','ad-text-color']];
