@@ -389,7 +389,7 @@ function displayBatchPlan(w){
  const plan=w.batchPlan;if(!plan.length||plan.length>120){w.batchPanel.textContent='Choisissez un PowerPoint de 1 à 120 diapositives.';return;}
  const host=document.createElement('div');w.batchPanel.replaceChildren(host);
  for(const r of plan)r.id=uid();
- const makeLabels=(rs,ids)=>rs.map((r,i)=>({...emptyLabel(),...r.fields,id:r.id,type:'price',mediaId:ids[i]||null,pptxSource:{file:(w.fileName||'PowerPoint').slice(0,160),slide:r.number},pptxWarnings:r.warnings}));
+ const makeLabels=(rs,ids)=>rs.map((r,i)=>({...emptyLabel(),...r.fields,...r.labelStyle,id:r.id,type:'price',mediaId:ids[i]||null,pptxSource:{file:(w.fileName||'PowerPoint').slice(0,160),slide:r.number},pptxWarnings:r.warnings}));
  const creations=(rs,ids)=>makeLabels(rs,ids).map(label=>({id:label.id,kind:'yellow',label}));
  w.workspace=globalThis.SableImportWorkspace.mount(host,{doc:w.doc,rows:plan,kind:'yellow',fileName:w.fileName,initialZip:w.zipFile,externalZip:true,onBusy:on=>{w.file.disabled=on;const z=$('label-pptx-zip');if(z)z.disabled=on;},actions:[
   {label:'Ajouter à la planche jaune',primary:true,async run(rs,ids,report){

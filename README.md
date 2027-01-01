@@ -180,3 +180,15 @@ Si le navigateur ne prend pas en charge cette comparaison, la galerie ZIP
 reste disponible pour sélectionner les images manuellement.
 
 Tests avec Node 20 ou plus récent `node --test tests/*.cjs`.
+
+## Couleurs et cadrage sur l’aperçu — Studio 1.0.85
+
+Dans les étiquettes jaunes ou les publicités, cliquez sur une zone de
+l’aperçu ou sur **Couleurs et visuel**. Le visuel agrandi reste affiché à côté
+des réglages. Choisissez une palette ou une couleur, puis cliquez sur le
+produit pour régler sa taille, son orientation et sa position. Les réglages
+sont repris dans les créations enregistrées et les exports PDF.
+
+Dans un lot, **Appliquer ces couleurs au lot** copie les couleurs de la
+diapositive courante. Le cadrage reste propre à chaque visuel. La durée
+initiale des nouvelles publicités de la boucle est de 8 secondes.

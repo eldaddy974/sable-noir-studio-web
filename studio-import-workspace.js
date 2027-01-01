@@ -20,7 +20,7 @@ function problems(row,kind){
  if(kind==='yellow'&&f.quantity&&f.unit!=='free'&&!A.validQuantity(f.quantity,f.unit))result.push('Vérifiez la contenance ou choisissez le texte libre.');
  return result;
 }
-function mount(host,{doc=null,rows,kind,fileName='',actions=[],onChange=()=>{},initialZip=null,footerExtra=null,getDuration=()=>10,externalZip=false,onBusy=()=>{}}){
+function mount(host,{doc=null,rows,kind,fileName='',actions=[],onChange=()=>{},initialZip=null,footerExtra=null,getDuration=()=>8,externalZip=false,onBusy=()=>{}}){
  if(!host||!rows?.length)return null;
  const session=doc?root.SablePptxQuality.createSession(doc):null;
  let index=0,alive=true,revision=0,paintRevision=0,zip=null,zipRevision=0,busy=false,dirty=!!doc,searchView=null,urls=[],timer=null,zipName='';
@@ -37,16 +37,41 @@ function mount(host,{doc=null,rows,kind,fileName='',actions=[],onChange=()=>{},i
  const retained=make('p','iw-retained'),stage=make('div','iw-slide-stage'),inspector=make('section','iw-inspector');
  stage.append(canvas);preview.append(make('h4','','Aperçu final'),stage,inspector,retained);
  inspector.hidden=true;let zoneEditor=null,activeZone=null,appearance=null,styleButton=null;
+ const visualButton=button('Couleurs et taille du visuel','btn secondary vw-launch');preview.insertBefore(visualButton,inspector);
+ let displayedImage=false;
+ visualButton.onclick=()=>openVisual('style');
+ function openVisual(zone){
+  const i=index,r=rows[i],ad=kind==='ote',format={hasContent,normalizePrice,displayNote,unitPrices,labelHeadings:A.labelHeadings};
+  const get=()=>ad?r.ad:{...r.fields,...(r.labelStyle||{}),type:'price'};
+  const change=part=>{if(ad)Object.assign(r.ad,part);else r.labelStyle={...r.labelStyle,...part};changed();styleView?.sync();paint(i);};
+  root.SableVisualWorkbench.open({kind:ad?'ad':'yellow',initialZone:zone,get,change,hasImage:()=>displayedImage,
+   textFieldFor:key=>{
+    const fieldKey=ad?key:({product:'name',price:'price',oldPrice:'old',notes:'note',brand:'brand'})[key];
+    const input=fieldKey&&editFields.querySelector('[data-field="'+fieldKey+'"]');if(!input)return null;
+    return {label:root.SableSlideEditor.labels[key]||'Texte',multiline:input.tagName==='TEXTAREA',max:input.maxLength,
+     get:()=>input.value,set:v=>{input.value=v;input.dispatchEvent(new Event('input',{bubbles:true}));}};
+   },
+   render:async c=>{const blob=await blobFor(i),img=await imageFor(blob,remoteFor(i));
+    if(ad){const model={...r.ad,template:r.ad.fields.oldPrice?'crossed':'price'};A.render(c.getContext('2d'),model,img,{placeholders:true});}
+    else await root.SableLabelStyle.renderPreview(c,{...emptyLabel(),...r.fields,...r.labelStyle,type:'price',name:r.fields.name||'Nom du produit',price:r.fields.price||'12,99'},format,img);
+   },
+   applyAll:()=>{const current=get();if(ad){const style=root.SableAdControls.styleOf(current);for(const row of rows)Object.assign(row.ad,style);}
+    else for(const row of rows)row.labelStyle={...row.labelStyle,colors:{...current.colors}};
+    changed();styleView?.sync();paint(i);},
+   onClose:()=>{zoneEditor?.setActive(null);paint(i);}});
+ }
  if(kind==='ote'&&root.SableSlideEditor){
   stage.classList.add('iw-slide-editable');
-  zoneEditor=root.SableSlideEditor.mount(stage,{onSelect:openZone});
+  zoneEditor=root.SableSlideEditor.mount(stage,{onSelect:key=>openVisual(key)});
   stage.after(make('p','iw-slide-hint','Cliquez sur une zone de la diapositive pour la modifier.'));
  }
  function openZone(key){
   activeZone=key;zoneEditor?.setActive(key);inspector.replaceChildren();inspector.hidden=false;
   const title=make('strong','',root.SableSlideEditor.labels[key]||key),close=button('Fermer');close.onclick=()=>{activeZone=null;zoneEditor?.setActive(null);inspector.hidden=true;};
   const bar=make('div','iw-inspector-head');bar.append(title,close);inspector.append(bar);
-  if(key==='style'){inspector.hidden=true;activeZone=null;zoneEditor?.setActive(null);if(appearance){appearance.open=true;appearance.scrollIntoView({block:'nearest'});}return;}
+  const color=button(key==='image'?'Ajuster taille et orientation':'Régler la couleur de cette zone');
+  color.onclick=()=>openVisual(key);inspector.append(color);
+  if(key==='style'){inspector.hidden=true;activeZone=null;zoneEditor?.setActive(null);openVisual(key);return;}
   if(key==='image'){
    const pick=button('Choisir dans le ZIP'),upload=button('Importer une image'),restore=button('Garder le visuel PowerPoint');
    pick.onclick=()=>{zipManual.open=true;zipManual.scrollIntoView({block:'nearest'});};upload.onclick=()=>file.click();restore.onclick=()=>keep.click();
@@ -71,6 +96,10 @@ function mount(host,{doc=null,rows,kind,fileName='',actions=[],onChange=()=>{},i
    const field=key&&editFields.querySelector('[data-field="'+key+'"]');if(field&&document.activeElement!==input)input.value=field.value;
   }
  }
+ if(kind==='yellow')canvas.addEventListener('click',e=>{
+  const r=canvas.getBoundingClientRect(),key=root.SableVisualWorkbench.zoneAt('yellow',rows[index],displayedImage,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);
+  openVisual(key);
+ });
  const visuals=make('div','iw-visuals'),originalCard=make('figure','iw-visual-card'),selectedCard=make('figure','iw-visual-card');
  function card(fig,label){const img=make('img'),empty=make('span','','Aucun visuel'),area=make('div','iw-image');img.alt=label;img.hidden=true;area.append(img,empty);const zoom=button('Voir en grand');zoom.disabled=true;fig.append(make('figcaption','',label),area,zoom);return {img,empty,zoom};}
  const original=card(originalCard,doc?'PowerPoint':'Visuel enregistré'),selected=card(selectedCard,'Visuel retenu');
@@ -170,10 +199,10 @@ function mount(host,{doc=null,rows,kind,fileName='',actions=[],onChange=()=>{},i
    else{
     ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);
     const template=await root.sableNoirLoadTemplate();if(!alive||gen!==paintRevision)return;
-    root.sableNoirDrawTicket(ctx,template,{...emptyLabel(),...r.fields,type:'price',mediaId:null},0,0,626,358,{hasContent,normalizePrice,displayNote,unitPrices,labelHeadings:A.labelHeadings},image);
+    root.sableNoirDrawTicket(ctx,template,{...emptyLabel(),...r.fields,...r.labelStyle,type:'price',mediaId:null},0,0,626,358,{hasContent,normalizePrice,displayNote,unitPrices,labelHeadings:A.labelHeadings},image);
    }
    if(!alive||gen!==paintRevision||i!==index)return;
-   const target=canvas.getContext('2d');target.clearRect(0,0,canvas.width,canvas.height);target.drawImage(surface,0,0);
+   displayedImage=!!image;const target=canvas.getContext('2d');target.clearRect(0,0,canvas.width,canvas.height);target.drawImage(surface,0,0);
    if(kind==='ote')zoneEditor?.update(r.ad,!!image);syncInspector();
   }catch(e){if(alive&&gen===paintRevision)report('Aperçu indisponible : '+e.message);}
  }
@@ -278,7 +307,7 @@ function mount(host,{doc=null,rows,kind,fileName='',actions=[],onChange=()=>{},i
  }
  function select(i){
   if(i<0||i>=rows.length||busy)return;
-  index=i;selectionRevision++;clearSelectionStatus();activeZone=null;inspector.hidden=true;zoneEditor?.setActive(null);searchView?.destroy?.();searchView=null;searchHost.replaceChildren();searchHost.hidden=true;
+  index=i;displayedImage=false;selectionRevision++;clearSelectionStatus();activeZone=null;inspector.hidden=true;zoneEditor?.setActive(null);searchView?.destroy?.();searchView=null;searchHost.replaceChildren();searchHost.hidden=true;
   updateList();renderFields();styleView?.sync();refreshVisual(i);updateZipSelect();autoSuggest(i);
  }
  keep.onclick=()=>setChoice(index,{type:'powerpoint',mediaId:!doc?(rows[index].ad||rows[index]).mediaId:null});
@@ -448,7 +477,7 @@ function mount(host,{doc=null,rows,kind,fileName='',actions=[],onChange=()=>{},i
  function startPreview(playAll){
   if(fullscreen||!root.SablePreviewScreen)return;
   let at=index,version=0,clock=null,paused=false,screen=null;
-  const seconds=()=>Math.min(180,Math.max(2,Number(getDuration())||10));
+  const seconds=()=>Math.min(180,Math.max(2,Number(getDuration())||8));
   const stop=()=>{clearTimeout(clock);version++;fullscreen=null;};
   const draw=host=>{
    const current=at,gen=++version,ad={...rows[current].ad,template:rows[current].ad.fields.oldPrice?'crossed':'price'};

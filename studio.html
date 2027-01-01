@@ -8,15 +8,17 @@
   <link rel="stylesheet" href="visual-group.css?v=1.0.61">
   <link rel="stylesheet" href="ad-motion.css?v=1.0.61">
   <link rel="stylesheet" href="ad-controls.css?v=1.0.61">
-  <script defer src="label-pdf.js?v=1.0.61"></script>
-  <script defer src="ad-render.js?v=1.0.84"></script>
+  <link rel="stylesheet" href="visual-workbench.css?v=1.0.85">
+  <script defer src="label-style.js?v=1.0.85"></script>
+  <script defer src="label-pdf.js?v=1.0.85"></script>
+  <script defer src="ad-render.js?v=1.0.85"></script>
   <script defer src="ad-controls.js?v=1.0.61"></script>
   <script defer src="print-render.js?v=1.0.61"></script>
   <script defer src="preview-screen.js?v=1.0.61"></script>
   <script defer src="campaign-reorder.js?v=1.0.61"></script>
-  <script defer src="app.js?v=1.0.84"></script>
+  <script defer src="app.js?v=1.0.85"></script>
   <script defer src="campaign-edit.js?v=1.0.61"></script>
-  <script defer src="ad-editor.js?v=1.0.74"></script>
+  <script defer src="ad-editor.js?v=1.0.85"></script>
   <script defer src="print-studio.js?v=1.0.61"></script>
   <script defer src="birefnet-hr.js?v=1.0.76"></script>
   <script defer src="packshot.js?v=1.0.79"></script>
@@ -29,15 +31,16 @@
   <script defer src="product-finder.js?v=1.0.78"></script>
   <link rel="stylesheet" href="pptx-quality.css?v=1.0.80">
   <script defer src="pptx-quality.js?v=1.0.80"></script>
-  <script defer src="pptx-layout.js?v=1.0.84"></script>
+  <script defer src="pptx-layout.js?v=1.0.85"></script>
   <script defer src="pptx-photos.js?v=1.0.80"></script>
-  <link rel="stylesheet" href="studio-import-workspace.css?v=1.0.84">
-  <script defer src="studio-batch-tools.js?v=1.0.84"></script>
-  <script defer src="studio-zip-matcher.js?v=1.0.84"></script>
-  <script defer src="studio-slide-editor.js?v=1.0.84"></script>
-  <script defer src="studio-import-workspace.js?v=1.0.84"></script>
-  <script defer src="pptx-draft.js?v=1.0.84"></script>
-  <script defer src="ote-batch.js?v=1.0.84"></script>
+  <link rel="stylesheet" href="studio-import-workspace.css?v=1.0.85">
+  <script defer src="studio-batch-tools.js?v=1.0.85"></script>
+  <script defer src="studio-zip-matcher.js?v=1.0.85"></script>
+  <script defer src="studio-slide-editor.js?v=1.0.85"></script>
+  <script defer src="visual-workbench.js?v=1.0.85"></script>
+  <script defer src="studio-import-workspace.js?v=1.0.85"></script>
+  <script defer src="pptx-draft.js?v=1.0.85"></script>
+  <script defer src="ote-batch.js?v=1.0.85"></script>
 <style id="print-page-style"></style>
 
 </head>
@@ -62,7 +65,7 @@
     </div>
   </aside>
   <main>
-    <header class="topbar"><div id="breadcrumb">Création <span>/</span> Étiquettes jaunes</div><div class="topbar-actions"><small class="helper" aria-label="Version du Studio">v1.0.84</small><div class="status" id="app-status" role="status">Prêt</div><button class="btn secondary server-nav" id="refresh-state" type="button" aria-label="Actualiser les campagnes et les médias">Actualiser</button></div></header>
+    <header class="topbar"><div id="breadcrumb">Création <span>/</span> Étiquettes jaunes</div><div class="topbar-actions"><small class="helper" aria-label="Version du Studio">v1.0.85</small><div class="status" id="app-status" role="status">Prêt</div><button class="btn secondary server-nav" id="refresh-state" type="button" aria-label="Actualiser les campagnes et les médias">Actualiser</button></div></header>
     <div class="main-content">
       <section id="view-labels" class="view">
         <div class="page-head"><div><h1>Étiquettes jaunes</h1><p>Préparez vos prix, puis imprimez une planche de six étiquettes.</p></div><div class="page-actions"><button class="btn secondary" id="clear-labels">Nouvelle planche</button><button class="btn secondary" id="print-labels">Imprimer</button><button class="btn primary" id="download-pdf">Télécharger le PDF</button></div></div>
@@ -115,7 +118,7 @@
           </div>
           <section class="panel preview-panel">
             <div class="panel-head preview-head"><div><h2>Aperçu avant impression</h2><p id="sheet-dimensions">A4 paysage · 297 × 210 mm · 6 par feuille</p></div><span id="page-count" class="count-pill">1 page</span></div>
-            <div class="format-controls"><div><label for="label-layout">Disposition</label><select id="label-layout"><option value="large">Paysage — 2 × 3, grandes</option><option value="compact">Paysage — 3 × 2, compactes</option><option value="portrait">Portrait — 2 × 3</option></select></div><span id="label-size" class="helper"></span></div><div id="sheet-preview" class="preview-scroll"></div>
+            <div class="format-controls"><div><label for="label-layout">Disposition</label><select id="label-layout"><option value="large">Paysage — 2 × 3, grandes</option><option value="compact">Paysage — 3 × 2, compactes</option><option value="portrait">Portrait — 2 × 3</option></select></div><span id="label-size" class="helper"></span></div><button type="button" class="btn secondary vw-launch" id="label-visual-style">Couleurs et visuel de l’étiquette sélectionnée</button><div id="sheet-preview" class="preview-scroll"></div>
             <div class="print-note"><strong>Impression</strong><span>Le PDF est généré au format A4. Imprimez en taille réelle (100 %), sans mise à l’échelle. Le bouton Imprimer utilise le navigateur.</span></div>
           </section>
         </div>
@@ -216,7 +219,7 @@
           <div class="ad-preview-column">
             <section class="panel ad-preview-panel"><div class="panel-head"><div><h2>Aperçu en direct</h2><p>Format écran Full HD · 1920 × 1080</p></div><button class="btn secondary" type="button" id="ad-toggle-motion" aria-haspopup="dialog">▶ Aperçu animé</button></div>
               <div class="ad-canvas-wrap"><canvas id="ad-preview" width="1920" height="1080" aria-label="Aperçu de la publicité"></canvas></div>
-              <div id="ad-visual-tuning" class="ad-visual-tuning" hidden></div>
+              <button type="button" class="btn secondary vw-launch" id="ad-visual-style">Couleurs et visuel</button><div id="ad-visual-tuning" class="ad-visual-tuning" hidden></div>
               <div class="print-note"><strong>Personnalisation</strong><span>Sur écran, les éléments s’animent légèrement. Les étiquettes et les exports restent fixes.</span></div>
             </section>
             <section class="panel ad-schedule server-nav">

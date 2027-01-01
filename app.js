@@ -103,7 +103,14 @@ function renderSheets(){$('print-area').classList.remove?.('mixed-output');const
   $('label-layout').value=layout;
   if($('print-page-style'))$('print-page-style').textContent='@media print { @page {size: '+spec.width+'mm '+spec.height+'mm; margin:0} html,body,#print-area{width:'+spec.width+'mm!important;} }';
   drawLivePreview(++previewGeneration);
-  $('sheet-preview').querySelectorAll('[data-slot]').forEach(node=>{const select=()=>selectLabel(Number(node.dataset.slot));node.addEventListener('click',select);node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select();}});});
+  $('sheet-preview').querySelectorAll('[data-slot]').forEach(node=>{
+   node.addEventListener('click',e=>{
+    const i=Number(node.dataset.slot),r=node.getBoundingClientRect(),item=labels[i];
+    const zone=item&&hasContent(item)&&globalThis.SableVisualWorkbench?SableVisualWorkbench.zoneAt('yellow',item,!!item.mediaId,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height):null;
+    selectLabel(i);if(zone)openYellowVisual(i,zone);
+   });
+   node.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();selectLabel(Number(node.dataset.slot));}});
+  });
 }
 function renderLabelStrip(){const count=Math.max(6,Math.ceil(labels.length/6)*6);$('label-strip').innerHTML=Array.from({length:count},(_,i)=>'<button type="button" aria-label="Étiquette '+(i+1)+'" class="label-slot'+(i===active?' active':'')+(hasContent(labels[i])?' has-content':'')+(labels[i]?.pptxWarnings?.length?' needs-review':'')+'" data-index="'+i+'">'+(i+1)+'</button>').join('');
   $('label-strip').querySelectorAll('button').forEach(b=>b.onclick=()=>selectLabel(Number(b.dataset.index)));$('label-count').textContent=(active+1)+' / '+count;$('label-number').textContent=active+1;
@@ -119,6 +126,21 @@ for(const field of ['price','old'])$('label-'+field).addEventListener('blur',e=>
 });
 $('label-layout').addEventListener('change',()=>{if(Object.hasOwn(layouts,$('label-layout').value)){layout=$('label-layout').value;persistLabels();renderLabels();}});
 $('label-form').addEventListener('submit',e=>e.preventDefault());
+function openYellowVisual(index=active,zone='style'){
+ const l=labels[index];if(!l)return;
+ const format={hasContent,normalizePrice,displayNote,unitPrices,labelHeadings:quantityFormat.labelHeadings};
+ const previewLabel=()=>({...l,name:l.name||'Nom du produit',price:l.price||'12,99',type:l.type||'price'});
+ SableVisualWorkbench.open({kind:'yellow',initialZone:zone,get:()=>l,
+  textFieldFor:key=>{
+   const k=({product:'name',banner:'name',price:'price',oldPrice:'old',notes:'note',brand:'brand',signature:null})[key];
+   if(!k)return null;return {label:({name:'Nom du produit',price:'Prix',old:'Ancien prix',note:'Mention',brand:'Marque'})[k],
+    get:()=>l[k]||'',set:v=>{l[k]=v;persistLabels();}};
+  },hasImage:()=>l.type==='price'&&!!l.mediaId,
+  change:part=>{Object.assign(l,part);persistLabels();},
+  render:async canvas=>{const photo=l.type==='price'&&l.mediaId?await yellowProductImage(l.mediaId):null;await SableLabelStyle.renderPreview(canvas,previewLabel(),format,photo);},
+  onClose:()=>renderLabels()});
+}
+$('label-visual-style').onclick=()=>openYellowVisual();
 if($('label-pptx-reviewed'))$('label-pptx-reviewed').onclick=()=>{const l=labels[active];if(l?.pptxSource&&l.old.trim()&&money(l.old)!==null&&money(l.price)!==null&&money(l.old)<=money(l.price)){notify('Vérifiez le prix barré : il doit être supérieur au prix de vente, ou être retiré.',true);return;}l.pptxWarnings=[];persistLabels();renderLabels();};
 $('add-label').onclick=()=>{if(labels.length<120){selectLabel(labels.length);persistLabels();$('label-name').focus();}};
 $('duplicate-label').onclick=()=>{if(labels.length<120){const copied={...labels[active],id:uid()};labels.splice(active+1,0,copied);active++;persistLabels();readSelected();notify('Étiquette dupliquée.');}};

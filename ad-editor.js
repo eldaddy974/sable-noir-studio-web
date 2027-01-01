@@ -392,6 +392,32 @@ function applyImported(target,values,media){
  const parts=A.quantityParts(draft.fields.capacity);draft.capacityUnit=parts.unit;draft.fields.capacity=A.formatQuantity(parts.value,parts.unit);draft.notesAuto=!String(draft.fields.notes||'').trim();updateAutomaticMention(true);draft.mediaId=spec.image?media?.id||null:null;draft.imageTransform=A.normalizeImageTransform();draft.productCode='';draft.photoCredit=media?.credit||'';persist();renderForm();
 }
 function removeProductImage(){clearLocal();draft.mediaId=null;draft.photoCredit='';draft.imageTransform=A.normalizeImageTransform();persist();refreshMedia();}
+function openVisualWorkbench(zone='style'){
+ const target=draft;
+ return SableVisualWorkbench.open({kind:'ad',initialZone:zone,get:()=>target,
+  hasImage:()=>!!imageSource(),
+  textFieldFor:key=>{
+   const input=$('ad-field-'+key);if(!input)return null;
+   return {label:globalThis.SableSlideEditor.labels[key]||'Texte',multiline:input.tagName==='TEXTAREA',max:input.maxLength,
+    get:()=>input.value,set:v=>{input.value=v;input.dispatchEvent(new Event('input',{bubbles:true}));}};
+  },
+  change:part=>{Object.assign(target,part);if(draft===target){syncPalette();syncInkColors();$('ad-bg').value=target.bg;$('ad-accent').value=target.accent;persist();drawPreview();}},
+  render:async canvas=>{const source=imageSource(),img=source?await resolveImage(source):null;A.render(canvas.getContext('2d'),target,img,{placeholders:true});}
+ });
+}
+$('ad-visual-style').onclick=()=>openVisualWorkbench();
+{
+ const canvas=$('ad-preview');let start=null;
+ canvas.addEventListener('pointerdown',e=>{start=[e.clientX,e.clientY];},true);
+ canvas.addEventListener('click',e=>{
+  if(!start||Math.hypot(e.clientX-start[0],e.clientY-start[1])>6)return;
+  // The dialog also provides keyboard-accessible zone selection.
+  const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*1920,y=(e.clientY-r.top)/r.height*1080;
+  const zones=globalThis.SableSlideEditor.zones(draft,!!imageSource());
+  const found=[...zones].reverse().find(([,a,b,w,h])=>x>=a&&x<=a+w&&y>=b&&y<=b+h);
+  openVisualWorkbench(found?.[0]||'style');
+ },true);
+}
 imageEditor=globalThis.SableAdControls?.mountImageEditor({host:$('ad-visual-tuning'),canvas:$('ad-preview'),id:'ad-visual',getAd:()=>draft,change:t=>{draft.imageTransform=t;persist();drawPreview();},redraw:drawPreview,enabled:()=>!previewScreen})||null;
 if(globalThis.SableAdControls?.mountColorTools){
  try{

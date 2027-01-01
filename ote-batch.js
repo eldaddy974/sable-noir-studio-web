@@ -62,7 +62,7 @@ function persist(rows,ids,name){
 const zipInput=document.getElementById('ote-batch-zip');let initialZip=null;
 if(zipInput)zipInput.onchange=()=>{initialZip=zipInput.files?.[0]||null;if(initialZip&&workspace&&!workspace.busy)workspace.loadZip(initialZip);};
 const schedule=document.createElement('section');schedule.className='iw-schedule';
-schedule.innerHTML='<h4>Diffusion du lot</h4><div class="iw-schedule-grid"><label class="iw-field">Période<select data-period></select></label><label class="iw-field" data-manual hidden>Début<input type="date" data-start></label><label class="iw-field" data-manual hidden>Fin incluse<input type="date" data-end></label><label class="iw-field">Durée par publicité (secondes)<input type="number" min="2" max="180" value="10" data-duration></label></div><p class="helper" data-range></p>';
+schedule.innerHTML='<h4>Diffusion du lot</h4><div class="iw-schedule-grid"><label class="iw-field">Période<select data-period></select></label><label class="iw-field" data-manual hidden>Début<input type="date" data-start></label><label class="iw-field" data-manual hidden>Fin incluse<input type="date" data-end></label><label class="iw-field">Durée par publicité (secondes)<input type="number" min="2" max="180" value="8" data-duration></label></div><p class="helper" data-range></p>';
 const T=globalThis.SableBatchTools,period=schedule.querySelector('[data-period]');
 for(const [v,label] of [['1','Mois prochain'],['2','Mois suivant après celui-ci'],['0','Mois en cours'],['manual','Dates personnalisées']])period.append(new Option(v==='manual'?label:label+' · '+T.monthRange(Number(v)).label,v));
 period.value='1';

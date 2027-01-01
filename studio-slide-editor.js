@@ -1,8 +1,22 @@
 /* Accessible hit areas over the same reference coordinates as the ad renderer. */
 (function(root){
 'use strict';
-const labels={hook:'Accroche',brand:'Marque',product:'Nom du produit',capacity:'Contenance',price:'Prix de vente',oldPrice:'Ancien prix',notes:'Mentions',signature:'Signature',image:'Visuel',style:'Thème et couleurs'};
+const labels={title:'Titre',subtitle:'Sous-titre',message:'Message',section1:'Intertitre 1',section2:'Intertitre 2',message1:'Message 1',message2:'Message 2',hook:'Accroche',brand:'Marque',product:'Nom du produit',capacity:'Contenance',price:'Prix de vente',oldPrice:'Ancien prix',notes:'Mentions',signature:'Signature',image:'Visuel',style:'Thème et couleurs'};
 function zones(ad,hasImage){
+ if(ad.template&&!['price','crossed','bundle','reduction'].includes(ad.template)){
+  const x=hasImage?875:172,w=hasImage?965:1576,f=ad.fields||{},out=[['style',0,0,1920,1080]];
+  if(hasImage)out.push(['image',62,83,746,808]);
+  if(ad.template==='headline')out.push(['title',x,155,w,f.subtitle?475:685],['subtitle',x,707,w,167]);
+  else if(ad.template==='multi'){
+   out.push(['title',x,110,w,183]);
+   for(let n=0;n<2;n++){const xx=hasImage?x:x+n*w/2,yy=hasImage?315+n*287:405,ww=hasImage?w:w/2;
+    out.push(['section'+(n+1),xx,yy,ww,84],['message'+(n+1),xx,yy+89,ww,172]);}
+  }else{
+   if(f.brand)out.push(['brand',x,135,w,80]);
+   out.push([ad.template==='productMessage'?'product':'title',x,f.brand?221:135,w,f.brand?253:339],['message',x,537,w,355]);
+  }
+  out.push(['signature',76,955,1768,86],['notes',76,955,1768,86]);return out;
+ }
  const f=ad.fields||{},x=hasImage?875:172,w=hasImage?965:1576,boxW=Math.min(w,hasImage?965:1050),bx=x+(w-boxW)/2;
  const a=[['style',0,0,1920,1080]];
  if(hasImage)a.push(['image',62,83,746,808]);
